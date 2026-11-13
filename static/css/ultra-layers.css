@@ -1,0 +1,13 @@
+/* The Redis Ultra layers card (layouts/shortcodes/ultra-layers.html). Its cue matches .iris-preview-cue in
+   iris-demo.css. */
+.ultra-preview { position: relative; display: block; max-width: 50%; margin: 8px 0 24px; text-decoration: none; border-radius: 11px; }
+@media (max-width: 640px) { .ultra-preview { max-width: 100%; } }   /* half a phone screen is too small to read */
+.ultra-preview:focus-visible { outline: 3px solid #FF4438; outline-offset: 3px; }
+.ultra-preview img { display: block; width: 100%; height: auto; margin: 0; }
+.ultra-preview-cue {
+  position: absolute; left: 14px; bottom: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; color: #fff;
+  background: #091A23; border: 1px solid #5C707A; border-radius: 6px; padding: 4px 9px; transition: background .2s, border-color .2s;
+}
+.ultra-preview:hover .ultra-preview-cue, .ultra-preview:focus-visible .ultra-preview-cue { background: #FF4438; border-color: #FF4438; }
+@media (prefers-reduced-motion: reduce) { .ultra-preview-cue { transition: none; } }
