@@ -41,11 +41,12 @@ One rule decides the type. If the data can be rebuilt from another source, choos
 | Agent long-term memory | Redis Terra | What the agent learned exists nowhere else. |
 | System of record for your app | Redis Terra | There's no other copy to rebuild it from. |
 
-The types also differ in consistency and replicas:
+The types also differ in consistency, durability, and replicas:
 
 | | Redis | Redis Terra |
 |---|---|---|
-| Consistency | Eventual | Strong |
+| Consistency | Eventual | Strong (for idempotent commands) |
+| Durability | No | Yes |
 | Replicas | 1 | 2 |
 | Default memory architecture | In-memory | Tiered memory |
 | Default dataset size | 64 GiB | 1.5 TiB |

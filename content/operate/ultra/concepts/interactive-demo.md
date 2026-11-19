@@ -5,7 +5,7 @@ categories:
 - docs
 - operate
 - ultra
-description: Play one agent turn on separate systems and on Redis Ultra, then choose a database type and size it with Redis Flex.
+description: Compare the benefits of Redis Ultra over using separate systems for agent turns, database types, and sizing ratios.
 linkTitle: Interactive demo
 weight: 10
 ---

@@ -54,7 +54,7 @@ One rule decides the type. If the data can be rebuilt from another source, choos
     <h3 class="text-redis-ink-900 font-semibold mb-3">Redis Terra</h3>
     <ul class="space-y-1 text-redis-pen-600">
       <li>A durable system of record</li>
-      <li>Strongly consistent, with reads at cache speed</li>
+      <li>Consistent for idempotent commands, with reads at cache speed</li>
       <li>Persistent storage for AI-scale apps</li>
       <li>A primary database for apps that can't wait on disk</li>
     </ul>
@@ -69,7 +69,8 @@ You choose a database's type when you create it, and you can't change it later.
 
 | | Redis | Redis Terra |
 |---|---|---|
-| Consistency | Eventual | Strong |
+| Consistency | Eventual | Strong (for idempotent commands) |
+| Durability | No | Yes |
 | Default memory architecture | In-memory | Tiered memory |
 | Replicas | 1 | 2 |
 
