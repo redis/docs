@@ -256,8 +256,8 @@ kubectl label secret target-db-ssl -n rdi --overwrite \
 ```
 
 After the upgrade, run `redis-di list-secrets`, and check that it lists the secrets of the source
-as well as those of the target. If it doesn't list the source, run the `kubectl label` commands
-again, and then restart the operator:
+as well as those of the target. If it doesn't list the source, run the `kubectl label` commands,
+and then restart the operator:
 
 ```bash
 kubectl rollout restart deployment/rdi-operator -n rdi
