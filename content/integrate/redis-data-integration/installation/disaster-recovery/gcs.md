@@ -169,5 +169,5 @@ logs confirm that both operators can access the bucket.
 
 In RDI 2.2.0, the lease is stored in the object's custom metadata. RDI migrates an existing
 lease object to this format during an upgrade. Review
-[Upgrade or downgrade a DR setup](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#upgrade-or-downgrade-a-dr-setup)
+[Upgrading and downgrading HA and DR setups](/content/integrate/redis-data-integration/installation/upgrade.md#upgrading-and-downgrading-ha-and-dr-setups)
 before changing versions.
