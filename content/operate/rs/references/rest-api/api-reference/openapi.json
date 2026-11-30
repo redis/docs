@@ -632,12 +632,17 @@
       },
       "HighAvailability": {
         "properties": {
+          "healthy_followers": {
+            "description": "Number of follower shards of the BDB that are active and whose link to their leader is up",
+            "type": "integer"
+          },
           "status": {
             "$ref": "#/components/schemas/high_availability_status"
           }
         },
         "required": [
-          "status"
+          "status",
+          "healthy_followers"
         ],
         "type": "object"
       },
