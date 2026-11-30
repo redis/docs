@@ -107,7 +107,9 @@ For a registry not listed, pick a triple in proportion to that ecosystem's size 
 | 14–20 | **Needs discussion** (list the specific Warn/Fail items to resolve) |
 | < 14 | **Decline** (cite the failing criteria in the PR response) |
 
-**Hard stops regardless of total:** archived repo, no OSI license, or open unpatched security advisory → **Decline**. Check these first; if one applies, still complete the scorecard for the record, but the verdict is Decline no matter the total.
+**Hard stops regardless of total:** archived repo, no OSI license, open unpatched security advisory, or a **Valkey-first client** → **Decline**. Check these first; if one applies, still complete the scorecard for the record, but the verdict is Decline no matter the total.
+
+**Valkey-first means the project positions Valkey as its primary target and Redis as secondary or absent.** Signs: the name or package id says Valkey; the README says it targets Valkey and not Redis ("no legacy Redis support"); Redis appears only as a compatibility note with a version ceiling set by the Valkey fork point; or the maintainers' own docs and CI treat Redis as the extra rather than the default. A client that supports both as equals (for example, CI against both servers, with Redis named first or equally) is not Valkey-first. This is a product-positioning rule for a Redis-run page, not a quality finding: score the criteria as usual, and in a public reply say the library is outside the scope of the page rather than implying it is poor. When the call is unclear, report it as **Needs discussion** and name the evidence on each side instead of deciding.
 
 ## 5. Output format
 
