@@ -110,7 +110,7 @@ Redis URLs, tokens, keyrings, and the license belong in Kubernetes Secrets or Se
 
 The chart defaults to these repositories and pins the image tags that match its chart version. Leave `image.repository` and `image.tag` unset for a public install, and override them only to pull from a mirror.
 
-Chart `1.1.1-rc.1` pins both images to tag `1.1.1`. Each tag is one multi-platform image index for `linux/amd64` and `linux/arm64`.
+Chart `1.1.1` pins both images to tag `1.1.1`. Each tag is one multi-platform image index for `linux/amd64` and `linux/arm64`.
 
 ## Air-gapped and private registry installs
 

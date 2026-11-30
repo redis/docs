@@ -228,15 +228,30 @@ dataplane:
 For a Redis Enterprise database that requires a client certificate (mutual Transport Layer Security (TLS)), create a Secret with the keys `tls.crt` and `tls.key`, and set `redisClientTLS.existingSecret`. Every `rediss://` connection of both planes presents it. `redisClientTLS.extraCertificates` adds a certificate for one connection: each entry's `name` and `existingSecret` mount it at `/etc/redis-client-tls/<name>/`, and the connection's `tls` block names it with `cert_path` and `key_path`.
 
 ```yaml
-redisClientTLS:
-  existingSecret: gateway-redis-client
+contextGateway:
+  redisClientTLS:
+    existingSecret: gateway-redis-client
 ```
 
-For certificate-only login, use a `rediss://` URL with no user name or password. Trust the server's CA with `global.tls.caCertSecret`. A renewed Secret is used for new connections within about 30 seconds, without a restart.
+For certificate-only login, use a `rediss://` URL with no user name or password. Certificate-only login needs Redis Enterprise 7.8.4 or later, and a database user configured for certificate authentication. Trust the server's CA with `global.tls.caCertSecret`.
+
+A renewed certificate needs no restart. After you update the Secret, Kubernetes updates the mounted files, usually within a minute or two. Each process checks the files about every 30 seconds, and its next TLS handshake after a check uses the new certificate. Open connections keep the certificate they were opened with.
 
 ## Multi-tenant mode
 
-By default a release serves one tenant, `global.iris.tenantId`. To serve more than one, set `global.iris.auth.oidc.tenantIdClaim` to the identity provider (IdP) access token claim that names each user's tenant, and don't set `global.iris.tenantId`. If you turn on [identity provider sign-in](/content/operate/iris/context-gateway/self-managed/authentication.md#identity-provider-sign-in) for MCP clients, also set `dataplane.config.auth.oidc.tenant_id_claim`. In this mode:
+By default a release serves one tenant, `global.iris.tenantId`. To serve more than one, set `global.iris.auth.oidc.tenantIdClaim` to the identity provider (IdP) access token claim that names each user's tenant, and don't set `global.iris.tenantId`. The chart also requires `global.iris.auth.oidc.issuer` and `global.iris.auth.oidc.jwksURI` with `tenantIdClaim`, because only an IdP token can name its tenant. Setting the claim alone fails the render:
+
+```yaml
+global:
+  iris:
+    auth:
+      oidc:
+        issuer: https://<idp-host>/<issuer-path>
+        jwksURI: https://<idp-host>/<jwks-path>
+        tenantIdClaim: <tenant-claim>
+```
+
+If you turn on [identity provider sign-in](/content/operate/iris/context-gateway/self-managed/authentication.md#identity-provider-sign-in) for MCP clients, also set `dataplane.config.auth.oidc.tenant_id_claim`. In this mode:
 
 - Each caller keeps the tenant of its credential: the tenant claim of an IdP token, or the tenant of an agent key's grants. A Gateway of another tenant returns `404`.
 - All tenants share the database registry. Register only databases that every tenant can use.

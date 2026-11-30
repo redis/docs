@@ -39,12 +39,18 @@ kubectl -n <namespace-name> create secret generic gateway-metadata --from-file=c
 kubectl -n <namespace-name> create secret generic gateway-credential-redis --from-file=config.yaml=credential-redis.yaml
 ```
 
-With generated suite credentials (`global.iris.secrets.generate: true`, the default), the suite creates the `gateway-keyring` Secret with one base64 32-byte key, `k1`, and refuses to install over an existing one. Create the keyring yourself only with `global.iris.secrets.generate: false`:
+The keyring holds the key that encrypts Upstream credentials: one base64 32-byte key, `k1`. Choose how you provide it:
+
+- **Let the suite generate it.** With generated suite credentials (`global.iris.secrets.generate: true`, the default) and `keyring.existingSecret` left at its default, `gateway-keyring`, the suite creates the `gateway-keyring` Secret. Don't create a Secret named `gateway-keyring` yourself: the install refuses an existing Secret at a name it expects to generate.
+- **Bring your own key under another name.** This works with `generate: true`. Create the Secret under a name the chart doesn't generate, and set `contextGateway.credentialStorage.redis.keyring.existingSecret` to it. The chart then neither generates nor checks `gateway-keyring`.
+- **Supply every credential.** With `global.iris.secrets.generate: false`, the chart generates nothing, so create the keyring at the name `keyring.existingSecret` gives, `gateway-keyring` by default.
+
+To create your own keyring:
 
 ```bash
 umask 077
 openssl rand -base64 32 > k1
-kubectl -n <namespace-name> create secret generic gateway-keyring --from-file=k1
+kubectl -n <namespace-name> create secret generic <keyring-secret-name> --from-file=k1
 ```
 
 See [Service Secrets and Redis databases](/content/operate/iris/self-managed/_index.md#service-secrets-and-redis-databases) for what each Secret holds in a local evaluation.
@@ -64,7 +70,7 @@ contextGateway:
       connection:
         existingSecret: gateway-credential-redis
       keyring:
-        existingSecret: gateway-keyring
+        existingSecret: gateway-keyring  # or <keyring-secret-name>
 ```
 
 This configuration starts without cache or compression. Add [registered databases](/content/operate/iris/context-gateway/self-managed/configuration.md#database-registry) and feature settings when you need them.
@@ -94,7 +100,7 @@ For a new release, follow [Run the preflight](/content/operate/iris/self-managed
 
 ```bash
 helm upgrade iris redis-ai/redis-iris \
-  --version 1.1.1-rc.1 \
+  --version 1.1.1 \
   --namespace <namespace-name> \
   -f iris-values.yaml
 ```

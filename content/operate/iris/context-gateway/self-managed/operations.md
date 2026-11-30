@@ -89,20 +89,21 @@ Back up Metadata Redis and credential storage together. A Gateway record without
 
 ## Upgrade
 
-Context Gateway upgrades with the suite release, as [Upgrade](/content/operate/iris/self-managed/operations.md#upgrade) describes. Upgrade to `1.1.1-rc.1` from the latest `1.0` patch, `1.0.1`: the chart refuses an upgrade that skips a minor version. Roll forward, not back. An older Data Plane cannot read tool policy members that a newer Control Plane wrote, and serves those tools uncached. `helm rollback` restores the release's Kubernetes resources only. It does not undo database writes or restore external Secrets.
+Context Gateway upgrades with the suite release, as [Upgrade](/content/operate/iris/self-managed/operations.md#upgrade) describes. Upgrade to `1.1.1` from the latest `1.0` patch, `1.0.1`: the chart refuses an upgrade that skips a minor version. Roll forward, not back. An older Data Plane cannot read tool policy members that a newer Control Plane wrote, and serves those tools uncached. `helm rollback` restores the release's Kubernetes resources only. It does not undo database writes or restore external Secrets.
 
 ### Upgrade from 1.0
 
 The Gateway database no longer needs `noeviction`, and Redis enforces its memory limit:
 
+1. If your `1.0` release generated its credentials (`global.iris.secrets.generate: true`, the default), [hand them over](/content/operate/iris/self-managed/operations.md#hand-over-generated-credentials) first. With generation on, the `1.1.1` upgrade fails because the Secrets it expects to generate already exist. The handover switches to `global.iris.secrets.generate: false` and keeps the existing `gateway-keyring`, so stored Upstream credentials stay readable.
 1. Remove `dataplane.config.cache.max_memory_share` and `dataplane.config.compression.max_memory_share` from your values. Both are ignored, and the upgrade prints a warning while either is set.
-1. Upgrade the release.
+1. Upgrade the release with your values and `handover-values.yaml`.
 1. On the Gateway database, run `CONFIG SET maxmemory <bytes>` and `CONFIG SET maxmemory-policy volatile-ttl`, and set both in `redis.conf`. On Redis Software or Redis Cloud, set the eviction policy in the admin console or API.
 1. Alert on `out_of_memory` in `iris_context_gateway_cache_writes_total` and `iris_context_gateway_compression_creates_total`. The `skipped_low_memory` outcome is gone.
 
 Move semantic search settings from `context_surface.embedding` to `inference.models` and `embedders_connection_details`, as in [Context Surface databases](/content/operate/iris/context-gateway/self-managed/configuration.md#context-surface-databases). The old block still loads, with a deprecation warning.
 
-With generated suite credentials, the suite now creates the `gateway-keyring` Secret. A keyring delivered by a Secrets Store CSI Driver class needs `contextGateway.credentialStorage.redis.keyring.existingSecret: ""` before you upgrade, or the render fails.
+`contextGateway.credentialStorage.redis.keyring.existingSecret` now defaults to `gateway-keyring`. A keyring delivered by a Secrets Store CSI Driver class needs `contextGateway.credentialStorage.redis.keyring.existingSecret: ""` before you upgrade, or the render fails.
 
 ### Reinstall over a preview Gateway database
 

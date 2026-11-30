@@ -40,11 +40,11 @@ Install one release per namespace, and keep other Iris releases out of that name
 | Requirement | Details |
 | --- | --- |
 | Kubernetes | Kubernetes 1.28 or later. The baseline is 3 worker nodes with 12 vCPU and 24 GiB allocatable in total. The [preflight](#4-run-the-preflight) warns below it. |
-| Node architecture | `linux/amd64`. The `1.0.0` images are published for `amd64` only. To evaluate on Apple silicon, see [Evaluate on a local kind cluster](#evaluate-on-a-local-kind-cluster). |
+| Node architecture | `linux/amd64` or `linux/arm64`. Each image tag is one multi-platform image, so every node pulls its own. The `1.0.0` images are `amd64` only. |
 | Metrics API | `metrics.k8s.io/v1beta1`, so the HorizontalPodAutoscalers can scale. |
-| Helm | Helm 3.10 or later, with the Redis AI repository `https://helm.redis.io/ai`. Helm 4 isn't supported in this release. |
+| Helm | Helm 3.10 or later, or Helm 4.3 or later, with the Redis AI repository `https://helm.redis.io/ai`. |
 | `kubectl` | Configured for the cluster and namespace. |
-| License | One suite license that covers every service you install. |
+| License | One suite license that covers every service you install. During the license's seven-day grace period, the Agent Playbooks data plane and worker and the Lens data plane report unready, so their Services stop routing to them, and the Agent Memory store health check reports unavailable. |
 | Redis databases | A metadata Redis for the Identity Service, plus the databases each service guide lists. |
 | Identity provider (IdP) | An OpenID Connect (OIDC) IdP for operator sign-in to the console and the control planes, with a confidential client for the console. To start without one, see [Admin token mode](#admin-token-mode). |
 | Ingress | An ingress controller, a host name for the console, and a Transport Layer Security (TLS) Secret for that host. |
@@ -73,7 +73,7 @@ kubectl -n <namespace-name> create secret generic iris-license \
   --from-file=license.key=./license.key
 ```
 
-The chart generates every credential the components share, including each service's admin token. See [Credentials](#credentials).
+The chart generates every credential the components share, including each service's admin token and the Context Gateway keyring, `gateway-keyring`. Don't create a Secret at a name the chart generates: the install refuses it. See [Credentials](#credentials).
 
 ### Service Secrets and Redis databases
 
@@ -86,7 +86,6 @@ Each service you install also needs its own Secrets. The names below are the one
 | Lens | `lens-storage` | `lens-dataplane-storage.yaml`, `lens-controlplane-storage.yaml` | `lens.storage.existingSecret` |
 | Context Gateway | `gateway-metadata` | `config.yaml` | `contextGateway.metadataDB.existingSecret` |
 | Context Gateway | `gateway-credential-redis` | `config.yaml` | `contextGateway.credentialStorage.redis.connection.existingSecret` |
-| Context Gateway | `gateway-keyring` | `k1` | `contextGateway.credentialStorage.redis.keyring.existingSecret` |
 | Intent Router | `intent-storage` | `intent-controlplane-storage.yaml`, `intent-dataplane-storage.yaml` | `intent.storage.existingSecret` |
 | Intent Router | `intent-inference` | `inference.yaml` | `intent.inference.existingSecret` |
 
@@ -97,7 +96,6 @@ What each Secret holds, and what a local evaluation can use instead:
 - **`lens-storage`:** The data plane's streams, content, index, and metadata Redis URLs, and the control plane's metadata Redis URL. Locally, use real Redis URLs. Lens needs no model provider.
 - **`gateway-metadata`:** `metadata_db.urls`, the Gateway metadata Redis. Locally, use a real Redis URL.
 - **`gateway-credential-redis`:** `credential_storage.redis.urls`. Use a different Redis from the metadata one. Locally, use a real Redis URL.
-- **`gateway-keyring`:** A base64 32-byte key, from `openssl rand -base64 32`. Any generated key works locally.
 - **`intent-storage`:** The control plane metadata Redis, the data plane Redis, and the database registry. Register each database in both keys with the same ID. Locally, use real Redis URLs.
 - **`intent-inference`:** `embedders_connection_details` for the embedding provider. Locally, too, it needs a real OpenAI-compatible endpoint and key. See [Verify the release](#6-verify-the-release).
 
@@ -163,13 +161,13 @@ ui:
 Every service is installed by default. Turn one off with `global.iris.products.<service>.enabled: false`, where `<service>` is `memory`, `playbook`, `lens`, `contextGateway`, or `intent`. The chart's `examples/` folder has one values file per service, which you can pass as extra `-f` files:
 
 ```bash
-helm pull redis-ai/redis-iris --version 1.0.0 --untar
+helm pull redis-ai/redis-iris --version 1.1.1 --untar
 ls redis-iris/examples
 ```
 
 Then add each service's values under its key, as its guide describes:
 
-- [Agent Memory](/content/operate/iris/agent-memory/self-managed/deploy.md#2-add-the-agent-memory-values), under `memory:`. Set the license path as that section shows, or Memory fails to start with `invalid license format`.
+- [Agent Memory](/content/operate/iris/agent-memory/self-managed/deploy.md#2-add-the-agent-memory-values), under `memory:`. The chart sets `memory.shared.license.license_path` to the suite license it mounts, `/etc/redis-agent-memory/license`. To use `license_key` in Memory's configuration instead, set `memory.shared.license.license_path: null`, because Memory refuses both. If you change `memory.license.mountDir` or `memory.license.fileName`, set `license_path` to match. A Memory configuration Secret you supply (`memory.config.existingSecret` or `memory.controlplane.config.existingSecret`) needs `license.license_path` set in it.
 - [Agent Playbooks](/content/operate/iris/agent-playbook/self-managed/deploy.md#2-add-the-agent-playbooks-values), under `playbook:`
 - [Lens](/content/operate/iris/lens/self-managed/deploy.md#2-add-the-lens-values), under `lens:`
 - [Context Gateway](/content/operate/iris/context-gateway/self-managed/deploy.md#2-add-the-context-gateway-values), under `contextGateway:`
@@ -205,7 +203,7 @@ The chart includes a preflight that checks the cluster before an install. It rea
 Run it with the [`kubectl preflight`](https://troubleshoot.sh/docs/#installation) plugin, v0.124.0 or later. Older versions only warn on the ingress class check. The namespace must exist:
 
 ```bash
-helm template iris redis-ai/redis-iris --version 1.0.0 -n <namespace-name> -f iris-values.yaml \
+helm template iris redis-ai/redis-iris --version 1.1.1 -n <namespace-name> -f iris-values.yaml \
   --show-only templates/preflight.yaml \
   | yq '.stringData["preflight.yaml"]' | kubectl preflight -
 ```
@@ -231,7 +229,7 @@ kubectl create clusterrolebinding <namespace-name>-issuer-discovery \
 helm repo add redis-ai https://helm.redis.io/ai
 helm repo update redis-ai
 helm install iris redis-ai/redis-iris \
-  --version 1.0.0 \
+  --version 1.1.1 \
   --namespace <namespace-name> \
   -f iris-values.yaml
 ```
@@ -333,7 +331,7 @@ Your application reads the same `.env`.
 
 ## Credentials
 
-By default, the chart generates every shared credential once, as Secrets it keeps across upgrades, rollbacks, and uninstalls.
+By default (`global.iris.secrets.generate: true`), the first `helm install` generates every shared credential as Secrets that rollbacks and uninstalls keep. Helm never rotates, restores, or deletes them.
 
 | Secret | Key | Used by |
 | --- | --- | --- |
@@ -342,6 +340,7 @@ By default, the chart generates every shared credential once, as Secrets it keep
 | `iris-<service>-admin-token` | `token` | The service's admin API |
 | `iris-identity-service-control-token` | `token` | The Identity Service control API |
 | `iris-ui-session-key` | `key` | Console sessions, with `ui.sso.enabled` |
+| `gateway-keyring` | `k1` | Context Gateway Upstream credential encryption, with `contextGateway.credentialStorage.provider: redis`. A base64 32-byte key, never regenerated. |
 
 `<service>` is `memory`, `playbook`, `lens`, `context-gateway`, or `intent`. Read an admin token with:
 
@@ -349,9 +348,14 @@ By default, the chart generates every shared credential once, as Secrets it keep
 kubectl -n <namespace-name> get secret iris-memory-admin-token -o jsonpath='{.data.token}' | base64 -d
 ```
 
-To rotate a credential, change its Secret in place. A rollback never restores an old value. `helm uninstall` keeps these Secrets, so a reinstall reuses them. To start over, delete them as described in [Uninstall](/content/operate/iris/self-managed/operations.md#uninstall).
+The chart never reuses, adopts, or overwrites an existing Secret at one of these names. If one exists, the install or upgrade fails and lists every one that does:
 
-To supply your own credentials, for example for an offline render with Argo CD or Flux, set `global.iris.renderMode: gitops` and `global.iris.secrets.generate: false`. Then name two Secrets: `global.iris.secrets.dataplaneServiceCredentials.existingSecret`, with a `<service>-dp` key for each installed service, and `global.iris.secrets.controlplaneInternalTokens.existingSecret`, with a `<service>` key for each.
+- Don't create a Secret at one of these names yourself. To bring your own admin token, control token, session key, or keyring, create it under another name and point its reference at it: `<service>.controlplane.adminToken.existingSecret` (with `<service>` as the values key, such as `contextGateway`), `identityService.control.existingSecret`, `ui.sso.session.existingSecret`, or `contextGateway.credentialStorage.redis.keyring.existingSecret`. The chart then neither generates nor checks that name.
+- Before the first upgrade, hand the generated credentials over to `generate: false`, as [Hand over generated credentials](/content/operate/iris/self-managed/operations.md#hand-over-generated-credentials) describes. Every later upgrade and reinstall uses that overlay.
+
+To rotate a credential, change its Secret in place. A rollback never restores an old value. `helm uninstall` keeps these Secrets: reinstall with the handover overlay to keep them, or delete them to start over, as described in [Uninstall](/content/operate/iris/self-managed/operations.md#uninstall).
+
+To supply your own credentials from the start, set `global.iris.secrets.generate: false`, and for an offline render with Argo CD or Flux, also `global.iris.renderMode: gitops`. Then name two Secrets: `global.iris.secrets.dataplaneServiceCredentials.existingSecret`, with a `<service>-dp` key for each installed service, and `global.iris.secrets.controlplaneInternalTokens.existingSecret`, with a `<service>` key for each. Create the admin tokens, the control token, the session key, and `gateway-keyring` at the names their references give, because the chart generates none of them.
 
 ## Availability
 
@@ -375,18 +379,7 @@ To upgrade, roll back, rotate the metadata Redis credential, restore a lost name
 
 You can evaluate the suite on a [kind](https://kind.sigs.k8s.io/) cluster on your workstation. This setup isn't for production.
 
-You need Docker Desktop, `kind`, `kubectl`, Helm 3.10 or later, and your license file.
-
-### Run the `amd64` images on Apple silicon
-
-The `1.0.0` images are published for `amd64` only. On Apple silicon, create a native `arm64` kind node, which is the default. Docker Desktop's x86 emulation then runs the `amd64` images inside it.
-
-Don't create an `amd64` kind node. Under QEMU emulation the kubelet reports `seccomp is not supported` and the node doesn't start. If you rebuilt a cluster and Docker cached the `kindest/node` image as `amd64`, check and remove it before you create the cluster again:
-
-```bash
-docker image inspect kindest/node:<tag> --format '{{.Architecture}}'
-docker rmi kindest/node:<tag>
-```
+You need Docker Desktop, `kind`, `kubectl`, Helm 3.10 or later or Helm 4.3 or later, and your license file.
 
 ### Start throwaway Redis databases
 
@@ -528,6 +521,5 @@ Because a release has one tenant, every valid agent key and every valid token fr
 | Feature | Status |
 | --- | --- |
 | FIPS profile (`global.security.profile: fips`) | The install fails. Planned for `1.1`. |
-| Helm 4 | Planned for `1.1`. |
 | Standalone product chart installs | Published as dependencies of `redis-iris` only. |
 | More than one tenant, issuer, or audience per release | A release has one of each. An empty `global.iris.tenantId` fails the install. See [Tenancy and identity provider limits](#tenancy-and-identity-provider-limits). |
