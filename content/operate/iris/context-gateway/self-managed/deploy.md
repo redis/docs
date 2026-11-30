@@ -32,13 +32,18 @@ credential_storage:
     urls: ["rediss://<credential-user>:<password>@<credential-host>:6379"]
 ```
 
-Keep real URLs and passwords only in these files, and create Secrets from them. The keyring holds a base64 32-byte key:
+Keep real URLs and passwords only in these files, and create Secrets from them:
+
+```bash
+kubectl -n <namespace-name> create secret generic gateway-metadata --from-file=config.yaml=metadata.yaml
+kubectl -n <namespace-name> create secret generic gateway-credential-redis --from-file=config.yaml=credential-redis.yaml
+```
+
+With generated suite credentials (`global.iris.secrets.generate: true`, the default), the suite creates the `gateway-keyring` Secret with one base64 32-byte key, `k1`, and refuses to install over an existing one. Create the keyring yourself only with `global.iris.secrets.generate: false`:
 
 ```bash
 umask 077
 openssl rand -base64 32 > k1
-kubectl -n <namespace-name> create secret generic gateway-metadata --from-file=config.yaml=metadata.yaml
-kubectl -n <namespace-name> create secret generic gateway-credential-redis --from-file=config.yaml=credential-redis.yaml
 kubectl -n <namespace-name> create secret generic gateway-keyring --from-file=k1
 ```
 
@@ -89,7 +94,7 @@ For a new release, follow [Run the preflight](/content/operate/iris/self-managed
 
 ```bash
 helm upgrade iris redis-ai/redis-iris \
-  --version 1.0.0 \
+  --version 1.1.1-rc.1 \
   --namespace <namespace-name> \
   -f iris-values.yaml
 ```

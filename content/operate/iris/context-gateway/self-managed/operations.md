@@ -67,13 +67,13 @@ A cache hit carries `cache` in the call's invocation metadata. Every other outco
 | `lookup_failed` | The Gateway database is down, unreachable, or refuses the Data Plane's user. |
 | `unusable_entry` | The entry was written by a newer release. The call's own write replaces it. |
 
-A call whose lookup fails is served from the Upstream. Monitor `iris_context_gateway_cache_writes_total` for `skipped_low_memory`, `out_of_memory`, and `failed`. Cache write failures do not turn a successful tool result into a failed call. Repeated failures need a database capacity or connectivity investigation.
+A call whose lookup fails is served from the Upstream. Monitor `iris_context_gateway_cache_writes_total` for `out_of_memory` and `failed`. Cache write failures do not turn a successful tool result into a failed call. Repeated failures need a database capacity or connectivity investigation.
 
 ## Watch the Gateway database
 
-When compression is on, alert on `iris_context_gateway_compression_creates_total{outcome="out_of_memory"}` and monitor `skipped_low_memory`. These outcomes mean that a handle could not be stored. Automatic capture can return the result inline, but an explicit `run_tool_as_handle` request returns a tool error when it cannot hold the result. Raise `maxmemory`, shorten the handle lifetime, release unneeded handles, or move result storage to a dedicated database.
+When compression is on, alert on `iris_context_gateway_compression_creates_total{outcome="out_of_memory"}`. It means Redis refused a handle write at `maxmemory`, which happens under `noeviction` or when Redis can't evict enough keys with a TTL. Automatic capture returns the result inline, but an explicit `run_tool_as_handle` request returns a tool error when it cannot hold the result. Raise `maxmemory`, shorten the handle lifetime, release unneeded handles, or move result storage to a dedicated database.
 
-The cache and handles have separate memory shares, in addition to the database-wide 90% guard. A feature can reach its share before the database reaches that guard. Creation resumes when there is room. Handle creation also requires `noeviction` and JSON support. See [Gateway database requirements](/content/operate/iris/context-gateway/self-managed/configuration.md#gateway-database-requirements).
+The `eviction_policy` outcome means the database's policy is neither a `volatile-*` policy nor `noeviction`, or isn't reported, so no handle is created. Handle creation also requires JSON support. See [Gateway database requirements](/content/operate/iris/context-gateway/self-managed/configuration.md#gateway-database-requirements).
 
 A partial Surface handle can also mean that paging reached a row, byte, time, or concurrency limit. Check its warning before increasing limits. The stored count describes only the captured records.
 
@@ -89,7 +89,20 @@ Back up Metadata Redis and credential storage together. A Gateway record without
 
 ## Upgrade
 
-Context Gateway upgrades with the suite release, as [Upgrade](/content/operate/iris/self-managed/operations.md#upgrade) describes. Roll forward, not back. An older Data Plane cannot read tool policy members that a newer Control Plane wrote, and serves those tools uncached. `helm rollback` restores the release's Kubernetes resources only. It does not undo database writes or restore external Secrets.
+Context Gateway upgrades with the suite release, as [Upgrade](/content/operate/iris/self-managed/operations.md#upgrade) describes. Upgrade to `1.1.1-rc.1` from the latest `1.0` patch, `1.0.1`: the chart refuses an upgrade that skips a minor version. Roll forward, not back. An older Data Plane cannot read tool policy members that a newer Control Plane wrote, and serves those tools uncached. `helm rollback` restores the release's Kubernetes resources only. It does not undo database writes or restore external Secrets.
+
+### Upgrade from 1.0
+
+The Gateway database no longer needs `noeviction`, and Redis enforces its memory limit:
+
+1. Remove `dataplane.config.cache.max_memory_share` and `dataplane.config.compression.max_memory_share` from your values. Both are ignored, and the upgrade prints a warning while either is set.
+1. Upgrade the release.
+1. On the Gateway database, run `CONFIG SET maxmemory <bytes>` and `CONFIG SET maxmemory-policy volatile-ttl`, and set both in `redis.conf`. On Redis Software or Redis Cloud, set the eviction policy in the admin console or API.
+1. Alert on `out_of_memory` in `iris_context_gateway_cache_writes_total` and `iris_context_gateway_compression_creates_total`. The `skipped_low_memory` outcome is gone.
+
+Move semantic search settings from `context_surface.embedding` to `inference.models` and `embedders_connection_details`, as in [Context Surface databases](/content/operate/iris/context-gateway/self-managed/configuration.md#context-surface-databases). The old block still loads, with a deprecation warning.
+
+With generated suite credentials, the suite now creates the `gateway-keyring` Secret. A keyring delivered by a Secrets Store CSI Driver class needs `contextGateway.credentialStorage.redis.keyring.existingSecret: ""` before you upgrade, or the render fails.
 
 ### Reinstall over a preview Gateway database
 

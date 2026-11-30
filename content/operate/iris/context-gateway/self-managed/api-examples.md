@@ -31,7 +31,7 @@ umask 077
 
 ## Create the Gateways
 
-These examples use Bash, cURL, jq, and `redis-cli`. Use a dedicated demo Surface database with JSON and Search support. Register it in both planes, separately from the Gateway database. Enable `compression.enabled` in the Data Plane and use a Gateway database with JSON and `maxmemory-policy noeviction`.
+These examples use Bash, cURL, jq, and `redis-cli`. Use a dedicated demo Surface database with JSON and Search support. Register it in both planes, separately from the Gateway database. Enable `compression.enabled` in the Data Plane and use a Gateway database with JSON, a finite `maxmemory`, and `maxmemory-policy volatile-ttl`.
 
 Choose the registry IDs:
 

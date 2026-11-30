@@ -28,7 +28,7 @@ The chart consumes externally created token files. Provision the admin, internal
 
 ## Control Plane admin token
 
-The examples use the admin token in `Authorization: Bearer <token>` for Gateway and Upstream operations. Deployments that configure `controlplane.config.auth.oidc` can also authorize administrators with identity provider access tokens. The admin token remains available, and the health routes need no credential.
+The examples use the admin token in `Authorization: Bearer <token>` for Gateway and Upstream operations. Deployments that configure `controlplane.config.auth.oidc` can also authorize administrators with identity provider access tokens. The admin token remains available, and the health routes need no credential. In [multi-tenant mode](/content/operate/iris/context-gateway/self-managed/configuration.md#multi-tenant-mode), the Control Plane refuses the admin token, so use an identity provider access token with the tenant claim.
 
 Load the token from your Secret before you call the Control Plane:
 

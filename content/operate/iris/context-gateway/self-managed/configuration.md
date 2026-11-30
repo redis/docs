@@ -101,21 +101,21 @@ Redis Cloud has no defaults and always requires the database ID.
 
 ### Gateway database requirements
 
-The Gateway database should use `maxmemory-policy noeviction`, and compression also needs the JSON module. The checks differ by where they run:
+Give the Gateway database a finite `maxmemory` and `maxmemory-policy volatile-ttl`. Compression also needs the JSON module. Redis enforces the memory limit: a `volatile-*` policy evicts only keys with a time to live (TTL), and every cache entry and handle has one. The checks differ by where they run:
 
-- At startup, the Data Plane checks the default Gateway database. With `compression.enabled: true` it fails to start when the database does not use `noeviction` or has no JSON module. Otherwise it logs a warning. An unreachable default Gateway database only logs a warning at startup.
+- At startup, the Data Plane checks the default Gateway database. With `compression.enabled: true` it fails to start when the database has no JSON module, or its eviction policy is not a `volatile-*` policy or `noeviction`. A policy the database doesn't report fails too. Otherwise it logs a warning. An unreachable default Gateway database only logs a warning at startup.
 - When you turn compression on through the API, the Control Plane checks the Gateway database. The request returns `400` on the `compression` field, with an `errors[]` entry whose `pointer` is `/compression` and whose `detail` explains the problem when the database cannot hold handles, and `503` when it cannot be reached. The same check runs when an update changes `databaseId` while compression stays `ENABLED`.
 - A Gateway create that omits `compression` never fails on this check. When the database cannot hold handles or cannot be reached, the Gateway is stored with `compression` set to `DISABLED`, and the Control Plane logs why.
 
-Size the Gateway database for the rate of stored results, their stored size, and their time to live (TTL). Compression ratios vary with the result, so measure stored bytes for your workload rather than assuming a fixed ratio. Account for cache entries and handles separately.
+`noeviction` and a `maxmemory` of `0` still work, including for compression, and log a deprecation warning. A later release refuses them. Redis Software and Redis Cloud enforce their own memory limit and don't report `maxmemory`, so they get no warning. They refuse `CONFIG SET`, so set their eviction policy in the admin console or API. The cache accepts any policy, and logs a warning when an `allkeys-*` policy could evict keys without a TTL.
 
-The cache applies its memory share and 90% guard when the eviction policy is `noeviction` or unreported. Handles require an explicitly reported `noeviction` policy before applying their share and headroom checks. An unreported policy disables handle creation.
+Size the Gateway database for the rate of stored results, their stored size, and their TTL. Compression ratios vary with the result, so measure stored bytes for your workload rather than assuming a fixed ratio. Account for cache entries and handles separately.
 
-By default, cache entries can use 40% of the Gateway database's `maxmemory` and handles can use 50%. `cache.max_memory_share` and `compression.max_memory_share` must each be positive and their sum must not exceed `0.95`, even when a feature is off. A separate database-wide guard stops new writes above 90% of `maxmemory`. These are admission limits, not Redis eviction policies. Use `maxmemory-policy noeviction` and set a finite, positive Redis `maxmemory`: when `maxmemory` is `0` (unlimited), neither the shares nor the 90% guard limits writes.
+Under a `volatile-*` policy, Redis can evict a cache entry or a handle before its TTL. An evicted cache entry is a miss, and an evicted handle reads as expired. Under `noeviction`, a full database refuses new writes: the cache serves the Upstream result without storing a new entry, automatic handle capture returns the result inline, and an explicit `run_tool_as_handle` request returns a tool error instead of the whole result. Release handles you no longer need, shorten TTLs, or increase database capacity. See [Tool call failures](/content/develop/ai/context-engine/context-gateway/limits.md#tool-call-failures).
 
-When a limit is reached, the cache serves the Upstream result without storing a new entry. Automatic handle capture can return the result inline. An explicit `run_tool_as_handle` request that cannot store its result returns a tool error instead of the whole result. Release handles you no longer need, shorten TTLs, or increase database capacity. See [Tool call failures](/content/develop/ai/context-engine/context-gateway/limits.md#tool-call-failures).
+`cache.max_memory_share` and `compression.max_memory_share` are deprecated and ignored. Remove them: `helm install` and `helm upgrade` print a warning while either is set, and the Data Plane logs one at startup.
 
-Do not point both defaults at the same Redis when compression is on. `noeviction` would then apply to your customer data. The Data Plane logs a warning at startup when the two defaults share an endpoint.
+Do not point both defaults at the same Redis when compression is on. The Gateway database's `maxmemory` and eviction policy would then apply to your customer data. The Data Plane logs a warning at startup when the two defaults share an endpoint.
 
 For how to size the Gateway database and the Redis versions it needs, see [Redis databases](/content/operate/iris/context-gateway/self-managed/prerequisites.md#redis-databases).
 
@@ -132,17 +132,23 @@ databases:
 
 Reference each Secret from `controlplane.overlays` or `dataplane.overlays` with `existingSecret` and `secretKey`, as in the embedding example below. To change a password, update the Secret and restart both planes.
 
-Semantic and hybrid search tools embed the agent's text before they search. Configure an OpenAI-compatible embedding service in a mounted Data Plane overlay. Save a restricted local file named `embedding-secret.yaml`:
+Semantic and hybrid search tools embed the agent's text before they search. Configure the embedding models under `inference.models` and their provider connections under `embedders_connection_details`, in a mounted Data Plane overlay. Save a restricted local file named `embedding-secret.yaml`:
 
 ```yaml
-context_surface:
-  embedding:
-    endpoint: https://api.openai.com/v1
-    model: text-embedding-3-small
-    api_key: <embedding-provider-api-key>
+inference:
+  models:
+    - provider: openai
+      model: text-embedding-3-small
+embedders_connection_details:
+  openai:
+    protocol: openai
+    base_url: https://api.openai.com/v1
+    credentials:
+      type: static
+      api_key: <embedding-provider-api-key>
 ```
 
-Omit `api_key` if your provider does not require it. Create a Secret from that file:
+Each `provider` names an `embedders_connection_details` entry. List every model your Surface indexes record as their `embedding_model`. `protocol` is `openai` (also for OpenAI-compatible endpoints), `cohere`, `vertex-ai`, or `oip` for self-hosted embedders. `credentials.type` is `static` with an `api_key`, `none` for a keyless self-hosted embedder, or `gcp-service-account` for `vertex-ai`. Create a Secret from that file:
 
 ```bash
 kubectl -n <namespace-name> create secret generic gateway-embedding --from-file=config.yaml=embedding-secret.yaml
@@ -157,11 +163,13 @@ dataplane:
       secretKey: config.yaml
 ```
 
-Keep the real key out of `iris-values.yaml` and source control. The overlay contains application settings under `context_surface`, without a Helm `dataplane.config` wrapper.
+Keep the real key out of `iris-values.yaml` and source control. The overlay contains application settings at the top level, without a Helm `dataplane.config` wrapper. Set the entry's `checksum` so that a changed key rolls out both Data Plane pods.
 
-Without an embedding service, every other tool still works, and semantic or hybrid search calls fail with `embedding_unavailable`. The embedding client ignores proxy variables and dials the endpoint directly, and with an API key set every endpoint must use HTTPS.
+The earlier `context_surface.embedding` block still loads, with a deprecation warning, and a later release refuses it. Move its settings to `inference.models` and `embedders_connection_details`.
 
-The Data Plane keeps at most two clients for each Surface database. One Surface database sees at most `2 × client.pool_size × Data Plane replicas` connections, so set `context_surface.client_pool.client.pool_size` explicitly, in a Data Plane overlay like the embedding one.
+Without an embedding service, every other tool still works, and semantic or hybrid search calls fail with `embedding_unavailable`. A call fails with `embedding_model_unsupported` when the Surface's data model records an `embedding_model` that the Data Plane has no embedder for. The embedding client ignores proxy variables and dials the endpoint directly, and with an API key set every endpoint must use HTTPS.
+
+The Data Plane keeps at most two clients for each Surface database. Each client's pool, `context_surface.client_pool.client.pool_size`, defaults to `8` connections. The Gateway database pool for the cache and handles, `client_pool.client.pool_size`, also defaults to `8`. Both accept `0` to `1024` and go under `dataplane.config`. Budget up to `2 × pool_size × peak Data Plane replicas` connections for each Surface database, per node on a Redis Cluster. The `iris.context_gateway.redis_pool.*` gauges report each pool's clients and connections, with the `pool` label set to `cache_handles` or `surface`.
 
 ## Cache and compression
 
@@ -180,8 +188,6 @@ dataplane:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `cache.max_entry_bytes` | `262144` | The largest result the cache stores, in bytes. |
-| `cache.max_memory_share` | `0.4` | Fraction of Gateway database `maxmemory` available to cache entries. |
-| `compression.max_memory_share` | `0.5` | Fraction of Gateway database `maxmemory` available to handles. |
 | `compression.ttl` | `15m` | How long a handle lives. At most `24h`. A tool policy can override it. |
 | `compression.inline_max_bytes` | `32768` | Results above this size become handles. |
 | `compression.max_capture_bytes` | `8388608` | Maximum captured result size in bytes. Automatic capture can return oversized results inline. Explicit capture fails if no handle can be stored. |
@@ -196,7 +202,7 @@ These settings turn each feature on for the deployment. Each Gateway then has it
 
 The cache still needs a policy for each tool. Compression applies to every eligible result on a Gateway that has it on, unless a tool's policy opts out. See [Turn the cache and compression on or off](/content/develop/ai/context-engine/context-gateway/manage-gateways.md#turn-the-cache-and-compression-on-or-off).
 
-Surface filter and text queries can collect continuation pages into a handle. Capture stops at the row, byte, time, or concurrency limit and returns a partial handle when it has a storable partial result. Read its warning before treating its count as the complete query count. Semantic and hybrid top-K queries are not continued. See [Compression](/content/develop/ai/context-engine/context-gateway/concepts.md#compression).
+An explicit `run_tool_as_handle` request on a Surface filter or text query collects continuation pages into the handle. Capture stops at the row, byte, time, or concurrency limit and returns a partial handle when it has a storable partial result. Read its warning before treating its count as the complete query count. Automatic capture holds only the page the tool returned, and `count_results` or `aggregate_results` on such a handle returns a tool error. A page with more rows than `compression.max_surface_items` that can't be cut to that limit is returned whole, with the `skipped_item_cap` outcome. Semantic and hybrid top-K queries are not continued. See [Compression](/content/develop/ai/context-engine/context-gateway/concepts.md#compression).
 
 ## Bound Data Plane memory
 
@@ -216,6 +222,25 @@ dataplane:
 ```
 
 `max_age` defaults to `30s` and must be positive. It bounds stale resolutions when invalidation fails. Keep this configuration under `dataplane.config`, not `shared.config`.
+
+## Redis client certificates
+
+For a Redis Enterprise database that requires a client certificate (mutual Transport Layer Security (TLS)), create a Secret with the keys `tls.crt` and `tls.key`, and set `redisClientTLS.existingSecret`. Every `rediss://` connection of both planes presents it. `redisClientTLS.extraCertificates` adds a certificate for one connection: each entry's `name` and `existingSecret` mount it at `/etc/redis-client-tls/<name>/`, and the connection's `tls` block names it with `cert_path` and `key_path`.
+
+```yaml
+redisClientTLS:
+  existingSecret: gateway-redis-client
+```
+
+For certificate-only login, use a `rediss://` URL with no user name or password. Trust the server's CA with `global.tls.caCertSecret`. A renewed Secret is used for new connections within about 30 seconds, without a restart.
+
+## Multi-tenant mode
+
+By default a release serves one tenant, `global.iris.tenantId`. To serve more than one, set `global.iris.auth.oidc.tenantIdClaim` to the identity provider (IdP) access token claim that names each user's tenant, and don't set `global.iris.tenantId`. If you turn on [identity provider sign-in](/content/operate/iris/context-gateway/self-managed/authentication.md#identity-provider-sign-in) for MCP clients, also set `dataplane.config.auth.oidc.tenant_id_claim`. In this mode:
+
+- Each caller keeps the tenant of its credential: the tenant claim of an IdP token, or the tenant of an agent key's grants. A Gateway of another tenant returns `404`.
+- All tenants share the database registry. Register only databases that every tenant can use.
+- The Control Plane refuses the admin token, because the token has no tenant. Use an IdP access token with the tenant claim. Health and readiness still answer.
 
 ## Trust a private CA
 
