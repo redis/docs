@@ -29,6 +29,9 @@ When you create a service, choose one of these credential sources:
 | **Use Redis in-built keys** | Redis manages the model credentials. You do not select models or provide a model provider API key. |
 | **Bring my own key** | You select the provider and models. Agent Memory uses your provider API key and provider account for both LLM and embedding calls. |
 
+> [!NOTE]
+> This page describes Redis Cloud. For self-managed deployments, you set the model providers, models, and credentials in the deployment configuration instead. See [Configure self-managed Redis Agent Memory](/content/operate/iris/agent-memory/self-managed/configuration.md).
+
 Available LLM model choices can change. Use the Redis Cloud console to see the current choices. Provider and model values shown in this guide's screenshots are examples.
 
 ## Prepare your provider account
