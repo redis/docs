@@ -173,7 +173,7 @@ Follow the steps below for each of your VMs.
     ```
 
     > [!NOTE]
-    > RDI uses [K3s](https://k3s.io/) as part of its implementation.
+    > RDI uses [K3s](https://k3s.io/) version 1.37.2 as part of its implementation.
     > By default, the installer installs K3s in the `/var/lib` directory,
     > but this might be a problem if you have limited space in `/var`
     > or your company policy forbids you to install there. You can

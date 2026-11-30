@@ -84,8 +84,12 @@ described in
 
 ### Recovering from failure during a VM upgrade
 
-Go to the `rdi_install/<PREVIOUS_VERSION>` directory and run `sudo ./upgrade.sh` to revert to
-that version.
+If the upgrade of K3s fails, RDI stops before it upgrades its own components, and prints the
+steps to restore K3s from its backup. Follow them to restore K3s.
+
+If the upgrade of RDI fails, go to the `rdi_install/<PREVIOUS_VERSION>` directory and run
+`sudo ./upgrade.sh` to revert to that version. The installation keeps the K3s version that the
+upgrade installed.
 
 ## Upgrading a Kubernetes installation
 
@@ -221,11 +225,55 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 
 | Step | From | When | Applies to |
 | :-- | :-- | :-- | :-- |
+| [Move to a supported operating system](#move-to-a-supported-operating-system) | RDI 2.2.x or earlier, on RHEL 8 or Ubuntu 20.04 | Before the upgrade | VM |
+| [Prepare for the K3s upgrade](#prepare-for-the-k3s-upgrade) | RDI 2.2.x or earlier | Before the upgrade | VM |
 | [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Add the processor type to your configurations](#add-the-processor-type-to-your-configurations) | RDI 1.19.x or earlier | After the upgrade | VM and Helm |
+
+### Move to a supported operating system
+
+- **From**: RDI 2.2.x or earlier, on RHEL 8 or Ubuntu 20.04
+- **When**: Before the upgrade
+- **Applies to**: VM installations, on each VM of an HA installation
+
+RDI 2.4.0 and later require an operating system that boots with control group (cgroup) v2, as
+listed in the
+[VM installation requirements](/content/integrate/redis-data-integration/installation/install-vm.md#vm-installation-requirements).
+Move to a supported operating system in one of these ways:
+
+- Upgrade the operating system of each VM in place, from RHEL 8 to RHEL 9 or from Ubuntu 20.04
+  to 22.04, following the instructions of its vendor. RDI keeps running on the upgraded operating
+  system. Before you upgrade RDI, check that the VM runs cgroup v2, as described in the
+  requirements.
+- [Move RDI to new VMs](/content/integrate/redis-data-integration/installation/install-vm.md#move-rdi-to-new-vms)
+  with a supported operating system. You install the new RDI version on the new VMs, instead of
+  upgrading your current VMs.
+
+### Prepare for the K3s upgrade
+
+- **From**: RDI 2.2.x or earlier
+- **When**: Before the upgrade
+- **Applies to**: VM installations, on each VM of an HA installation
+
+RDI upgrades K3s to version 1.37.2 before it upgrades its own components. While K3s restarts, the
+pipelines of the VM stop, so upgrade the VMs of an HA installation one at a time, as described in
+[Upgrading a VM installation with high availability](#upgrading-a-vm-installation-with-high-availability).
+
+RDI backs up K3s in the K3s installation directory, which is `/var/lib/rancher/k3s` unless you
+installed RDI with `--installation-dir`. The upgrade needs 11.5 GB of free space in that
+directory, plus the size of the files that RDI backs up. To show their size, run this command,
+with your installation directory in place of `/var/lib/rancher/k3s` if you set one:
+
+```bash
+sudo du -csh /usr/local/bin/k3s /var/lib/rancher/k3s/agent/images \
+  /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/token
+```
+
+RDI checks the free space before it changes anything, and reports the space that the upgrade
+needs.
 
 ### Label the source and target secrets
 
