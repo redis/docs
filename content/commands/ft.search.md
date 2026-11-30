@@ -383,9 +383,9 @@ filter the results to a given `radius` from `lon` and `lat`. Radius is given as 
 </details>
 
 <details open>
-<summary><code>INKEYS {num} {attribute} ...</code></summary>
+<summary><code>INKEYS {num} [{key} ...]</code></summary>
 
-limits the result to a given set of keys specified in the list. The first argument must be the length of the list and greater than zero. Non-existent keys are ignored, unless all the keys are non-existent.
+limits the results to documents with the specified keys. Set `num` to the number of keys that follow. `INKEYS 0` matches no documents. Redis skips missing keys.
 </details>
 
 <details open>
