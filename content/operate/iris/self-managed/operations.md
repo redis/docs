@@ -226,8 +226,17 @@ Turning a service off with `global.iris.products.<alias>.enabled: false` keeps i
 1. Delete its generated Secrets, where `<service>` is `memory`, `playbook`, `lens`, `context-gateway`, or `intent`:
 
    ```bash
-   kubectl -n <namespace-name> delete secret \
+   kubectl -n <namespace-name> delete secret --ignore-not-found \
      iris-<service>-dataplane-credential iris-<service>-internal-token iris-<service>-admin-token
+   ```
+
+   After a [credential handover](#hand-over-generated-credentials), also remove the service's keys from the aggregate Secrets, `<service>-dp` from `iris-dataplane-credentials` and `<service>` from `iris-internal-tokens`, or from the Secrets your `global.iris.secrets` values name:
+
+   ```bash
+   kubectl -n <namespace-name> patch secret iris-dataplane-credentials --type json \
+     -p '[{"op":"remove","path":"/data/<service>-dp"}]'
+   kubectl -n <namespace-name> patch secret iris-internal-tokens --type json \
+     -p '[{"op":"remove","path":"/data/<service>"}]'
    ```
 
 1. Delete its data by key pattern, on every Redis database that its Secrets name.
