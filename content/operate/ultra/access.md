@@ -14,7 +14,7 @@ Manage who can use your account on the **API Keys & Team** page. It has three ta
 
 ## Invite a user
 
-1. In the Ultra console, select **API Keys & Team** > **Users**.
+1. In the [Ultra console](https://cloud.redis.io/#/ultra), select **API Keys & Team** > **Users**.
 1. Select **Invite member**.
 1. Enter the user's **First name**, **Last name**, and **Email**.
 1. Select a **Role**. The default is viewer.

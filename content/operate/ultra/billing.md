@@ -18,7 +18,7 @@ You need the billing permission to see the **Billing** page.
 
 ## Add a payment method
 
-1. In the Ultra console, select **Billing** > **Add a payment method**.
+1. In the [Ultra console](https://cloud.redis.io/#/ultra), select **Billing** > **Add a payment method**.
 1. Under **Credit card details**, enter the **First name** and **Last name** on the card, the **Card number**, the **Expiration date**, and the **Security code (CVC)**.
 1. If your account has no business address, enter it under **Business address**: **Country**, **State / Province**, **Address**, **City**, and **ZIP / postal code**. **State / Province** appears only for countries that have states.
 1. Enter your **VAT/GST ID** if the console asks for one. It's required for Israel, optional for most other countries, and not shown for the United States.

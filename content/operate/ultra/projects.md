@@ -14,7 +14,7 @@ A project groups databases in your account. Every account has a default project,
 
 ## Create a project
 
-1. In the Ultra console, select **Projects** > **New project**.
+1. In the [Ultra console](https://cloud.redis.io/#/ultra), select **Projects** > **New project**.
 1. Enter a **Name** of up to 64 characters. Project names are unique in your account, ignoring case.
 1. Optional: enter a **Description**.
 1. Select **Create project**.

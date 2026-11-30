@@ -16,7 +16,7 @@ Create a database from the quick create dialog, or customize its cloud, region, 
 
 Quick create picks a cloud, region, and network for you. If your account has no network in that region yet, the console creates one.
 
-1. In the Ultra console, select **Databases** > **New database**. If your account has no resources yet, you can also select **Create Redis** or **Create Redis Terra** on the **Overview** page.
+1. In the [Ultra console](https://cloud.redis.io/#/ultra), select **Databases** > **New database**. If your account has no resources yet, you can also select **Create Redis** or **Create Redis Terra** on the **Overview** page.
 1. Select a **Project**. The account's default project is selected for you.
 1. Enter a **Database name**.
 1. Under **Type**, select **Redis** or **Redis Terra**. If you started from a **Create Redis** or **Create Redis Terra** button, the type is already set.

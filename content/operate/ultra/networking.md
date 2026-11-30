@@ -20,7 +20,7 @@ Your account can have up to two networks during the preview.
 
 The console creates a network for you the first time you create a database. To create one yourself:
 
-1. In the Ultra console, select **Networking**, then select **Create network**.
+1. In the [Ultra console](https://cloud.redis.io/#/ultra), select **Networking**, then select **Create network**.
 1. Select a **Cloud vendor** and **Region**.
 1. Under **Allowed availability zones**, keep **No preference**, or select **Manual selection** and select the **Zone IDs**.
 1. Optional: enter a **Network name**. Use up to 64 letters, digits, spaces, hyphens, or underscores, starting and ending with a letter or digit.

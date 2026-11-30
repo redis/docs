@@ -17,7 +17,7 @@ bannerChildren: true
 
 Redis Ultra is a next-generation managed Redis platform, now in preview. It runs your cache, your primary database, and your agents' context on one platform at Redis latency, so you run one system instead of several.
 
-<!-- TODO: Access to the Ultra console is enabled per account. Confirm how a preview customer gets access, and add it here. -->
+You manage Redis Ultra in the [Ultra console](https://cloud.redis.io/#/ultra).
 
 ## What is Redis Ultra?
 
