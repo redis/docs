@@ -45,6 +45,7 @@
 | <span class="break-all">endpoint_write_requests_latency_histogram_bucket</span> | histogram | microseconds | Latency histograms for write commands. Can be used to represent different latency percentiles.<br />p99.9 example:<br /><span class="break-all">`histogram_quantile(0.999, sum(rate(endpoint_write_requests_latency_histogram_bucket{cluster="$cluster", db="$db"}[$__rate_interval]) ) by (le, db))`</span> |
 | endpoint_write_responses | counter | count | Number of write responses |
 | db_config | gauge | — | This is an information metric that holds database configuration within labels such as: db_name, db_version, db_port, tls_mode |
+| db_failover_in_progress | gauge | — | Indicates whether a failover is in progress for the database<br />0 = No failover in progress<br />1 = Failover in progress<br /><br />Available as of Redis Software version 8.2.6. |
 | db_status | gauge | — | This is a status metric that reports on various database statuses: 0 = active, 1 = active-change-pending, 2 = pending, 3 = import-pending, 4 = delete-pending, 5 = recovery, 99 = unknown |
 | db_tags | gauge | — | Information metric that exposes database tags as labels; the value is always `1`. See [Database tags in metrics]({{< relref "/operate/rs/monitoring/metrics_stream_engine/db-tags-in-metrics" >}}). |
 
