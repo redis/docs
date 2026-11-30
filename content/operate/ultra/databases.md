@@ -10,22 +10,22 @@ linkTitle: Databases
 weight: 10
 ---
 
-Create a database from the quick create dialog, or customize its cloud, region, network, and capacity first. After it's created, you can rename it, resize it, watch its metrics, and connect to it from a peered virtual private cloud (VPC).
+Create a database from the quick create dialog, or customize its cloud, region, network, and capacity first. After it's created, you can rename it, resize it, watch its metrics, and connect to it.
 
 ## Create a database
 
 Quick create picks a cloud, region, and network for you. If your account has no network in that region yet, the console creates one.
 
-1. In the Ultra console, select **Databases** > **New database**. You can also select **Create Redis** or **Create Redis Terra** on the **Overview** page.
+1. In the Ultra console, select **Databases** > **New database**. If your account has no resources yet, you can also select **Create Redis** or **Create Redis Terra** on the **Overview** page.
 1. Select a **Project**. The account's default project is selected for you.
 1. Enter a **Database name**.
 1. Under **Type**, select **Redis** or **Redis Terra**. If you started from a **Create Redis** or **Create Redis Terra** button, the type is already set.
 1. Review the summary: dataset size, performance, replicas, cloud and region, network, and estimated price.
 1. Select **Create Redis** or **Create Redis Terra**.
 
-    If your account has no payment method, the button reads **Continue to payment**. Select it, add a card, and the console creates the database. See [Add a payment method](/content/operate/ultra/billing.md#add-a-payment-method).
+During the preview, your account gets one free database, and you don't need a payment method to create it. Redis notifies you before billing starts.
 
-    If you don't have permission to add a payment method, the console shows **A payment method is required to create a database.** Ask an account administrator to add one.
+<!-- TODO: Confirm what happens when an account creates a second database during the preview. The console doesn't enforce the one-database limit. -->
 
 The database moves through **Configuring network**, **Provisioning database**, and **Database ready**.
 
@@ -33,48 +33,53 @@ The database moves through **Configuring network**, **Provisioning database**, a
 
 To choose the cloud, region, network, and capacity yourself, select **Customize settings** in the quick create dialog. To leave the create page, select **Back**.
 
-The create page doesn't take a payment method. Add one first: see [Add a payment method](/content/operate/ultra/billing.md#add-a-payment-method).
-
 The full create page has these sections:
 
 - **Cloud configuration**: the **Database name**, **Project**, **Cloud vendor**, and **Region**. The console lists only the clouds and regions available to your account.
 - **Network**: select **Use existing** to place the database on a network you already have in the region, or **Create new** to create one. See [Create a network](/content/operate/ultra/networking.md#create-a-network) for the **Network name** and **Deployment CIDR** rules.
-- **Database type**: the **Type**, then the **Memory architecture**: **In-memory** or **Tiered memory**.
-- **Capacity**: the **Dataset size**, the **Performance tier**, and the **Replicas**.
+- **Database type**: the **Type**, then the **Memory architecture**: **In-memory** or **Flex (tiered memory)**.
+- **Capacity**: the **Dataset size**, the **Performance tier**, the **Search workers per shard**, and the **Replicas**.
 - **Advanced settings**: the clustering mode, shard count, and availability zones.
 
 | Setting | Values |
 |---|---|
-| **Dataset size** | 1 GiB to 1 TiB for in-memory databases, and 1 GiB to 4 TiB for tiered memory. Defaults: 64 GiB for Redis, 1.5 TiB for Redis Terra. |
-| **Performance tier** | **Standard** (10% RAM), **Enhanced** (20% RAM), or **Extreme** (40% RAM). Tiered memory only. In-memory databases use **Enhanced**. |
+| **Dataset size** | 1 GiB to 10 GiB for in-memory databases, and 1 GiB to 100 GiB for Flex. Defaults: 1 GiB for Redis, 10 GiB for Redis Terra. |
+| **Performance tier** | **Standard** (10% RAM), **Enhanced** (20% RAM), or **Extreme** (40% RAM). Flex only. In-memory databases use **Enhanced**. |
+| **Search workers per shard** | **Default**, 2, 4, 6, 8, 16, or 24. More workers raise query throughput for Redis Search. |
 | **Replicas** | 1 for Redis and 2 for Redis Terra. You can't change it. |
 | **Clustering mode** | **Redis Cluster**. **Non-clustered** isn't available. |
 | **Shards count** | **Auto**. |
 | **Availability zones** | **Single zone**. **Multi-AZ** isn't available. |
 
-<!-- TODO: Confirm with the product team that Redis databases can use tiered memory. The form allows it, but the type copy describes Redis as in-memory. -->
+<!-- TODO: Confirm with the product team that Redis databases can use Flex. The form allows it, but the type copy describes Redis as in-memory. -->
 
-The **Total resources** card shows the RAM, vCPU, connections, and bandwidth that the settings give you. The **Total price** is an estimate.
+The **Total resources** card shows the RAM, vCPU, connections, and bandwidth that the settings give you. The **Total price** is an estimate. During the preview, it shows $0.
 
 <!-- TODO: The console's prices, vCPU, connection, and bandwidth figures are client-side estimates. Confirm what we can say about pricing before publishing, and don't add numbers here until then. -->
 
 Select **Create database**.
 
+## View your databases
+
+The **Databases** page lists the databases in the project selected in the **Project** menu at the top of the console. To see another project's databases, select it from that menu.
+
+Select **Cards** or **Table** to change the view, and use **Search databases** to find a database. Each database's menu has **Connect**, **Edit**, and **Delete database**.
+
 ## Change a database
 
-You can change a database's name, dataset size, and, for tiered memory, its performance tier. You can't change its type, memory architecture, replicas, availability zones, or advanced settings after creation.
+You can change a database's name and dataset size. You can't change its type, memory architecture, performance tier, search workers per shard, replicas, availability zones, or advanced settings after creation.
 
 1. Select **Databases**, then select the database.
 1. Select the **Configuration** tab.
 1. To rename the database, select **Edit database name**.
-1. Change the **Dataset size** or **Performance tier**. The price card shows the current price, the new price, and the difference.
+1. Change the **Dataset size**. The price card shows the current price, the new price, and the difference. If you make the database smaller than its saved size, make sure the new size can hold your current data.
 1. Select **Save changes**, or select **Discard** to keep the current settings.
 
 You can't edit a database while it's provisioning, updating, or deleting.
 
 ## Monitor a database
 
-The **Metrics** tab charts the database's activity. Select a time range of 1 hour, 6 hours, 24 hours, or 7 days. The charts refresh every 30 seconds.
+The **Metrics** tab charts the database's activity. Select a time range of 1 hour, 6 hours, 24 hours, or 7 days. While **Auto-refresh** is on, the charts refresh every 30 seconds.
 
 | Section | Redis | Redis Terra |
 |---|---|---|
@@ -84,22 +89,31 @@ The **Metrics** tab charts the database's activity. Select a time range of 1 hou
 | Availability | No | Yes |
 | Resources | Yes | Yes |
 
-The charts include command latency, operations, memory utilization, used memory, total keys, evictions, expired keys, CPU utilization, connected clients, network throughput, and, for Redis Terra, replication lag, health, and traffic.
+Both types chart command latency, operations, memory utilization, evictions, CPU utilization, and connected clients. Redis also charts total keys and expired keys. Redis Terra also charts used memory, network throughput, and replication lag, health, and traffic.
 
 Metrics appear after the database is ready to report them.
 
 ## Connect to a database
 
-Databases have a private endpoint only. Connect to it from a VPC that's peered with the database's network. See [Set up VPC peering](/content/operate/ultra/networking.md#set-up-vpc-peering).
+Select **Connect** in the database header, or from the database's menu on the **Databases** page. **Connect** is available once the database's endpoint is ready.
 
-The **Connectivity** tab shows:
+The **Connect to** dialog shows the database's **Connection string** and has these tabs:
 
-- **Private endpoint**: the address your application connects to. It stays the same through resizes and failover. It appears once the database is active.
+- **Endpoints**: the database's endpoint, to copy into your application.
+- **Clients**: code snippets for Node.js (node-redis), Python (redis-py), Go (go-redis), and .NET (StackExchange).
+- **Terminal**: a Redis CLI (`redis-cli`) command that connects to the database.
+- **Coding agents**: a command that adds the database's connection to your project and gives your coding agents Redis skills. Select **Simulate** to see which files change, or **Execute** to change them.
+
+Select **Done** to close the dialog.
+
+The database's **Connectivity** tab shows its **Endpoint** and its **Network**. The endpoint stays the same through resizes and failover, and appears once the database is active. Select **Manage network** to open the network on the **Networking** page.
+
+If you reach the database from your own virtual private cloud (VPC), the **Connectivity** tab also shows:
+
 - **Prometheus endpoint**: the address for scraping the database's metrics with Prometheus.
-- **Private DNS hosted-zone ID**: on AWS, the Route 53 private hosted zone that resolves the private endpoint. You associate it with your VPC when you [set up VPC peering](/content/operate/ultra/networking.md#set-up-vpc-peering).
-- **Network**: the network the database runs in, and its VPC peering. Select **Manage network** to open it on the **Networking** page.
+- **Private DNS hosted-zone ID**: on AWS, the Route 53 private hosted zone that resolves the endpoint. You associate it with your VPC when you [set up VPC peering](/content/operate/ultra/networking.md#set-up-vpc-peering).
 
-<!-- TODO: The console doesn't show database credentials. Find out how a user gets the password for the private endpoint, and add a step here. -->
+<!-- TODO: For databases reached over VPC peering, the connection string has <username> and <password> placeholders. Find out how a user gets the password, and add a step here. -->
 <!-- TODO: Confirm where the Prometheus endpoint is reachable from (peered VPCs only?) and whether it needs authentication. -->
 
 ## Delete a database

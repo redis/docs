@@ -10,7 +10,7 @@ linkTitle: API keys and team
 weight: 40
 ---
 
-Manage who can use your account on the **API Keys & Team** page. It has three tabs: **API keys**, **Users**, and **Roles**. The **API keys** tab appears only if your account has API access.
+Manage who can use your account on the **API Keys & Team** page. It has three tabs: **API keys**, **Users**, and **Roles**. The **API keys** tab appears only if your role has API permission.
 
 ## Invite a user
 
@@ -20,9 +20,9 @@ Manage who can use your account on the **API Keys & Team** page. It has three ta
 1. Select a **Role**. The default is viewer.
 1. Select **Send invite**.
 
-To change a user's role, you need the owner role. To remove a user, select **Remove** from their row.
+To change a user's role, you need the owner role. To remove a user, select ![Delete](/images/rs/icons/delete-icon.png#no-click) in their row, then select **Remove**. They lose access right away, and their API keys stop working.
 
-<!-- TODO: Confirm the Remove action label, and which permission it needs. -->
+<!-- TODO: Confirm which roles can remove users. -->
 
 ## Roles
 
@@ -47,9 +47,10 @@ Every role is built in. Each one applies to the whole account.
 1. Enter a **Name** of 10 to 50 letters, digits, hyphens, or underscores.
 1. Under **Acts as**, select the user whose role the key uses.
 1. Optional: under **Allowed IP ranges**, enter the CIDR blocks the key can be used from.
-1. Create the key, then copy it. The console shows the key once.
+1. Select **Create key**.
+1. Copy the key. The console shows it once.
+1. Select **I've copied the key and stored it somewhere safe**, then select **Done**.
 
-To change a key's IP ranges, select **Manage allowed IP ranges** from its menu. To disable a key, select **Revoke**.
+To change a key's IP ranges, select **Manage allowed IP ranges** from its menu. To revoke a key, select **Revoke**, then **Revoke key**. You can't undo it, and anything that uses the key loses access right away.
 
 <!-- TODO: These are Redis Cloud API keys. Confirm what they can call for Redis Ultra, and whether there's a public Ultra API to document. -->
-<!-- TODO: Confirm the create button label in the Create API key dialog. -->

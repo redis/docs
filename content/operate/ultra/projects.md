@@ -41,6 +41,4 @@ You can delete a project that has no resources. You can't delete the account's d
 1. Delete the project's resources.
 1. Select **Projects**, then select the project.
 1. Select **Settings**.
-1. Under **Danger zone**, type the project name to confirm, then delete the project.
-
-<!-- TODO: Confirm the delete button label on the project settings page. -->
+1. Under **Danger zone**, type the project name to confirm, then select **Delete project**.

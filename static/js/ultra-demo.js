@@ -15,9 +15,9 @@
 
    What follows the Ultra console (and content/operate/ultra): the two types
    and their descriptions, eventual and strong consistency, replicas fixed
-   at 1 and 2, the defaults (Redis 64 GiB in-memory, Redis Terra 1.5 TiB
-   tiered at 20% RAM), the size limits (1 GiB to 1 TiB in-memory, 4 TiB
-   tiered), and the performance tiers' RAM shares (Standard 10%, Enhanced
+   at 1 and 2, the defaults (Redis 1 GiB in-memory, Redis Terra 10 GiB
+   Flex at 20% RAM), the size limits (1 GiB to 10 GiB in-memory, 100 GiB
+   Flex), and the performance tiers' RAM shares (Standard 10%, Enhanced
    20%, Extreme 40%). Prices are left out: the console's are estimates.
    Which type suits each sample workload is this demo's reading of the rule,
    not a console setting.
@@ -34,29 +34,29 @@
   var TYPES = {
     redis: {
       name: "Redis",
-      traits: ["Evictable, ephemeral state", "Highly available, eventual consistency"],
+      traits: ["Highest performance", "Asynchronous writes with eventual consistency"],
       consistency: "Eventual",
       replicas: 1,
       arch: "memory",
-      sizeGib: 64,
+      sizeGib: 1,
       ramPercent: 100,
       create: "Create Redis"
     },
     terra: {
       name: "Redis Terra",
-      traits: ["Durable system of record", "Strongly consistent, reads at cache speed"],
-      consistency: "Strong",
+      traits: ["Durable Redis with zero data loss for acknowledged writes", "Synchronous writes with consistency for idempotent commands"],
+      consistency: "Strong (for idempotent commands)",
       replicas: 2,
       arch: "tiered",
-      sizeGib: 1536,
+      sizeGib: 10,
       ramPercent: 20,
       create: "Create Redis Terra"
     }
   };
 
   var ARCH = {
-    memory: { name: "In-memory", maxGib: 1024 },
-    tiered: { name: "Tiered memory", maxGib: 4096 }
+    memory: { name: "In-memory", maxGib: 10 },
+    tiered: { name: "Flex (tiered memory)", maxGib: 100 }
   };
 
   var TIERS = [
@@ -66,7 +66,7 @@
   ];
 
   // Stops on the size slider, in GiB. The console takes any size from 1 GiB up.
-  var SIZES = [1, 10, 25, 50, 64, 100, 128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096];
+  var SIZES = [1, 2, 5, 10, 20, 25, 50, 75, 100];
 
   var WORKLOADS = [
     { id: "cache", label: "Cache in front of a slower database", rebuild: true,
@@ -297,7 +297,7 @@
             "<tr><th>Consistency</th><td>" + t.consistency + "</td></tr>" +
             "<tr><th>Replicas</th><td>" + t.replicas + " (set by the type)</td></tr>" +
           "</tbody></table>" +
-          '<p class="rcr-note">The console’s create page uses these sizes, tiers, and RAM shares. You can change the size and tier after you create the database.</p>' +
+          '<p class="rcr-note">The console’s create page uses these sizes, tiers, and RAM shares. You can change the size after you create the database, but not the tier.</p>' +
         "</div>";
     }
 
@@ -319,7 +319,7 @@
           (state.arch === "memory" ? " disabled" : "") + ">" + tier.name + " · " + tier.percent + "% RAM</button>";
       }).join("");
 
-      return '<p class="rcr-lede">Redis Flex keeps frequently used data in RAM and the rest on SSD, so a tiered database holds up to 4 TiB. The performance tier sets how much of the dataset stays in RAM.</p>' +
+      return '<p class="rcr-lede">Redis Flex keeps frequently used data in RAM and the rest on SSD, so a Flex database holds up to 100 GiB. The performance tier sets how much of the dataset stays in RAM.</p>' +
         '<div class="rcr-split">' +
           '<div class="rcr-card ultra-controls">' +
             '<div class="ultra-row"><span class="rcr-lbl" id="' + uid + '-type">Type</span>' +
@@ -333,7 +333,7 @@
               '<span class="rcr-faint">' + a.name + ": 1 GiB to " + fmtGib(a.maxGib) + "</span></div>" +
             '<div class="ultra-row"><span class="rcr-lbl" id="' + uid + '-tier">Performance tier</span>' +
               '<div class="ultra-segs" role="group" aria-labelledby="' + uid + '-tier">' + tierSegs + "</div>" +
-              (state.arch === "memory" ? '<span class="rcr-faint">Tiers apply to tiered memory. In-memory keeps the whole dataset in RAM.</span>' : "") +
+              (state.arch === "memory" ? '<span class="rcr-faint">Tiers apply to Flex. In-memory keeps the whole dataset in RAM.</span>' : "") +
             "</div>" +
           "</div>" +
           placementCard() +

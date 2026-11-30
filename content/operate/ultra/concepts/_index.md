@@ -11,20 +11,20 @@ hideListLinks: true
 weight: 5
 ---
 
-Redis Ultra runs your databases in a private network in your account. Your apps and agents reach them from your own Amazon Web Services (AWS) account over virtual private cloud (VPC) peering.
+Redis Ultra runs your databases in a network in your account. Your apps and agents reach them from your own Amazon Web Services (AWS) account, for example over virtual private cloud (VPC) peering.
 
 To see your cache, primary database, and agent context on one platform, and to choose and size a database, try the [interactive demo](/content/operate/ultra/concepts/interactive-demo.md).
 
-![Your app or agent runs in a VPC in your AWS account. VPC peering connects it to a Redis Ultra network, which every project in your account shares. The network holds Redis databases for evictable, ephemeral state, and Redis Terra databases for a durable system of record. Each database has a private endpoint.](/images/ultra/ultra-architecture.svg)
+![Your app or agent runs in a VPC in your AWS account. VPC peering connects it to a Redis Ultra network, which every project in your account shares. The network holds Redis databases for evictable, ephemeral state, and Redis Terra databases for a durable system of record. Each database has an endpoint.](/images/ultra/ultra-architecture.svg)
 {width="820"}
 
 ## The building blocks
 
-- **Account**: your organization in Redis Ultra. It holds your projects, your network, your users, and your payment method.
+- **Account**: your organization in Redis Ultra. It holds your projects, your networks, your users, and your payment method.
 - **Project**: a group of databases. Every account has a default project, and you can add more. See [Projects](/content/operate/ultra/projects.md).
 - **Network**: a cloud, a region, and a Classless Inter-Domain Routing (CIDR) block that your databases run in. Every project in the account shares it. See [Networks and VPC peering](/content/operate/ultra/networking.md).
-- **Database**: a Redis or Redis Terra database. Each one has a private endpoint that stays the same when you resize the database and through failover. See [Create and manage databases](/content/operate/ultra/databases.md).
-- **VPC peering**: the connection between the network and a VPC in your AWS account. Your apps and agents use it to reach the private endpoints.
+- **Database**: a Redis or Redis Terra database. Each one has an endpoint that stays the same when you resize the database and through failover. See [Create and manage databases](/content/operate/ultra/databases.md).
+- **VPC peering**: the connection between the network and a VPC in your AWS account. Your apps and agents use it to reach your databases from that VPC.
 - **Redis Iris**: services that give your agents context, such as memory and approved answers. Your apps and agents use the Iris APIs for agent context and the Redis APIs for Redis and Redis Terra databases. See [Redis Iris](/content/develop/ai/context-engine/_index.md).
 
 ## Choose a database type
@@ -48,19 +48,19 @@ The types also differ in consistency, durability, and replicas:
 | Consistency | Eventual | Strong (for idempotent commands) |
 | Durability | No | Yes |
 | Replicas | 1 | 2 |
-| Default memory architecture | In-memory | Tiered memory |
-| Default dataset size | 64 GiB | 1.5 TiB |
+| Default memory architecture | In-memory | Flex (tiered memory) |
+| Default dataset size | 1 GiB | 10 GiB |
 
 ## Redis Flex tiering
 
-Redis Flex keeps frequently used data in RAM and the rest on solid-state drives (SSDs), so a database can hold more data than fits in RAM. The console calls this **Tiered memory**.
+Redis Flex keeps frequently used data in RAM and the rest on solid-state drives (SSDs), so a database can hold more data than fits in RAM. The console calls this **Flex (tiered memory)**.
 
 | Memory architecture | Dataset size | Data in RAM |
 |---|---|---|
-| **In-memory** | 1 GiB to 1 TiB | All of it |
-| **Tiered memory** | 1 GiB to 4 TiB | Set by the performance tier |
+| **In-memory** | 1 GiB to 10 GiB | All of it |
+| **Flex (tiered memory)** | 1 GiB to 100 GiB | Set by the performance tier |
 
-For tiered memory, the performance tier sets how much of the dataset stays in RAM:
+For Flex, the performance tier sets how much of the dataset stays in RAM:
 
 | Performance tier | Share of the dataset in RAM |
 |---|---|
@@ -68,4 +68,4 @@ For tiered memory, the performance tier sets how much of the dataset stays in RA
 | **Enhanced** | 20% |
 | **Extreme** | 40% |
 
-For example, a 1.5 TiB Redis Terra database on **Enhanced** keeps about 307 GiB in RAM and the rest on SSD. You can change the dataset size and performance tier after you create the database. See [Change a database](/content/operate/ultra/databases.md#change-a-database).
+For example, a 10 GiB Redis Terra database on **Enhanced** keeps about 2 GiB in RAM and the rest on SSD. You choose the performance tier when you create the database and can't change it later. You can change the dataset size. See [Change a database](/content/operate/ultra/databases.md#change-a-database).

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" width="820" height="380" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif">
   <title id="t">How Redis Ultra connects to your AWS account</title>
-  <desc id="d">Your app or agent runs in a VPC in your AWS account. VPC peering connects that VPC to a Redis Ultra network: one cloud, region, and /18 CIDR block that every project in your account shares. The network holds Redis databases for evictable, ephemeral state such as a cache, and Redis Terra databases for a durable system of record. Each database has a private endpoint.</desc>
+  <desc id="d">Your app or agent runs in a VPC in your AWS account. VPC peering connects that VPC to a Redis Ultra network: one cloud, region, and /18 CIDR block that every project in your account shares. The network holds Redis databases for evictable, ephemeral state such as a cache, and Redis Terra databases for a durable system of record. Each database has an endpoint.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#8A99A0"/>
@@ -16,7 +16,7 @@
   <text x="56" y="108" fill="#ffffff" font-size="14" font-weight="600">Your VPC</text>
   <rect x="60" y="160" width="150" height="84" rx="8" fill="#163341" stroke="#3d5866"/>
   <text x="135" y="194" fill="#ffffff" font-size="13.5" font-weight="600" text-anchor="middle">Your app or agent</text>
-  <text x="135" y="214" fill="#a9b8bf" font-size="11.5" text-anchor="middle">Connects to private</text>
+  <text x="135" y="214" fill="#a9b8bf" font-size="11.5" text-anchor="middle">Connects to database</text>
   <text x="135" y="229" fill="#a9b8bf" font-size="11.5" text-anchor="middle">endpoints</text>
 
   <!-- Peering -->
@@ -36,24 +36,24 @@
   <rect x="366" y="118" width="196" height="208" rx="8" fill="#163341" stroke="#3d5866"/>
   <text x="382" y="143" fill="#ffffff" font-size="14" font-weight="600">Redis</text>
   <text x="382" y="165" fill="#d8e3e8" font-size="11.5">Evictable, ephemeral state</text>
-  <text x="382" y="183" fill="#d8e3e8" font-size="11.5">Eventual consistency</text>
+  <text x="382" y="183" fill="#d8e3e8" font-size="11.5">Asynchronous writes</text>
   <text x="382" y="201" fill="#d8e3e8" font-size="11.5">In-memory by default</text>
   <text x="382" y="219" fill="#d8e3e8" font-size="11.5">1 replica</text>
   <line x1="382" y1="233" x2="546" y2="233" stroke="#3d5866"/>
   <text x="382" y="252" fill="#8A99A0" font-size="11">Cache, session state</text>
   <rect x="382" y="282" width="164" height="28" rx="14" fill="none" stroke="#8A99A0"/>
-  <text x="464" y="300" fill="#d8e3e8" font-size="11.5" text-anchor="middle">Private endpoint</text>
+  <text x="464" y="300" fill="#d8e3e8" font-size="11.5" text-anchor="middle">Endpoint</text>
 
   <!-- Redis Terra -->
   <rect x="568" y="118" width="196" height="208" rx="8" fill="#163341" stroke="#3d5866"/>
   <text x="584" y="143" fill="#ffffff" font-size="14" font-weight="600">Redis Terra</text>
   <text x="584" y="165" fill="#d8e3e8" font-size="11.5">Durable system of record</text>
-  <text x="584" y="183" fill="#d8e3e8" font-size="11.5">Strong consistency</text>
+  <text x="584" y="183" fill="#d8e3e8" font-size="11.5">Synchronous writes</text>
   <text x="584" y="201" fill="#d8e3e8" font-size="11.5">Redis Flex tiering by default</text>
   <text x="584" y="219" fill="#d8e3e8" font-size="11.5">2 replicas</text>
   <line x1="584" y1="233" x2="748" y2="233" stroke="#3d5866"/>
   <text x="584" y="252" fill="#8A99A0" font-size="11">Primary database,</text>
   <text x="584" y="267" fill="#8A99A0" font-size="11">agent memory</text>
   <rect x="584" y="282" width="164" height="28" rx="14" fill="none" stroke="#8A99A0"/>
-  <text x="666" y="300" fill="#d8e3e8" font-size="11.5" text-anchor="middle">Private endpoint</text>
+  <text x="666" y="300" fill="#d8e3e8" font-size="11.5" text-anchor="middle">Endpoint</text>
 </svg>
