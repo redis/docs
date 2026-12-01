@@ -1773,6 +1773,7 @@
   }
 
   function begin() {
+    var root = document.documentElement, anchoring = root.style.overflowAnchor;
     var place = back && back.mode === mode ? back.y : -1, went = -1;
     /* The browser is about to move the page. */
     var moves = location.hash.length > 1 || (revisit && !back);
@@ -1802,8 +1803,15 @@
       } else {
         hold();
       }
+      root.style.overflowAnchor = anchoring;
     }
-    if (!moves) arrive();
+    if (!moves) {
+      /* While the page loads, content that arrives above the reader must push
+         the text down and leave the scroll position alone: the position is
+         the one the finished page had. Scroll anchoring would move it. */
+      root.style.overflowAnchor = 'none';
+      arrive();
+    }
     if (document.readyState === 'complete') whenStill(settled);
     else window.addEventListener('load', function () { whenStill(settled); });
   }
