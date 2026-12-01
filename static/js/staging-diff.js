@@ -1819,7 +1819,7 @@
 
   /* Names the change the reader is on, or the last one above. Returns false
      when the page is above all of them. */
-  function locate(list) {
+  function locate(list, quiet) {
     var line = window.pageYOffset + topOffset(), k = -1, i;
     for (i = 0; i < list.length; i++) if (list[i].shows && list[i].top <= line + 4) k = i;
     if (k < 0) return false;
@@ -1827,10 +1827,30 @@
       /* Right where the arrows leave a change. */
       jump.index = k;
       jump.y = window.pageYOffset;
-      flash(list[k].els);
+      if (!quiet) flash(list[k].els);
     }
     refreshCount(k, list);
     return true;
+  }
+
+  /* A new width lays the page out again: marks group into other changes, so
+     the count can differ and the numbers move. The label is set again from
+     where the page is. On redis.io this also happens a moment after a page
+     opens, when the chat widget takes over the page's scrollbar. A new height
+     alone changes nothing (a phone's address bar comes and goes). */
+  function watchWidth() {
+    var width = document.documentElement.clientWidth, timer;
+    window.addEventListener('resize', function () {
+      var now = document.documentElement.clientWidth;
+      if (now === width) return;
+      width = now;
+      jump.index = -1;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var list = changes();
+        if (!locate(list, true)) refreshCount(undefined, list);
+      }, 200);
+    });
   }
 
   /* Images that arrive late push the text down. If the reader is still where
@@ -2072,7 +2092,7 @@
       api.state = 'changed';
       showControls();
       setUpTip();
-      window.addEventListener('resize', function () { jump.index = -1; });
+      watchWidth();
     }
     addNotes();
     markToc();
