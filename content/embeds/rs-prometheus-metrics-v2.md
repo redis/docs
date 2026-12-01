@@ -127,6 +127,8 @@
 | redis_server_blocked_clients | gauge | count | Count the clients waiting on a blocking call |
 | redis_server_connected_clients | gauge | count | Number of client connections to the specific shard |
 | redis_server_connected_slaves | gauge | count | Number of connected replicas |
+| redis_server_crdt_dbsize | gauge | count | Number of keys in the shard, not counting deleted keys that remain only as [tombstones]({{< relref "/operate/rs/databases/active-active/develop/develop-for-aa#tombstones" >}}); returned only for Active-Active databases |
+| redis_server_crdt_raw_dbsize | gauge | count | Number of keys stored in the shard, including deleted keys that remain as tombstones until they are garbage collected; returned only for Active-Active databases |
 | redis_server_db_avg_ttl | gauge | milliseconds | Average TTL of all volatile keys |
 | redis_server_db0_avg_ttl | gauge | milliseconds | Average TTL of all volatile keys. Deprecated. |
 | redis_server_db_keys | gauge | count | Total key count. |
