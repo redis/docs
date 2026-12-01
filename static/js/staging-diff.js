@@ -1251,6 +1251,19 @@
   /* A block with less than this much of it in view doesn't count as in view. */
   var SLIVER = 4;
 
+  /* The browser's scroll anchoring moves the page when content above the
+     reader changes height. Where the script places the page itself, that
+     would move it a second time, so it is switched off for as long. It has
+     to be off on the root and on body: the chat widget on redis.io makes
+     body the element that scrolls. Calls nest. */
+  var unanchored = 0;
+  function anchor(on) {
+    unanchored += on ? -1 : 1;
+    [document.documentElement, document.body].forEach(function (el) {
+      el.style.overflowAnchor = unanchored > 0 ? 'none' : '';
+    });
+  }
+
   /* The lower edge of the site header when it stays on screen, else 0. */
   function headerBottom() {
     var header = document.querySelector('body > header');
@@ -1377,9 +1390,7 @@
       trail.h[from] = h;
     }
     trail.y[from] = y;
-    /* The browser's own scroll anchoring would move the page a second time. */
-    var anchoring = root.style.overflowAnchor;
-    root.style.overflowAnchor = 'none';
+    anchor(false);
 
     var known = trail.y[next] !== undefined;
     if (known) {
@@ -1399,7 +1410,7 @@
       trail.y[next] = window.pageYOffset;
       trail.h[next] = root.scrollHeight;
     }
-    root.style.overflowAnchor = anchoring;
+    anchor(true);
   }
 
   function setMode(next, remember) {
@@ -1638,13 +1649,13 @@
       list.forEach(function (c) { c.shows = true; });
       return list;
     }
-    var root = document.documentElement, anchoring = root.style.overflowAnchor;
-    root.style.overflowAnchor = 'none';
+    var root = document.documentElement;
+    anchor(false);
     root.setAttribute(MODE_ATTR, 'changes');
     list = clusters();
     root.setAttribute(MODE_ATTR, mode);
     if (window.pageYOffset !== y) window.scrollTo({ top: y, behavior: 'instant' });
-    root.style.overflowAnchor = anchoring;
+    anchor(true);
 
     list.forEach(function (c) {
       c.top = Infinity;
@@ -1791,7 +1802,6 @@
   }
 
   function begin() {
-    var root = document.documentElement, anchoring = root.style.overflowAnchor;
     var place = back && back.mode === mode ? back.y : -1, went = -1;
     /* The browser is about to move the page. */
     var moves = location.hash.length > 1 || (revisit && !back);
@@ -1829,15 +1839,14 @@
       again();
       whenCalm(function () {
         again();
-        root.style.overflowAnchor = anchoring;
+        anchor(true);
       });
     }
     if (!moves) {
       /* Until the page is finished, content that arrives above the reader
          must push the text down and leave the scroll position alone: the
-         position is the one the finished page had. Scroll anchoring would
-         move it. */
-      root.style.overflowAnchor = 'none';
+         position is the one the finished page had. */
+      anchor(false);
       arrive();
     }
     if (document.readyState === 'complete') whenStill(settled);
