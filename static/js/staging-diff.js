@@ -1772,6 +1772,24 @@
     window.addEventListener('scroll', moved, { passive: true });
   }
 
+  /* Calls back once the page's height has stayed the same for a while. A
+     diagram, for one, is drawn some time after the page has loaded. */
+  function whenCalm(fn) {
+    var root = document.documentElement, height = root.scrollHeight;
+    var start = Date.now(), since = start;
+    var timer = setInterval(function () {
+      var now = Date.now();
+      if (root.scrollHeight !== height) {
+        height = root.scrollHeight;
+        since = now;
+      }
+      if (now - since >= 1500 || now - start >= 10000) {
+        clearInterval(timer);
+        fn();
+      }
+    }, 250);
+  }
+
   function begin() {
     var root = document.documentElement, anchoring = root.style.overflowAnchor;
     var place = back && back.mode === mode ? back.y : -1, went = -1;
@@ -1793,22 +1811,32 @@
         land();
       }
     }
-    function settled() {
-      if (moves) {
-        land();
-      } else if (place >= 0 && went < place - 1 && Math.abs(window.pageYOffset - went) < 3) {
-        /* The page had only half loaded and was too short to go all the way. */
+    /* Once more, now that more of the page is there. */
+    function again() {
+      if (place >= 0 && went < place - 1 && Math.abs(window.pageYOffset - went) < 3) {
+        /* The page was too short to go all the way. */
         jump.index = -1;
         arrive();
       } else {
         hold();
       }
-      root.style.overflowAnchor = anchoring;
+    }
+    function settled() {
+      if (moves) {
+        land();
+        return;
+      }
+      again();
+      whenCalm(function () {
+        again();
+        root.style.overflowAnchor = anchoring;
+      });
     }
     if (!moves) {
-      /* While the page loads, content that arrives above the reader must push
-         the text down and leave the scroll position alone: the position is
-         the one the finished page had. Scroll anchoring would move it. */
+      /* Until the page is finished, content that arrives above the reader
+         must push the text down and leave the scroll position alone: the
+         position is the one the finished page had. Scroll anchoring would
+         move it. */
       root.style.overflowAnchor = 'none';
       arrive();
     }
