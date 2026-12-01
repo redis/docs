@@ -3305,6 +3305,22 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arcount(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of set elements, or 0 if the key does not exist"
+          }
+        }
       ]
     }
   },
@@ -3561,6 +3577,27 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "ardel(key, *indices)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*indices",
+              "type": "Integer, Array<Integer>",
+              "description": "one or more zero-based indices to delete"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of elements deleted"
           }
         }
       ]
@@ -3836,6 +3873,27 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "ardelrange(key, *ranges)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*ranges",
+              "type": "Integer, Array<Integer>",
+              "description": "one or more start/stop pairs, as flat alternating integers or one array per range"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of elements deleted"
+          }
+        }
       ]
     }
   },
@@ -4016,6 +4074,27 @@
           "returns": {
             "type": "Result<string | null, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arget(key, index)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "index",
+              "type": "Integer",
+              "description": "zero-based index of the element to retrieve"
+            }
+          ],
+          "returns": {
+            "type": "String, nil",
+            "description": "the value at the given index, or `nil` if the key does not exist or the index holds no value"
           }
         }
       ]
@@ -4238,6 +4317,32 @@
           "returns": {
             "type": "Result<(string | null)[], Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "argetrange(key, start, stop)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "Integer",
+              "description": "zero-based index of the first element (inclusive)"
+            },
+            {
+              "name": "stop",
+              "type": "Integer",
+              "description": "zero-based index of the last element (inclusive)"
+            }
+          ],
+          "returns": {
+            "type": "Array<String, nil>",
+            "description": "the values in traversal order"
           }
         }
       ]
@@ -4730,6 +4835,72 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "argrep(key, start, stop, exact: nil, match: nil, glob: nil, re: nil, logic: nil, limit: nil, with_values: nil, nocase: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "Integer, String",
+              "description": "zero-based start index (inclusive), or `\"-\"` for the start of the array; iteration is reversed when greater than `stop`"
+            },
+            {
+              "name": "stop",
+              "type": "Integer, String",
+              "description": "zero-based end index (inclusive), or `\"+\"` for the end of the array"
+            },
+            {
+              "name": "exact",
+              "type": "String, Array<String>",
+              "description": "match by exact equality"
+            },
+            {
+              "name": "match",
+              "type": "String, Array<String>",
+              "description": "match by substring"
+            },
+            {
+              "name": "glob",
+              "type": "String, Array<String>",
+              "description": "match by glob-style pattern (`*`, `?`, `[...]`)"
+            },
+            {
+              "name": "re",
+              "type": "String, Array<String>",
+              "description": "match by regular expression"
+            },
+            {
+              "name": "logic",
+              "type": "Symbol",
+              "description": "`:and` or `:or`: how multiple predicates combine (server default is OR)"
+            },
+            {
+              "name": "limit",
+              "type": "Integer",
+              "description": "stop after this many matches"
+            },
+            {
+              "name": "with_values",
+              "type": "Boolean",
+              "description": "return `[index, value]` pairs instead of indices"
+            },
+            {
+              "name": "nocase",
+              "type": "Boolean",
+              "description": "case-insensitive comparison for all predicates"
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>, Array<Array(Integer, String)>",
+            "description": "matching indices in traversal order, or `[index, value]` pairs with `with_values`"
+          }
+        }
       ]
     }
   },
@@ -4970,6 +5141,27 @@
           "returns": {
             "type": "Result<(string | number)[], Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arinfo(key, full: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "full",
+              "type": "Boolean",
+              "description": "include per-slice statistics"
+            }
+          ],
+          "returns": {
+            "type": "Hash{String => Integer, Float}",
+            "description": "metadata fields such as `count`, `len`, `next-insert-index` and `slices`; with `full:` the `avg-*` slice statistics are returned as `Float`"
           }
         }
       ]
@@ -5228,6 +5420,27 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arinsert(key, *values)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*values",
+              "type": "String",
+              "description": "one or more values to insert"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the last index where a value was inserted"
           }
         }
       ]
@@ -5533,6 +5746,32 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arlastitems(key, count, rev: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": "maximum number of elements to return; if the array holds fewer elements, all of them are returned"
+            },
+            {
+              "name": "rev",
+              "type": "Boolean",
+              "description": "return elements most recent first instead of the default oldest-first order"
+            }
+          ],
+          "returns": {
+            "type": "Array<String>",
+            "description": "the most recently inserted elements"
+          }
+        }
       ]
     }
   },
@@ -5673,6 +5912,22 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arlen(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the array length, or 0 if the key does not exist"
           }
         }
       ]
@@ -5876,6 +6131,27 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "armget(key, *indices)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*indices",
+              "type": "Integer, Array<Integer>",
+              "description": "one or more zero-based indices"
+            }
+          ],
+          "returns": {
+            "type": "Array<String, nil>",
+            "description": "the values at the requested indices"
+          }
+        }
       ]
     }
   },
@@ -6077,6 +6353,27 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "armset(key, *pairs)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*pairs",
+              "type": "Integer, String, Array<Integer, String>, Array<Array(Integer, String)>, Hash{Integer => String}",
+              "description": "index-value pairs: as alternating index/value arguments, a single flat array, one array per pair, or a Hash"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of previously empty slots that were set"
+          }
+        }
       ]
     }
   },
@@ -6217,6 +6514,22 @@
           "returns": {
             "type": "Result<number | null, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arnext(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer, nil",
+            "description": "the next insert index (0 for missing keys or before any insert), or `nil` when the insertion cursor is exhausted"
           }
         }
       ]
@@ -7081,6 +7394,42 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arop(key, start, stop, operation, value: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "Integer",
+              "description": "zero-based index of the first element (inclusive); the range is always scanned from the lower to the higher index"
+            },
+            {
+              "name": "stop",
+              "type": "Integer",
+              "description": "zero-based index of the last element (inclusive)"
+            },
+            {
+              "name": "operation",
+              "type": "Symbol, String",
+              "description": "one of `:sum`, `:min`, `:max`, `:and`, `:or`, `:xor`, `:match`, `:used`"
+            },
+            {
+              "name": "value",
+              "type": "String",
+              "description": "the value to compare against (required for `:match`)"
+            }
+          ],
+          "returns": {
+            "type": "Float, Integer, nil",
+            "description": "the aggregate result: a Float for `:sum`/`:min`/`:max`, an Integer otherwise; `nil` when no elements qualify"
+          }
+        }
       ]
     }
   },
@@ -7397,6 +7746,32 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arring(key, size, *values)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "size",
+              "type": "Integer",
+              "description": "the size of the ring buffer window"
+            },
+            {
+              "name": "*values",
+              "type": "String",
+              "description": "one or more values to insert"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the last index where a value was inserted"
           }
         }
       ]
@@ -7767,6 +8142,37 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arscan(key, start, stop, limit: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "Integer",
+              "description": "zero-based start index (inclusive)"
+            },
+            {
+              "name": "stop",
+              "type": "Integer",
+              "description": "zero-based end index (inclusive)"
+            },
+            {
+              "name": "limit",
+              "type": "Integer",
+              "description": "cap on the number of elements returned; all populated elements in range are returned when omitted"
+            }
+          ],
+          "returns": {
+            "type": "Array<Array(Integer, String)>",
+            "description": "`[index, value]` pairs in traversal order; empty when the key does not exist"
+          }
+        }
       ]
     }
   },
@@ -7947,6 +8353,27 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arseek(key, index)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "index",
+              "type": "Integer",
+              "description": "zero-based index for the new cursor position"
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": "whether the cursor was set (`false` if the key does not exist)"
           }
         }
       ]
@@ -8265,6 +8692,32 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "arset(key, index, *values)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "index",
+              "type": "Integer",
+              "description": "zero-based index at which to start writing"
+            },
+            {
+              "name": "*values",
+              "type": "String",
+              "description": "one or more values stored at consecutive indices beginning at `index`"
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of previously empty slots that were set"
           }
         }
       ]
@@ -8664,6 +9117,246 @@
           "returns": {
             "type": "String",
             "description": "`OK`"
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP ABORT": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_abort(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "bytes | str",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupAbort()",
+          "params": [],
+          "returns": {
+            "type": "SimpleStringReply<'OK'>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupAbort(ctx context.Context) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP CLEANUP": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_cleanup(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "bytes | str",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupCleanup()",
+          "params": [],
+          "returns": {
+            "type": "SimpleStringReply<'OK'>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupCleanup(ctx context.Context) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP LIST": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_list(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "list[bytes | str]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupList()",
+          "params": [],
+          "returns": {
+            "type": "ArrayReply<BlobStringReply>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupList(ctx context.Context) *StringSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*StringSliceCmd",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP SEAL": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_seal(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "bytes | str",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupSeal()",
+          "params": [],
+          "returns": {
+            "type": "SimpleStringReply<'OK'>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupSeal(ctx context.Context) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP START": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_start(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "bytes | str",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupStart()",
+          "params": [],
+          "returns": {
+            "type": "SimpleStringReply<'OK'>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupStart(ctx context.Context) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BACKUP STATUS": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "backup_status(**kwargs)",
+          "params": [],
+          "returns": {
+            "type": "dict[str | bytes, Any]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "backupStatus()",
+          "params": [],
+          "returns": {
+            "type": "BackupStatusReply",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BackupStatus(ctx context.Context) *BackupStatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            }
+          ],
+          "returns": {
+            "type": "*BackupStatusCmd",
+            "description": ""
           }
         }
       ]
@@ -14678,6 +15371,764 @@
       ]
     }
   },
+  "BITRANGEINTARRAY": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bitrangeintarray(key: KeyT, start: int, end: int, mode: str | None = None, limit: int | None = None, zeros: bool = False)",
+          "params": [
+            {
+              "name": "key",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "mode",
+              "type": "str | None",
+              "description": ""
+            },
+            {
+              "name": "limit",
+              "type": "int | None",
+              "description": ""
+            },
+            {
+              "name": "zeros",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "bitRangeIntArray(key: RedisArgument, start: number | string, end: number | string, options?: BitRangeIntArrayOptions)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "number | string",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "number | string",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "BitRangeIntArrayOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bitrangeintarray(key, start, stop, scale: nil, limit: nil, zeros: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "stop",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "scale",
+              "type": "String, Symbol",
+              "description": ""
+            },
+            {
+              "name": "limit",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "zeros",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BitRangeIntArray(ctx context.Context, key string, start, end int64) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "int64",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "BitRangeIntArrayWithOptions(ctx context.Context, key string, start, end int64, opts *BitRangeIntArrayOptions) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "int64",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "int64",
+              "description": ""
+            },
+            {
+              "name": "opts",
+              "type": "*BitRangeIntArrayOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "bitrangeintarray(string $key, int $start, int $end, ?string $index = null, ?int $limit = null, bool $zeros = false)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$start",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$end",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$index",
+              "type": "?string",
+              "description": ""
+            },
+            {
+              "name": "$limit",
+              "type": "?int",
+              "description": ""
+            },
+            {
+              "name": "$zeros",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "List<Long> bitrangeintarray(String key, long start, long end)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "long",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> bitrangeintarray(String key, long start, long end, BitRangeIntArrayParams params)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "params",
+              "type": "BitRangeIntArrayParams",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BLESS CLEAR": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bless_clear(name: KeyT, flag: BlessFlag)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "int",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "blessClear(key: RedisArgument, flag: BlessFlag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NumberReply",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bless_clear(key, flag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BlessClear(ctx context.Context, key string, flag BlessFlag) *IntCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntCmd",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long blessClear(String key, BlessFlag flag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BLESS GET": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bless_get(name: KeyT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[bytes | str]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "blessGet(key: RedisArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<BlobStringReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bless_get(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<String>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BlessGet(ctx context.Context, key string) *StringSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*StringSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "List<BlessFlag> blessGet(String key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<BlessFlag>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BLESS SCAN": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bless_scan(cursor: int, flag: BlessFlag, count: int | None = None, **kwargs)",
+          "params": [
+            {
+              "name": "cursor",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int | None",
+              "description": ""
+            },
+            {
+              "name": "**kwargs",
+              "type": "Any",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "tuple[int, list[bytes | str]]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "blessScan(cursor: RedisArgument, flag: BlessFlag, options?: BlessScanOptions)",
+          "params": [
+            {
+              "name": "cursor",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "BlessScanOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "{ cursor: BlobStringReply; keys: ArrayReply<BlobStringReply> }",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bless_scan(cursor, flag, count: nil)",
+          "params": [
+            {
+              "name": "cursor",
+              "type": "String, Integer",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array(String, Array<String>)",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BlessScan(ctx context.Context, cursor uint64, flag BlessFlag, count int64) *ScanCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "cursor",
+              "type": "uint64",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ScanCmd",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "ScanResult<String> blessScan(String cursor, BlessFlag flag)",
+          "params": [
+            {
+              "name": "cursor",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ScanResult<String>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "ScanResult<String> blessScan(String cursor, BlessFlag flag, int count)",
+          "params": [
+            {
+              "name": "cursor",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ScanResult<String>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "BLESS SET": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bless_set(name: KeyT, flag: BlessFlag)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "int",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "blessSet(key: RedisArgument, flag: BlessFlag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NumberReply",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bless_set(key, flag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BlessSet(ctx context.Context, key string, flag BlessFlag) *IntCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntCmd",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long blessSet(String key, BlessFlag flag)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "flag",
+              "type": "BlessFlag",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
   "BLMOVE": {
     "api_calls": {
       "redis_py": [
@@ -17607,6 +19058,299 @@
       ]
     }
   },
+  "BZMOVE": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "bzmove(source: KeyT, destination: KeyT, timeout: float, min: bool | None = False, max: bool | None = False, count: int | None = None)",
+          "params": [
+            {
+              "name": "source",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "float",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "bool | None",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "bool | None",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int | None",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[list[Any]] | None",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "bzMove(source: RedisArgument, destination: RedisArgument, side: SortedSetSide, timeout: number, options?: ZMoveOptions)",
+          "params": [
+            {
+              "name": "source",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "side",
+              "type": "SortedSetSide",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "number",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "ZMoveOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NullReply | Array<{ value: BlobStringReply; score: number }>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "bzmove(source, destination, timeout: 0, modifier: \"MIN\", count: nil)",
+          "params": [
+            {
+              "name": "source",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "Float, Integer",
+              "description": ""
+            },
+            {
+              "name": "modifier",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "nil | Array<Array<String, Float>>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "BZMove(ctx context.Context, source, destination, end string, timeout time.Duration) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "time.Duration",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "BZMoveCount(ctx context.Context, source, destination, end string, timeout time.Duration, count int64) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "time.Duration",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "bzmove(string $source, string $destination, string $where, int|float $timeout, ?int $count = null)",
+          "params": [
+            {
+              "name": "$source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$where",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$timeout",
+              "type": "int|float",
+              "description": ""
+            },
+            {
+              "name": "$count",
+              "type": "?int",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array|null",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "List<Tuple> bzmove(String srcKey, String dstKey, SortedSetOption option, double timeout)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "option",
+              "type": "SortedSetOption",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "double",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> bzmove(String srcKey, String dstKey, SortedSetOption option, double timeout, long count)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "option",
+              "type": "SortedSetOption",
+              "description": ""
+            },
+            {
+              "name": "timeout",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "long",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
   "BZMPOP": {
     "api_calls": {
       "redis_py": [
@@ -19789,6 +21533,31 @@
           "returns": {
             "type": "mixed",
             "description": "Result of the operation"
+          }
+        }
+      ]
+    }
+  },
+  "CF.COMPACT": {
+    "api_calls": {
+      "go-redis": [
+        {
+          "signature": "CFCompact(ctx context.Context, key string) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
           }
         }
       ]
@@ -30459,6 +32228,35 @@
             "type": "String",
             "description": "OK"
           }
+        },
+        {
+          "signature": "String cmsInitByDim(String key, long width, long depth, CmsCellSize cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "width",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "depth",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "cellSize",
+              "type": "CmsCellSize",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "String",
+            "description": ""
+          }
         }
       ],
       "go-redis": [
@@ -30485,6 +32283,40 @@
           "returns": {
             "type": "*StatusCmd",
             "description": "Status command result"
+          }
+        },
+        {
+          "signature": "CMSInitByDimCellSize(ctx context.Context, key string, width, depth, cellSize int64) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "width",
+              "type": "int64",
+              "description": ""
+            },
+            {
+              "name": "depth",
+              "type": "int64",
+              "description": ""
+            },
+            {
+              "name": "cellSize",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
           }
         }
       ],
@@ -30637,6 +32469,35 @@
             "type": "String",
             "description": "OK"
           }
+        },
+        {
+          "signature": "String cmsInitByProb(String key, double error, double probability, CmsCellSize cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "error",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "probability",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "cellSize",
+              "type": "CmsCellSize",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "String",
+            "description": ""
+          }
         }
       ],
       "go-redis": [
@@ -30663,6 +32524,40 @@
           "returns": {
             "type": "*StatusCmd",
             "description": "Status command result"
+          }
+        },
+        {
+          "signature": "CMSInitByProbCellSize(ctx context.Context, key string, errorRate, probability float64, cellSize int64) *StatusCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "errorRate",
+              "type": "float64",
+              "description": ""
+            },
+            {
+              "name": "probability",
+              "type": "float64",
+              "description": ""
+            },
+            {
+              "name": "cellSize",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*StatusCmd",
+            "description": ""
           }
         }
       ],
@@ -46552,7 +48447,7 @@
     "api_calls": {
       "redis_py": [
         {
-          "signature": "hybrid_search(query: HybridQuery, combine_method: Optional[CombineResultsMethod] = None, post_processing: Optional[HybridPostProcessingConfig] = None, params_substitution: Optional[Dict[str, Union[str, int, float, bytes]]] = None, timeout: Optional[int] = None, cursor: Optional[HybridCursorQuery] = None)",
+          "signature": "hybrid_search(query: HybridQuery, combine_method: Optional[CombineResultsMethod] = None, post_processing: Optional[HybridPostProcessingConfig] = None, params_substitution: Optional[Dict[str, Union[str, int, float, bytes]]] = None, timeout: Optional[int] = None, cursor: Optional[HybridCursorQuery] = None, explain_score: bool = False)",
           "params": [
             {
               "name": "query",
@@ -46582,6 +48477,11 @@
             {
               "name": "cursor",
               "type": "Optional[HybridCursorQuery] = None",
+              "description": ""
+            },
+            {
+              "name": "explain_score",
+              "type": "bool = False",
               "description": ""
             }
           ],
@@ -81608,6 +83508,30 @@
             "type": "Object",
             "description": ""
           }
+        },
+        {
+          "signature": "List<String> jsonArrPopRaw(String key, Path2 path, int index)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "path",
+              "type": "Path2",
+              "description": ""
+            },
+            {
+              "name": "index",
+              "type": "int",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<String>",
+            "description": ""
+          }
         }
       ],
       "lettuce_sync": [
@@ -84989,6 +86913,30 @@
           ],
           "returns": {
             "type": "Object",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Number> jsonNumIncrByAsNumbers(String key, Path2 path, Number value)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "path",
+              "type": "Path2",
+              "description": ""
+            },
+            {
+              "name": "value",
+              "type": "Number",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Number>",
             "description": ""
           }
         }
@@ -110693,6 +112641,284 @@
       ]
     }
   },
+  "SADDEX": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "saddex(name: KeyT, *members: FieldT, ex: ExpiryT | str | None = None, px: ExpiryT | str | None = None, exat: AbsExpiryT | None = None, pxat: AbsExpiryT | None = None, data_persist_option: SetDataPersistOptions | None = None, keepttl: bool = False)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            },
+            {
+              "name": "ex",
+              "type": "ExpiryT | str | None",
+              "description": ""
+            },
+            {
+              "name": "px",
+              "type": "ExpiryT | str | None",
+              "description": ""
+            },
+            {
+              "name": "exat",
+              "type": "AbsExpiryT | None",
+              "description": ""
+            },
+            {
+              "name": "pxat",
+              "type": "AbsExpiryT | None",
+              "description": ""
+            },
+            {
+              "name": "data_persist_option",
+              "type": "SetDataPersistOptions | None",
+              "description": ""
+            },
+            {
+              "name": "keepttl",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "int",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sAddEx(key: RedisArgument, members: RedisVariadicArgument, options?: SAddExOptions)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "SAddExOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NumberReply<0 | 1>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "saddex(key, *members, mnx: nil, mxx: nil, ex: nil, px: nil, exat: nil, pxat: nil, keepttl: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            },
+            {
+              "name": "mnx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "mxx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "ex",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "px",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "exat",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "pxat",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "keepttl",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SAddEX(ctx context.Context, key string, members ...string) *IntCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "SAddEXWithArgs(ctx context.Context, key string, options *SAddEXOptions, members ...string) *IntCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "options",
+              "type": "*SAddEXOptions",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "saddex(string $key, array $members, string $condition = SADDEX::COND_NULL, string $ttlModifier = SADDEX::TTL_NULL, int|bool $ttlModifierValue = false)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$condition",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$ttlModifier",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$ttlModifierValue",
+              "type": "int|bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "int",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long saddex(String key, SAddExParams params, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "params",
+              "type": "SAddExParams",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "long saddex(String key, SAddExParams params, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "params",
+              "type": "SAddExParams",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
   "SAVE": {
     "api_calls": {
       "redis_py": [
@@ -116796,6 +119022,822 @@
       ]
     }
   },
+  "SEXPIRE": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "sexpire(name: KeyT, seconds: ExpiryT, *members: FieldT, nx: bool = False, xx: bool = False, gt: bool = False, lt: bool = False)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "ExpiryT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sExpire(key: RedisArgument, members: RedisVariadicArgument, seconds: number, mode?: 'NX' | 'XX' | 'GT' | 'LT')",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "number",
+              "description": ""
+            },
+            {
+              "name": "mode?",
+              "type": "'NX' | 'XX' | 'GT' | 'LT'",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply<SetMemberExpiration>>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "sexpire(key, ttl, *members, nx: nil, xx: nil, gt: nil, lt: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "ttl",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SExpire(ctx context.Context, key string, expiration time.Duration, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "expiration",
+              "type": "time.Duration",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "SExpireWithArgs(ctx context.Context, key string, expiration time.Duration, condition SExpireCondition, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "expiration",
+              "type": "time.Duration",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "SExpireCondition",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "sexpire(string $key, int $seconds, array $members, ?string $flag = null)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$seconds",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$flag",
+              "type": "?string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long sexpire(String key, long seconds, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "long sexpire(String key, long seconds, ExpiryOption condition, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sexpire(String key, long seconds, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sexpire(String key, long seconds, ExpiryOption condition, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "seconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SEXPIREAT": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "sexpireat(name: KeyT, unix_time_seconds: AbsExpiryT, *members: FieldT, nx: bool = False, xx: bool = False, gt: bool = False, lt: bool = False)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "unix_time_seconds",
+              "type": "AbsExpiryT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sExpireAt(key: RedisArgument, members: RedisVariadicArgument, timestamp: number | Date, mode?: 'NX' | 'XX' | 'GT' | 'LT')",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "timestamp",
+              "type": "number | Date",
+              "description": ""
+            },
+            {
+              "name": "mode?",
+              "type": "'NX' | 'XX' | 'GT' | 'LT'",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply<SetMemberExpiration>>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "sexpireat(key, unix_time_seconds, *members, nx: nil, xx: nil, gt: nil, lt: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unix_time_seconds",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SExpireAt(ctx context.Context, key string, tm time.Time, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "tm",
+              "type": "time.Time",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "SExpireAtWithArgs(ctx context.Context, key string, tm time.Time, condition SExpireCondition, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "tm",
+              "type": "time.Time",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "SExpireCondition",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "sexpireat(string $key, int $unixTimeSeconds, array $members, ?string $flag = null)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$unixTimeSeconds",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$flag",
+              "type": "?string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long sexpireAt(String key, long unixTimeSeconds, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeSeconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "long sexpireAt(String key, long unixTimeSeconds, ExpiryOption condition, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeSeconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sexpireAt(String key, long unixTimeSeconds, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeSeconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sexpireAt(String key, long unixTimeSeconds, ExpiryOption condition, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeSeconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SEXPIRETIME": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "sexpiretime(name: KeyT, *members: FieldT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sExpireTime(key: RedisArgument, members: RedisVariadicArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "sexpiretime(key, *members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SExpireTime(ctx context.Context, key string, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "sexpiretime(string $key, array $members)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long sexpireTime(String key, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sexpireTime(String key, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
   "SHUTDOWN": {
     "api_calls": {
       "redis_py": [
@@ -122291,6 +125333,976 @@
       ]
     }
   },
+  "SPERSIST": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "spersist(name: KeyT, *members: FieldT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sPersist(key: RedisArgument, members: RedisVariadicArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "spersist(key, *members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SPersist(ctx context.Context, key string, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "spersist(string $key, array $members)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long spersist(String key, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spersist(String key, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SPEXPIRE": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "spexpire(name: KeyT, milliseconds: ExpiryT, *members: FieldT, nx: bool = False, xx: bool = False, gt: bool = False, lt: bool = False)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "milliseconds",
+              "type": "ExpiryT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "spExpire(key: RedisArgument, members: RedisVariadicArgument, ms: number, mode?: 'NX' | 'XX' | 'GT' | 'LT')",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "ms",
+              "type": "number",
+              "description": ""
+            },
+            {
+              "name": "mode?",
+              "type": "'NX' | 'XX' | 'GT' | 'LT'",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply<SetMemberExpiration>>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "spexpire(key, ttl, *members, nx: nil, xx: nil, gt: nil, lt: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "ttl",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SPExpire(ctx context.Context, key string, expiration time.Duration, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "expiration",
+              "type": "time.Duration",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "SPExpireWithArgs(ctx context.Context, key string, expiration time.Duration, condition SExpireCondition, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "expiration",
+              "type": "time.Duration",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "SExpireCondition",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "spexpire(string $key, int $milliseconds, array $members, ?string $flag = null)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$milliseconds",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$flag",
+              "type": "?string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long spexpire(String key, long milliseconds, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "milliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "long spexpire(String key, long milliseconds, ExpiryOption condition, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "milliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spexpire(String key, long milliseconds, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "milliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spexpire(String key, long milliseconds, ExpiryOption condition, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "milliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SPEXPIREAT": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "spexpireat(name: KeyT, unix_time_milliseconds: AbsExpiryT, *members: FieldT, nx: bool = False, xx: bool = False, gt: bool = False, lt: bool = False)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "unix_time_milliseconds",
+              "type": "AbsExpiryT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "spExpireAt(key: RedisArgument, members: RedisVariadicArgument, timestamp: number | Date, mode?: 'NX' | 'XX' | 'GT' | 'LT')",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "timestamp",
+              "type": "number | Date",
+              "description": ""
+            },
+            {
+              "name": "mode?",
+              "type": "'NX' | 'XX' | 'GT' | 'LT'",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply<SetMemberExpiration>>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "spexpireat(key, unix_time_milliseconds, *members, nx: nil, xx: nil, gt: nil, lt: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unix_time_milliseconds",
+              "type": "Integer",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "gt",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "lt",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SPExpireAt(ctx context.Context, key string, tm time.Time, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "tm",
+              "type": "time.Time",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "SPExpireAtWithArgs(ctx context.Context, key string, tm time.Time, condition SExpireCondition, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "tm",
+              "type": "time.Time",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "SExpireCondition",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "spexpireat(string $key, int $unixTimeMilliseconds, array $members, ?string $flag = null)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$unixTimeMilliseconds",
+              "type": "int",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$flag",
+              "type": "?string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long spexpireAt(String key, long unixTimeMilliseconds, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeMilliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "long spexpireAt(String key, long unixTimeMilliseconds, ExpiryOption condition, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeMilliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spexpireAt(String key, long unixTimeMilliseconds, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeMilliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spexpireAt(String key, long unixTimeMilliseconds, ExpiryOption condition, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "unixTimeMilliseconds",
+              "type": "long",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ExpiryOption",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SPEXPIRETIME": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "spexpiretime(name: KeyT, *members: FieldT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "spExpireTime(key: RedisArgument, members: RedisVariadicArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "spexpiretime(key, *members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SPExpireTime(ctx context.Context, key string, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "spexpiretime(string $key, array $members)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long spexpireTime(String key, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spexpireTime(String key, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
   "SPOP": {
     "api_calls": {
       "redis_py": [
@@ -122696,6 +126708,160 @@
           ],
           "returns": {
             "type": "String",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "SPTTL": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "spttl(name: KeyT, *members: FieldT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "spTTL(key: RedisArgument, members: RedisVariadicArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "spttl(key, *members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "SPTTL(ctx context.Context, key string, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "spttl(string $key, array $members)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long spttl(String key, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> spttl(String key, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
             "description": ""
           }
         }
@@ -125288,6 +129454,160 @@
           "returns": {
             "type": "Integer",
             "description": "the length of the value stored in the key, or 0 if the key does not exist"
+          }
+        }
+      ]
+    }
+  },
+  "STTL": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "sttl(name: KeyT, *members: FieldT)",
+          "params": [
+            {
+              "name": "name",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "FieldT",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[int]",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "sTTL(key: RedisArgument, members: RedisVariadicArgument)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "ArrayReply<NumberReply>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "sttl(key, *members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "*members",
+              "type": "Array<String>",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Array<Integer>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "STTL(ctx context.Context, key string, members ...string) *IntSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*IntSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "sttl(string $key, array $members)",
+          "params": [
+            {
+              "name": "$key",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "long sttl(String key, String member)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "long",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Long> sttl(String key, String... members)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Long>",
+            "description": ""
           }
         }
       ]
@@ -138000,6 +142320,62 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vadd(key, vector, element, reduce: nil, cas: nil, quantization: nil, ef: nil, attributes: nil, m: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "vector",
+              "type": "Array<Numeric>, String",
+              "description": "the vector as an array of numbers, or a little-endian FP32 blob"
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element being added"
+            },
+            {
+              "name": "reduce",
+              "type": "Integer",
+              "description": "project the vector down to this number of dimensions"
+            },
+            {
+              "name": "cas",
+              "type": "Boolean",
+              "description": "collect neighbor candidates in a background thread, check-and-set style"
+            },
+            {
+              "name": "quantization",
+              "type": "Symbol, String",
+              "description": "one of `:noquant`, `:q8` (the default) or `:bin`"
+            },
+            {
+              "name": "ef",
+              "type": "Integer",
+              "description": "build-time exploration factor (default 200)"
+            },
+            {
+              "name": "attributes",
+              "type": "Hash, String",
+              "description": "attributes associated with the element, as an object serialized to JSON or a pre-encoded JSON string"
+            },
+            {
+              "name": "m",
+              "type": "Integer",
+              "description": "maximum number of connections per graph node (default 16)"
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": "whether the element was added"
+          }
+        }
       ]
     }
   },
@@ -138246,6 +142622,22 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vcard(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the number of elements in the vector set, or 0 if the key does not exist"
+          }
+        }
       ]
     }
   },
@@ -138490,6 +142882,22 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vdim(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Integer",
+            "description": "the dimension of the vectors in the set; raises `Redis::CommandError` if the key does not exist"
           }
         }
       ]
@@ -138947,6 +143355,32 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vemb(key, element, raw: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element whose vector to retrieve"
+            },
+            {
+              "name": "raw",
+              "type": "Boolean",
+              "description": "return the raw internal representation instead"
+            }
+          ],
+          "returns": {
+            "type": "Array<Float>, Hash, nil",
+            "description": "the vector as an array of Floats; with `raw: true` a Hash with `\"quantization\"`, `\"raw\"` (blob), `\"l2\"` and, for q8 sets, `\"range\"` keys; nil if the key or element does not exist"
+          }
+        }
       ]
     }
   },
@@ -139249,6 +143683,32 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vgetattr(key, element, raw: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element whose attributes to retrieve"
+            },
+            {
+              "name": "raw",
+              "type": "Boolean",
+              "description": "return the JSON string without parsing it"
+            }
+          ],
+          "returns": {
+            "type": "Object, String, nil",
+            "description": "the parsed attributes (or the JSON string with `raw: true`); nil if the key or element does not exist or has no attributes"
+          }
+        }
       ]
     }
   },
@@ -139481,6 +143941,22 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vinfo(key)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Hash, nil",
+            "description": "the vector set metadata, or nil if the key does not exist"
+          }
+        }
       ]
     }
   },
@@ -139561,6 +144037,27 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vismember(key, element)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element to check for membership"
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": "whether the element exists in the vector set; false if the key does not exist"
           }
         }
       ]
@@ -140047,6 +144544,32 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vlinks(key, element, with_scores: false)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element whose neighbors to inspect"
+            },
+            {
+              "name": "with_scores",
+              "type": "Boolean",
+              "description": "include similarity scores for each neighbor"
+            }
+          ],
+          "returns": {
+            "type": "Array<Array<String>>, Array<Hash>, nil",
+            "description": "one array of neighbor names per layer; with scores, one `{ name => Float }` Hash per layer; nil if the key or element does not exist"
+          }
+        }
       ]
     }
   },
@@ -140418,6 +144941,27 @@
             "description": ""
           }
         }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vrandmember(key, count = nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": "number of elements to return; positive for distinct elements, negative to allow duplicates"
+            }
+          ],
+          "returns": {
+            "type": "String, Array<String>, nil",
+            "description": "a single element (or nil for a missing key) without count; an array of elements (empty for a missing key) with count"
+          }
+        }
       ]
     }
   },
@@ -140696,6 +145240,37 @@
           "returns": {
             "type": "Result<string[], Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vrange(key, start, stop, count = nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "start",
+              "type": "String",
+              "description": "range start: `\"[elem\"`, `\"(elem\"` or `\"-\"`"
+            },
+            {
+              "name": "stop",
+              "type": "String",
+              "description": "range end: `\"[elem\"`, `\"(elem\"` or `\"+\"`"
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": "maximum number of elements to return; negative returns the whole range"
+            }
+          ],
+          "returns": {
+            "type": "Array<String>",
+            "description": "the elements in the range, empty if the key does not exist"
           }
         }
       ]
@@ -141012,6 +145587,27 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vrem(key, element)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element to remove"
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": "whether the element was removed; false if the key or element does not exist"
           }
         }
       ]
@@ -141454,6 +146050,32 @@
           "returns": {
             "type": "Result<number, Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vsetattr(key, element, attributes)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of the element whose attributes to set"
+            },
+            {
+              "name": "attributes",
+              "type": "Hash, String, nil",
+              "description": "attributes as an object serialized to JSON or a pre-encoded JSON string; nil or an empty string deletes the attributes"
+            }
+          ],
+          "returns": {
+            "type": "Boolean",
+            "description": "whether the attributes were set; false if the key or element does not exist"
           }
         }
       ]
@@ -142287,6 +146909,82 @@
           "returns": {
             "type": "Result<(string | null)[], Context>",
             "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "vsim(key, vector: nil, element: nil, with_scores: false, with_attribs: false, raw: false, count: nil, epsilon: nil, ef: nil, filter: nil, filter_ef: nil, truth: nil, nothread: nil)",
+          "params": [
+            {
+              "name": "key",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "vector",
+              "type": "Array<Numeric>, String",
+              "description": "the query vector"
+            },
+            {
+              "name": "element",
+              "type": "String",
+              "description": "name of an existing element to use as the similarity reference"
+            },
+            {
+              "name": "with_scores",
+              "type": "Boolean",
+              "description": "include the similarity score (1 identical … 0 opposite) for each result"
+            },
+            {
+              "name": "with_attribs",
+              "type": "Boolean",
+              "description": "include the attributes for each result, parsed with JSON.parse (nil when absent)"
+            },
+            {
+              "name": "raw",
+              "type": "Boolean",
+              "description": "return attribute JSON strings as stored instead of parsing them"
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": "limit the number of results"
+            },
+            {
+              "name": "epsilon",
+              "type": "Float",
+              "description": "only return elements with a distance no further than this delta (similarity better than 1 - delta)"
+            },
+            {
+              "name": "ef",
+              "type": "Integer",
+              "description": "search exploration factor; higher values improve recall at the cost of speed"
+            },
+            {
+              "name": "filter",
+              "type": "String",
+              "description": "filter expression over element attributes"
+            },
+            {
+              "name": "filter_ef",
+              "type": "Integer",
+              "description": "cap on filtering attempts"
+            },
+            {
+              "name": "truth",
+              "type": "Boolean",
+              "description": "exact linear scan instead of HNSW (O(N))"
+            },
+            {
+              "name": "nothread",
+              "type": "Boolean",
+              "description": "run in the main thread"
+            }
+          ],
+          "returns": {
+            "type": "Array<String>, Hash",
+            "description": "element names; with `with_scores:` a `{ name => Float }` Hash; with `with_scores:` and `with_attribs:` a `{ name => [Float, Object] }` Hash; with `with_attribs:` alone a `{ name => Object }` Hash. Exactly one of `vector:` and `element:` must be given. Empty when the key does not exist."
           }
         }
       ]
@@ -163044,6 +167742,779 @@
           "returns": {
             "type": "Integer",
             "description": "number of members within the specified lexicographical range"
+          }
+        }
+      ]
+    }
+  },
+  "ZMOVE": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "zmove(source: KeyT, destination: KeyT, min: bool | None = False, max: bool | None = False, byscore: tuple[ZScoreBoundT, ZScoreBoundT] | None = None, count: int | None = None)",
+          "params": [
+            {
+              "name": "source",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "bool | None",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "bool | None",
+              "description": ""
+            },
+            {
+              "name": "byscore",
+              "type": "tuple[ZScoreBoundT, ZScoreBoundT] | None",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int | None",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[list[Any]] | None",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "zMove(source: RedisArgument, destination: RedisArgument, selection: ZMoveSelection, options?: ZMoveOptions)",
+          "params": [
+            {
+              "name": "source",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "selection",
+              "type": "ZMoveSelection",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "ZMoveOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NullReply | Array<{ value: BlobStringReply; score: number }>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "zmove(source, destination, modifier: nil, byscore: nil, count: nil)",
+          "params": [
+            {
+              "name": "source",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "modifier",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "byscore",
+              "type": "Array<String, Numeric>",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "Integer",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "nil | Array<Array<String, Float>>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "ZMove(ctx context.Context, source, destination, end string) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "ZMoveCount(ctx context.Context, source, destination, end string, count int64) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "end",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "ZMoveByScore(ctx context.Context, source, destination, min, max string) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "ZMoveByScoreCount(ctx context.Context, source, destination, min, max string, count int64) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "int64",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "zmove(string $source, string $destination, string|array $selection, ?int $count = null)",
+          "params": [
+            {
+              "name": "$source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$selection",
+              "type": "string|array",
+              "description": ""
+            },
+            {
+              "name": "$count",
+              "type": "?int",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array|null",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "List<Tuple> zmove(String srcKey, String dstKey, SortedSetOption option)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "option",
+              "type": "SortedSetOption",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmove(String srcKey, String dstKey, SortedSetOption option, long count)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "option",
+              "type": "SortedSetOption",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "long",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmoveByScore(String srcKey, String dstKey, double min, double max)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "double",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmoveByScore(String srcKey, String dstKey, double min, double max, long count)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "double",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "long",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmoveByScore(String srcKey, String dstKey, String min, String max)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmoveByScore(String srcKey, String dstKey, String min, String max, long count)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "min",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "max",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "count",
+              "type": "long",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        }
+      ]
+    }
+  },
+  "ZMOVEMEMBER": {
+    "api_calls": {
+      "redis_py": [
+        {
+          "signature": "zmovemember(source: KeyT, destination: KeyT, members: EncodableT | Iterable[EncodableT], nx: bool = False, xx: bool = False)",
+          "params": [
+            {
+              "name": "source",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "KeyT",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "EncodableT | Iterable[EncodableT]",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "bool",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "bool",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "list[list[Any]] | None",
+            "description": ""
+          }
+        }
+      ],
+      "node_redis": [
+        {
+          "signature": "zMoveMember(source: RedisArgument, destination: RedisArgument, members: RedisVariadicArgument, options?: ZMoveMemberOptions)",
+          "params": [
+            {
+              "name": "source",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "RedisArgument",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "RedisVariadicArgument",
+              "description": ""
+            },
+            {
+              "name": "options?",
+              "type": "ZMoveMemberOptions",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "NullReply | Array<{ value: BlobStringReply; score: number }>",
+            "description": ""
+          }
+        }
+      ],
+      "redis_rb": [
+        {
+          "signature": "zmovemember(source, destination, members, nx: nil, xx: nil)",
+          "params": [
+            {
+              "name": "source",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String, Array<String>",
+              "description": ""
+            },
+            {
+              "name": "nx",
+              "type": "Boolean",
+              "description": ""
+            },
+            {
+              "name": "xx",
+              "type": "Boolean",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "nil | Array<Array<String, Float>>",
+            "description": ""
+          }
+        }
+      ],
+      "go-redis": [
+        {
+          "signature": "ZMoveMember(ctx context.Context, source, destination string, members ...string) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        },
+        {
+          "signature": "ZMoveMemberWithArgs(ctx context.Context, source, destination string, condition ZMoveMemberCondition, members ...string) *ZSliceCmd",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "context.Context",
+              "description": "Context"
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": "ZMoveMemberCondition",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "...string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "*ZSliceCmd",
+            "description": ""
+          }
+        }
+      ],
+      "php": [
+        {
+          "signature": "zmovemember(string $source, string $destination, array $members, ?string $condition = null)",
+          "params": [
+            {
+              "name": "$source",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$destination",
+              "type": "string",
+              "description": ""
+            },
+            {
+              "name": "$members",
+              "type": "array",
+              "description": ""
+            },
+            {
+              "name": "$condition",
+              "type": "?string",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "array|null",
+            "description": ""
+          }
+        }
+      ],
+      "jedis": [
+        {
+          "signature": "Tuple zmovemember(String srcKey, String dstKey, String member)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Tuple",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmovemember(String srcKey, String dstKey, String... members)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
+          }
+        },
+        {
+          "signature": "Tuple zmovemember(String srcKey, String dstKey, ZMoveMemberParams params, String member)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "params",
+              "type": "ZMoveMemberParams",
+              "description": ""
+            },
+            {
+              "name": "member",
+              "type": "String",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "Tuple",
+            "description": ""
+          }
+        },
+        {
+          "signature": "List<Tuple> zmovemember(String srcKey, String dstKey, ZMoveMemberParams params, String... members)",
+          "params": [
+            {
+              "name": "srcKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "dstKey",
+              "type": "String",
+              "description": ""
+            },
+            {
+              "name": "params",
+              "type": "ZMoveMemberParams",
+              "description": ""
+            },
+            {
+              "name": "members",
+              "type": "String...",
+              "description": ""
+            }
+          ],
+          "returns": {
+            "type": "List<Tuple>",
+            "description": ""
           }
         }
       ]

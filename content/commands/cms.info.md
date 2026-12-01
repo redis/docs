@@ -16,6 +16,12 @@ categories:
 - oss
 - kubernetes
 - clients
+compatibility:
+  software:
+    general: supported
+  cloud:
+    pro: supported
+    essentials: supported
 complexity: O(1)
 description: Returns information about a sketch
 group: cms
@@ -29,7 +35,7 @@ summary: Returns information about a sketch
 syntax_fmt: CMS.INFO key
 title: CMS.INFO
 ---
-Returns width, depth and total count of the sketch.
+Returns width, depth, count, and cell size of the sketch.
 
 ## Required arguments
 
@@ -49,13 +55,13 @@ redis> CMS.INFO test
  4) (integer) 7
  5) count
  6) (integer) 0
+ 7) cell size
+ 8) (integer) 4
 ```
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Supported</span><br /> | <span title="Supported">&#x2705; Flexible & Annual</span><br /><span title="Supported">&#x2705; Free & Fixed</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

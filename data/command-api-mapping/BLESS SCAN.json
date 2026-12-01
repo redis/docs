@@ -1,0 +1,163 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "bless_scan(cursor: int, flag: BlessFlag, count: int | None = None, **kwargs)",
+        "params": [
+          {
+            "name": "cursor",
+            "type": "int",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "BlessFlag",
+            "description": ""
+          },
+          {
+            "name": "count",
+            "type": "int | None",
+            "description": ""
+          },
+          {
+            "name": "**kwargs",
+            "type": "Any",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "tuple[int, list[bytes | str]]",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "blessScan(cursor: RedisArgument, flag: BlessFlag, options?: BlessScanOptions)",
+        "params": [
+          {
+            "name": "cursor",
+            "type": "RedisArgument",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "BlessFlag",
+            "description": ""
+          },
+          {
+            "name": "options?",
+            "type": "BlessScanOptions",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "{ cursor: BlobStringReply; keys: ArrayReply<BlobStringReply> }",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "bless_scan(cursor, flag, count: nil)",
+        "params": [
+          {
+            "name": "cursor",
+            "type": "String, Integer",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "count",
+            "type": "Integer",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Array(String, Array<String>)",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "BlessScan(ctx context.Context, cursor uint64, flag BlessFlag, count int64) *ScanCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "cursor",
+            "type": "uint64",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "BlessFlag",
+            "description": ""
+          },
+          {
+            "name": "count",
+            "type": "int64",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*ScanCmd",
+          "description": ""
+        }
+      }
+    ],
+    "jedis": [
+      {
+        "signature": "ScanResult<String> blessScan(String cursor, BlessFlag flag)",
+        "params": [
+          {
+            "name": "cursor",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "BlessFlag",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "ScanResult<String>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "ScanResult<String> blessScan(String cursor, BlessFlag flag, int count)",
+        "params": [
+          {
+            "name": "cursor",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "flag",
+            "type": "BlessFlag",
+            "description": ""
+          },
+          {
+            "name": "count",
+            "type": "int",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "ScanResult<String>",
+          "description": ""
+        }
+      }
+    ]
+  }
+}

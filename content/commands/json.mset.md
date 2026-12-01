@@ -24,6 +24,13 @@ categories:
 - oss
 - kubernetes
 - clients
+compatibility:
+  software:
+    standard: unsupported
+    active_active: unsupported
+  cloud:
+    standard: unsupported
+    active_active: unsupported
 complexity: O(K*(M+N)) where k is the number of keys in the command, when path is
   evaluated to a single value where M is the size of the original value (if it exists)
   and N is the size of the new value, or O(K*(M+N)) when path is evaluated to multiple
@@ -67,6 +74,8 @@ is key to modify.
 
 is JSONPath to specify. For new Redis keys the `path` must be the root. For existing keys, when the entire `path` exists, the value that it contains is replaced with the `json` value. For existing keys, when the `path` exists, except for the last element, a new child is added with the `json` value.
 
+Starting with Redis 8.12, if the [`json-auto-create-deep-paths`](/content/develop/data-types/json/configuration.md#json-auto-create-deep-paths) configuration parameter is enabled, `JSON.MSET` also creates missing parent objects in `path`, for both new and existing keys. See [Auto-create missing paths](/content/develop/data-types/json/configuration.md#auto-create-missing-paths).
+
 </details>
 
 <details open><summary><code>value</code></summary>
@@ -93,11 +102,20 @@ redis> JSON.GET doc3
 {{< / highlight >}}
 </details>
 
+<details open>
+<summary><b>Create a new key from nested paths (requires <code>json-auto-create-deep-paths</code>)</b></summary>
+
+{{< highlight bash >}}
+redis> JSON.MSET doc4 $.a.b.c 5 doc4 $.d.e.f 6
+OK
+redis> JSON.GET doc4 $
+"[{\"a\":{\"b\":{\"c\":5}},\"d\":{\"e\":{\"f\":6}}}]"
+{{< / highlight >}}
+</details>
+
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Not supported">&#x274c; Standard</span><br /><span title="Not supported"><nobr>&#x274c; Active-Active</nobr></span> | <span title="Not supported">&#x274c; Standard</span><br /><span title="Not supported"><nobr>&#x274c; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 
