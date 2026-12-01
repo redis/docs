@@ -34,7 +34,7 @@ Use an existing playbook and application programming interface (API) keys with t
 - `write` to edit, accept, dismiss, restore, or purge proposals.
 - `publish` to publish the entry returned by acceptance.
 
-Follow the quickstart's [client setup]({{< relref "/develop/ai/context-engine/agent-playbooks/quickstart#connect-to-the-playbook" >}}) with `redis-iris>=1.2.0` for Python and the CLI. For this walkthrough, give `IRIS_AGENT_PLAYBOOKS_API_KEY` these permissions. Append the snippets in order and run each write once. In your application, you can separate suggestion, review, and publication across keys.
+Follow the quickstart's [client setup]({{< relref "/develop/ai/context-engine/agent-playbooks/quickstart#connect-to-the-playbook" >}}) for Python and the CLI. For this walkthrough, give `IRIS_AGENT_PLAYBOOKS_API_KEY` these permissions. Append the snippets in order and run each write once. In your application, you can separate suggestion, review, and publication across keys.
 
 For the skill examples, first [prepare the sample skill package](/content/develop/ai/context-engine/agent-playbooks/manage-skills.md#prepare-a-skill-package). The CLI takes the complete skill directory with `proposals create --entry-type skill`.
 
@@ -173,7 +173,11 @@ The accepted skill remains published. Use its returned entry identifier with the
 
 ## Update an existing entry
 
-Use a Playbooks deployment that supports UPDATE proposals. For TypeScript, install `@redis-iris/agent-playbook@1.3.0`.
+For TypeScript, install the Playbooks SDK in your project.
+
+```bash
+npm install @redis-iris/agent-playbook@latest
+```
 
 ### Submit a complete candidate
 
