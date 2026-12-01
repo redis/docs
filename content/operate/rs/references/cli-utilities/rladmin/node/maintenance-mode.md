@@ -47,9 +47,9 @@ rladmin node <ID> maintenance_mode on
 
 ### Returns
 
-Returns `OK` if the node was converted successfully. If the cluster does not have enough resources to migrate the shards, the process returns a warning.
+Returns `OK` if maintenance mode is turned on successfully. If the cluster does not have enough resources to migrate the shards, the process returns a warning.
 
-Use [`rladmin status nodes`](/content/operate/rs/references/cli-utilities/rladmin/status.md#status-nodes) to verify the node is in maintenance mode. The node's `SHARDS` field shows `0/0`.
+Use [`rladmin status nodes`](/content/operate/rs/references/cli-utilities/rladmin/status.md#status-nodes) to verify the node is in maintenance mode. Both numbers in the node's `SHARDS` field match the number of shards left on the node. For example, `SHARDS` shows `0/0` when all shards move off the node, or `1/1` if one replica shard stays on the node.
 
 ### Example
 

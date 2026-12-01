@@ -102,7 +102,7 @@ To deactivate maintenance mode after server maintenance, run:
 rladmin node <node_id> maintenance_mode off
 ```
 
-By default, a snapshot is required to deactivate maintenance mode.  If the snapshot cannot be restored, deactivation is cancelled and the node remains in maintenance mode.  In such events, it may be necessary to [reset node status](#reset_node_status).
+By default, a snapshot is required to deactivate maintenance mode.  If the snapshot cannot be restored, deactivation is cancelled and the node remains in maintenance mode.  In such events, it may be necessary to [reset node status](#reset-node-status).
 
 ### Specify a snapshot
 
@@ -136,7 +136,12 @@ rladmin node <node_id> maintenance_mode off skip_shards_restore
 
 ### Reset node status
 
-In extreme cases, you may need to reset a node's status.  Run the following commands to do so:
+In extreme cases, you may need to reset a node's status.
+
+> [!WARNING]
+> Don't run these commands on a node you configured as a permanent [quorum node](/content/operate/rs/clusters/quorum-node.md). Disabling `quorum_only` allows shards and endpoints to migrate to that node. For best results, contact Support before you run these commands.
+
+Run the following commands:
 
 ```
 $ rladmin tune node <node_id> max_listeners 100
@@ -144,11 +149,6 @@ $ rladmin tune node <node_id> quorum_only disabled
 ```
 
 The `quorum_only disabled` command clears the quorum-only setting that maintenance mode applied to the node.
-
-> [!WARNING]
-> Do not run these commands on a node you configured as a permanent [quorum node](/content/operate/rs/clusters/quorum-node.md). Disabling `quorum_only` allows shards and endpoints to migrate to that node.
-
-Use these commands with caution.  For best results, contact Support before running these commands.
 
 ## Cluster status example
 
