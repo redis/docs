@@ -7111,7 +7111,7 @@
                             "pattern": "^[A-Za-z0-9_-]+$",
                             "description": "Memory record identifier (1-64 chars: letters, digits, underscores and hyphens, case-sensitive). Client-provided for idempotent long-term memory creation."
                         },
-                        "description": "IDs of successfully deleted memory records. Always returned; empty when no records were deleted."
+                        "description": "Memory IDs acknowledged by the delete request. This list can include records the request removed, IDs already absent, and IDs hidden by ownership checks. Always returned."
                     },
                     "errors": {
                         "type": "array",
