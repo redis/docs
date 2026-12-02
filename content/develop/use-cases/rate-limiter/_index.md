@@ -89,3 +89,4 @@ Each guide includes a runnable interactive demo for each of the following client
 * [Predis (PHP)](/content/develop/use-cases/rate-limiter/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/rate-limiter/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/rate-limiter/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/rate-limiter/ioredis/_index.md)
