@@ -2273,10 +2273,21 @@
      has room for both, and on two rows when it hasn't. */
   function fit() {
     if (!pagesEl) return;
+    /* The style sheet places the bar's left edge from the window's width with
+       the scrollbar included. The width without it changes while a page is
+       open: on redis.io the chat widget takes the window's scrollbar away
+       about a second after the page opens. */
+    bar.style.setProperty('--sdiff-win', window.innerWidth + 'px');
     var open = listEl && !listEl.hidden;
     if (open) listEl.hidden = true;
     bar.classList.remove('sdiff-bar-rows');
-    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('sdiff-bar-rows');
+    /* Too long by less than the bar's padding, the last part reaches into the
+       padding and nothing overflows, so its edge is looked at as well. */
+    var last = barMain.lastElementChild;
+    var edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+    if (bar.scrollWidth > bar.clientWidth + 1 || (last && last.getBoundingClientRect().right > edge + 0.5)) {
+      bar.classList.add('sdiff-bar-rows');
+    }
     if (open) {
       listEl.hidden = false;
       sizeList();
