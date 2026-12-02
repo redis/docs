@@ -1523,7 +1523,6 @@
     countEl.textContent = text;
     if (withLink) barMain.appendChild(liveLink());
     fit();
-    hint();
   }
 
   /* CI tells the page when the branch last took changes from main (see
@@ -1733,7 +1732,6 @@
         'None of the changes show in “' + mode.charAt(0).toUpperCase() + mode.slice(1) + '”';
     });
     api.count = n;
-    hint();
     return list;
   }
 
@@ -2154,7 +2152,9 @@
      layouts/partials/staging-diff-pages.html). With that list the bar starts
      with "Page 2 of 5" and a button on each side of it, which go to the
      previous and the next of those pages. A reviewer can then go through the
-     whole branch from one link. The label opens the list, to go straight to
+     whole branch from one link. A button that has a page to go to is yellow.
+     On the first page the "previous" button has none, and on the last page
+     the "next" button has none. The label opens the list, to go straight to
      any page. On a page that isn't in the list, the label says how many
      pages there are and opens the same list.
 
@@ -2164,7 +2164,7 @@
      buttons come first, why the bar's left edge is fixed (see the style
      sheet), and why they take the bottom row when the bar needs two. */
 
-  var pagesEl = null, pagesBtn = null, listEl = null, nextLink = null;
+  var pagesEl = null, pagesBtn = null, listEl = null;
 
   /* Only addresses of this staging site are taken from the list. */
   function usable(list) {
@@ -2242,10 +2242,7 @@
 
     if (pageAt >= 0) pagesEl.appendChild(pageLink(-1));
     pagesEl.appendChild(pagesBtn);
-    if (pageAt >= 0) {
-      nextLink = pageLink(1);
-      pagesEl.appendChild(nextLink);
-    }
+    if (pageAt >= 0) pagesEl.appendChild(pageLink(1));
     bar.insertBefore(pagesEl, bar.firstChild);
     bar.classList.add('sdiff-paged');
 
@@ -2266,7 +2263,6 @@
     /* A list that arrives after the count: make its room now (see reserve()). */
     if (countSlot && api.state === 'changed') refreshCount();
     fit();
-    hint();
   }
 
   /* The page buttons and the rest of the bar are on one row when the window
@@ -2297,14 +2293,6 @@
   /* The list is above the bar, and no taller than the room there. */
   function sizeList() {
     listEl.style.maxHeight = Math.max(120, Math.min(460, bar.getBoundingClientRect().top - 24)) + 'px';
-  }
-
-  /* "Next page" lights up when there is nothing more to step to on this
-     page: the label is on the page's last change, or the page has none. */
-  function hint() {
-    if (!nextLink || !nextLink.href) return;
-    var last = api.state === 'changed' ? api.count > 0 && shown >= api.count - 1 : api.state !== 'loading';
-    nextLink.classList.toggle('sdiff-page-go', !!last);
   }
 
   function buildList() {
