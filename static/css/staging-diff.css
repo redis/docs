@@ -480,10 +480,13 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    them: it is as wide as what it holds, and that differs from page to page.
    So this bar's left edge is fixed instead, where it centers a bar of the
    usual width, and the bar grows and shrinks at its right end only. It is as
-   tall on every page too, and its padding doesn't change with its state. */
+   tall on every page too, and its padding doesn't change with its state.
+   --sdiff-win is the window's width with its scrollbar, which the script
+   measures: the width that 100% stands for changes when the scrollbar goes
+   (see fit() in the script). */
 .sdiff-bar.sdiff-paged {
   --sdiff-usual: 700px;
-  --sdiff-left: max(8px, calc((100% - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
+  --sdiff-left: max(8px, calc((var(--sdiff-win, 100%) - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
   margin-left: var(--sdiff-left);
   margin-right: auto;
   max-width: calc(100% - var(--sdiff-right, 0px) - var(--sdiff-left) - 8px);
