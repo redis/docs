@@ -97,6 +97,8 @@ Agent: Good to know! I'll help you find some vegetarian-friendly restaurants in 
   </div>
 </div>
 
+Moving the saved dietary preference from the traveler's personal namespace to a shared namespace can let more authorized users recall it. If the traveler deletes the original conversation, the preference can still appear in later searches. The saved preference keeps its own expiry and can be deleted separately. See [Place and retrieve memories](/content/develop/ai/context-engine/agent-memory/namespaces/_index.md#place-and-retrieve-memories) and [Delete memories](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#delete-memories).
+
 ## Quick example {#get-started}
 
 1. Set up an Agent Memory store:

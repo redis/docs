@@ -33,9 +33,9 @@ Your agent asks Redis Iris for context. Iris returns it through the fastest path
 Iris does up to four things around your agent's model call, in whatever combination the request needs:
 
 1. **Route.** Iris matches the message to an intent you defined and returns its target, such as the agent, tool, or workflow that handles it. No model call decides the route.
-2. **Recall.** Iris checks your playbooks for an answer or procedure your business already published, and recalls relevant memory from earlier in the conversation or a past session. A published frequently asked question (FAQ) can answer the request without a model call.
+2. **Recall.** Iris checks your playbooks for published answers and procedures. Your application can also retrieve the current session and search for relevant long-term memories. A published frequently asked question (FAQ) can answer the request without a model call.
 3. **Retrieve.** If the request depends on current business data, Iris fetches exactly what's needed through a governed tool call, not a raw database query the agent constructs itself.
-4. **Record.** After the model responds, your application records the turn in Agent Memory. Iris extracts what's worth remembering, so the next request, in this conversation or a future one, can recall it.
+4. **Record.** After the model responds, your application appends the turn to the session. When enabled, background extraction saves useful information as long-term memories for later recall.
 
 Not every request needs all four. A recurring question that a published FAQ answers skips straight to a response. A question about live inventory or account data goes straight to retrieval.
 
@@ -52,7 +52,7 @@ Iris draws on whichever of its capabilities the request needs, before the model 
 
 - **Intent routing.** [Intent Router]({{< relref "/develop/ai/context-engine/intent-router" >}}) compares the message with your intents' example phrasings and returns the closest intents, each with a score and a target. Your application decides whether and how to dispatch to the target.
 - **Playbook discovery.** [Agent Playbooks]({{< relref "/develop/ai/context-engine/agent-playbooks" >}}) matches the agent's task against published entries by semantic similarity. A FAQ returns its full answer. A skill returns a preview, and the agent loads the full instructions only if it needs them.
-- **Memory recall.** [Agent Memory]({{< relref "/develop/ai/context-engine/agent-memory" >}}) searches session and long-term memory for what's relevant to this conversation or user. You don't need to replay the full transcript to the model.
+- **Memory recall.** With [Agent Memory]({{< relref "/develop/ai/context-engine/agent-memory" >}}), your application retrieves a session by ID and searches long-term memory for relevant information. Your application chooses which session events, summaries, and search results to give the model.
 - **Governed retrieval.** [Context Gateway]({{< relref "/develop/ai/context-engine/context-gateway" >}}) calls a tool from a Model Context Protocol (MCP) server or from a Context Surface generated from your data model, instead of running a raw query. For tools you opt in, the Gateway's result cache returns the stored result of an identical call until its time to live (TTL) expires.
 
 
@@ -61,7 +61,7 @@ Iris draws on whichever of its capabilities the request needs, before the model 
 After the model responds, your application writes the turn to Agent Memory. Iris handles the rest:
 
 - **Session write.** Your application stores the conversation's events as they happen. The next turn has recent history available.
-- **Background extraction.** Iris pulls durable facts and preferences out of the conversation and stores them separately, with embeddings for later semantic search.
+- **Background extraction.** When enabled, Agent Memory extracts durable facts and preferences from session events and stores them as separate long-term memories for later search.
 - **Playbook proposals.** If you connect a memory store to a playbook, Iris suggests new FAQs from resolved conversations. A reviewer accepts and publishes each one before agents can retrieve it.
 
 Extraction and proposals run in the background. They don't slow down the response your application is waiting for.
