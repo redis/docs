@@ -103,3 +103,4 @@ following client libraries:
 * [Predis (PHP)](/content/develop/use-cases/cache-aside/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/cache-aside/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/cache-aside/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/cache-aside/ioredis/_index.md)
