@@ -1,0 +1,16 @@
+{
+  "name": "redis-streaming-ioredis-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redis streaming demo with ioredis and the Node.js standard http module.",
+  "main": "demoServer.js",
+  "scripts": {
+    "start": "node demoServer.js"
+  },
+  "dependencies": {
+    "ioredis": "^6.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
