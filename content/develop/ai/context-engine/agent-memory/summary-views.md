@@ -46,19 +46,19 @@ With ownership enforcement disabled, every caller with store read access can rea
 
 These examples create one private profile for the quickstart user, request a full refresh, and poll its result. First create ordinary long-term memories for that user. For more ways to write them, see [Create a custom memory directly](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#create-a-custom-memory-directly):
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-seed" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-seed" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Create the view and save its ID for later requests:
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Request a full refresh. Creation and refresh are asynchronous; their responses do not contain generated output:
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-refresh" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-refresh" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Poll the result until it is ready. A successful refresh with no matching sources returns `EMPTY`:
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-result" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-result" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Text output uses `value.text`; structured output uses `value.data`. Python output configuration uses `format_` and `schema_`, serialized as `format` and `schema`. Do not assume every result has a `value`.
 
@@ -115,6 +115,10 @@ Send the same scope as query parameters on result reads. `target: FULL` reconcil
 
 Set `"timeBasis": "eventTime"` when you create the view and include a `timeWindowSeconds` value. For example, use `1209600` for a 14-day window. This keeps historical session imports out of a recent view. Agent Memory ranks eligible memories by event time before applying source limits.
 
+Create and refresh a 14-day event-time view. The example reads the result once to inspect refresh progress.
+
+{{< clients-example set="iris_agent_memory_summary_view_event_time" step="summary-view-event-time" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
+
 - For a session-derived memory, event time is the newest rendered message time from its recorded extraction sources. Send original message timestamps when importing sessions.
 - For a new direct memory, event time is the memory's creation time.
 - The view skips memories without a stored event time, including records written before the feature was available. Agent Memory does not backfill timestamps.
@@ -167,7 +171,7 @@ REST paths are relative to `/iris/data/v1/agent-memory/stores/{storeId}`. Lists 
 
 This example updates the description, which does not trigger generation, and lists the store's definitions:
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-update" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-update" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 | Change | Effect |
 |:-------|:-------|
@@ -181,6 +185,6 @@ This example updates the description, which does not trigger generation, and lis
 
 Deletion returns `202` while cleanup runs. Repeated deletion is idempotent; the definition becomes `DELETING` before schedules and results are removed. Source memories remain.
 
-{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-delete" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_summary_views" step="summary-view-delete" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 For quota failures, inspect the API error and deployment limits. For generation or source-access failures, keep the view ID and address the reported error instead of creating duplicates. [Ingestion webhooks](/content/develop/ai/context-engine/agent-memory/ingestion-webhooks.md) can reject generated content before publication.

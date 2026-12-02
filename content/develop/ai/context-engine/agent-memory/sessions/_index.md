@@ -43,7 +43,7 @@ Event metadata can contain up to 120 levels of nested JSON objects and arrays. A
 
 {{< embed-md "agent-memory-continue-from-quickstart.md" >}}
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-add" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-add" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Send each new message once, using the same session ID throughout the conversation.
 
@@ -53,7 +53,7 @@ The session's `ownerId` comes from the first event's `actorId` and is returned w
 
 When the next message arrives, retrieve the session by its ID before calling the model:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-retrieve" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-retrieve" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 The `events` array contains the retained conversation messages. If older events have been summarized, the response also includes `summary.text`. Pass both to the model with the current user message; in Python, `transcript.as_messages()` returns them as chat messages. See [Build context for each agent turn]({{< relref "/develop/ai/context-engine/agent-memory/developer-guide#build-context-for-each-agent-turn" >}}) for an example.
 
@@ -61,7 +61,7 @@ Your application must check that the current user can access this session before
 
 ### Read part of a transcript
 
-Use [`ListSessionEvents`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/ListSessionEvents) to fetch the events you need for the next agent turn. The Python examples use `redis-iris` 1.4.0 or later. For TypeScript, install `@redis-iris/agent-memory` 1.5.0 or later. Expand the TypeScript example, save the full program as `sessions.mts`, and run `npx tsx sessions.mts` with the same connection values as the quickstart.
+Use [`ListSessionEvents`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/ListSessionEvents) to fetch the events you need for the next agent turn. Use the SDK and connection settings from the [quickstart](/content/develop/ai/context-engine/agent-memory/quickstart.md#connect-to-the-service).
 
 Request the last 20 retained events in transcript order:
 
@@ -85,21 +85,21 @@ For a user's personal conversations, set `ownerId` to that user's authenticated 
 
 To list one user's session IDs:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-owner" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-owner" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 To list sessions in one namespace, filter by its stable ID. This example creates a personal namespace, starts a session in it, and lists that namespace's sessions. In an application, [create the namespace]({{< relref "/develop/ai/context-engine/agent-memory/namespaces#create-a-personal-namespace" >}}) once and save its ID.
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-namespace" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-namespace" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 `namespaceId` matches the namespace ID exactly, including case. It excludes descendant namespaces, sessions with only the older `namespace` string label, and sessions without a namespace resource.
 
 Add `ownerId` to return sessions that match both the namespace and the owner:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-namespace-owner" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-namespace-owner" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 To list all sessions, omit the filters and set `includeAll=true`.
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-all" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-list-all" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Do not combine `includeAll=true` with any filter. A request without a filter must set `includeAll=true`.
 
@@ -136,16 +136,9 @@ Automatic summarization helps you resume a conversation. A long-term session rec
 
 To enable recaps, set `"longTermMemory": {"sessionSummaryEnabled": true}` when creating or updating the store. The store setting defaults to false. Self-managed deployments also need [recap extraction on the server and worker](/content/operate/iris/agent-memory/self-managed/configuration.md#configure-searchable-session-recaps).
 
-Search for the recap using the session and memory type:
+Search for the recap using the owner, session, and memory type. Check that the user can access the session before fetching its events. The example reads the latest 20 events when no recap is available.
 
-```json
-{
-  "filter": {
-    "sessionId": {"eq": "<session-id>"},
-    "memoryType": {"eq": "session_summary"}
-  }
-}
-```
+{{< clients-example set="iris_agent_memory_session_recap" step="session-recap" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The legacy memory type `session_summary_view` also matches these recaps. In a store with an existing custom type named `session_summary`, use `session_summary_view` to find the built-in recaps.
 
@@ -160,16 +153,16 @@ Follow [Configure automatic summarization](#configure-automatic-summarization). 
 
 Add these events to the session from the quickstart to continue the conversation past the configured threshold:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-add-turns" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-add-turns" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Run these writes once. Summarization runs in the background.
 
 
 ### Retrieve the summarized session
 
-Retrieve the session again. The Python and cURL examples check every 10 seconds, for up to two minutes, until a summary appears:
+Retrieve the session again. The examples check every 10 seconds, for up to two minutes, until a summary appears.
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-summary" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-summary" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 If `summary` is still missing, run the retrieval again. Compare `summary.text` with the recent events. The summary should preserve earlier trip decisions while recent turns remain available in full.
 

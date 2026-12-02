@@ -222,7 +222,7 @@ Save the complete original request, including timestamps, before sending it. Aft
 
 To try the receiver's rejection marker, create a memory whose text contains `[reject]`. The examples continue from the [quickstart](/content/develop/ai/context-engine/agent-memory/quickstart.md) and use its connection values and `quickstart-user`. Each run uses a new memory ID and key, sends the request, and then repeats the identical request to test a retry. The complete program deletes the test memory if it was created.
 
-{{< clients-example set="iris_agent_memory_ingestion_webhooks" step="ingestion-webhooks-test-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_ingestion_webhooks" step="ingestion-webhooks-test-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 With `memory.create` selected, inspect the per-record result and verify that the rejected record was not created. Without `memory.create` selected, the memory is created and the retry replays the same result. Use a new key for changed input; changing the request under the same key conflicts.
 
@@ -249,7 +249,7 @@ Decision `state` and `applyState` are separate. Inspect `applied`, `filtered`, `
 
 List hook events and inspect one in detail. The examples print each event's path and states, then read the first event by its ID. For delegated access on a self-managed service, use the authenticated client setup in [delegation](/content/operate/iris/agent-memory/self-managed/authentication.md#delegate-a-user-with-an-agent-key).
 
-{{< clients-example set="iris_agent_memory_ingestion_webhooks" step="ingestion-webhooks-status" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_ingestion_webhooks" step="ingestion-webhooks-status" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Lists return `items` and `nextCursor`. Pass `nextCursor` as `cursor`, even when the page is empty; ownership filtering can produce that result. Keep the same store, credential, and list parameters. The maximum page size is 100.
 

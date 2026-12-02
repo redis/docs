@@ -25,31 +25,100 @@ For the self-managed admin schema, see the
 
 ## Control Plane API examples
 
-Set variables:
+Set the Control Plane URL and operator token. For Python or TypeScript, [install the SDK](/content/develop/ai/context-engine/agent-memory/quickstart.md#connect-to-the-service).
 
 ```bash
-CP_URL="http://localhost:9100"
-RAM_ADMIN_TOKEN="<admin-token>"
+export AGENT_MEMORY_CONTROL_PLANE_URL="http://localhost:9100"
+export AGENT_MEMORY_SERVICE_TOKEN="<admin-token>"
 ```
 
 List stores:
 
-```bash
-curl -sS "$CP_URL/iris/v1/agent-memory/stores" \
-  -H "Authorization: Bearer $RAM_ADMIN_TOKEN"
+{{< multitabs id="memory-store-list" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
+
+```python
+import os
+
+from redis_agent_memory import AgentMemoryService
+
+service = AgentMemoryService(
+    server_url=os.environ["AGENT_MEMORY_CONTROL_PLANE_URL"],
+    token=os.environ["AGENT_MEMORY_SERVICE_TOKEN"],
+)
+
+for store in service.list_stores().items:
+    print(store.store_id, store.name)
 ```
+
+-tab-sep-
+
+```typescript
+import { AgentMemoryService } from "@redis-iris/agent-memory";
+
+const service = new AgentMemoryService({
+  serverURL: process.env.AGENT_MEMORY_CONTROL_PLANE_URL!,
+  token: process.env.AGENT_MEMORY_SERVICE_TOKEN!,
+});
+
+for (const store of (await service.listStores()).items) console.log(store.storeId, store.name);
+```
+
+-tab-sep-
+
+```bash
+set -euo pipefail
+curl --fail-with-body --silent --show-error "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/stores" \
+  -H "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN"
+```
+
+{{< /multitabs >}}
 
 Create a store:
 
+{{< multitabs id="memory-store-create" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
+
+```python
+import os
+
+from redis_agent_memory import AgentMemoryService
+
+service = AgentMemoryService(
+    server_url=os.environ["AGENT_MEMORY_CONTROL_PLANE_URL"],
+    token=os.environ["AGENT_MEMORY_SERVICE_TOKEN"],
+)
+
+store = service.create_store(name="my-store", database={"database_id": "1"})
+print(store.store_id)
+```
+
+-tab-sep-
+
+```typescript
+import { AgentMemoryService } from "@redis-iris/agent-memory";
+
+const service = new AgentMemoryService({
+  serverURL: process.env.AGENT_MEMORY_CONTROL_PLANE_URL!,
+  token: process.env.AGENT_MEMORY_SERVICE_TOKEN!,
+});
+
+const store = await service.createStore({ name: "my-store", database: { databaseId: "1" } });
+console.log(store.storeId);
+```
+
+-tab-sep-
+
 ```bash
-curl -sS -X POST "$CP_URL/iris/v1/agent-memory/stores" \
-  -H "Authorization: Bearer $RAM_ADMIN_TOKEN" \
+set -euo pipefail
+curl --fail-with-body --silent --show-error -X POST "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/stores" \
+  -H "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "my-store",
     "database": { "databaseId": "1" }
   }'
 ```
+
+{{< /multitabs >}}
 
 `database.databaseId` is required on every create request. It names an entry in the
 `databases` registry of the Data Plane and Control Plane configuration. The
@@ -68,10 +137,44 @@ The response is the full store record. It includes these fields, among others:
 
 List the built-in sensitive-data detectors a store may select:
 
-```bash
-curl -sS "$CP_URL/iris/v1/agent-memory/detectors" \
-  -H "Authorization: Bearer $RAM_ADMIN_TOKEN"
+{{< multitabs id="memory-detectors-list" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
+
+```python
+import os
+
+from redis_agent_memory import AgentMemoryService
+
+service = AgentMemoryService(
+    server_url=os.environ["AGENT_MEMORY_CONTROL_PLANE_URL"],
+    token=os.environ["AGENT_MEMORY_SERVICE_TOKEN"],
+)
+
+for detector in service.list_built_in_detectors().items:
+    print(detector.id, detector.name)
 ```
+
+-tab-sep-
+
+```typescript
+import { AgentMemoryService } from "@redis-iris/agent-memory";
+
+const service = new AgentMemoryService({
+  serverURL: process.env.AGENT_MEMORY_CONTROL_PLANE_URL!,
+  token: process.env.AGENT_MEMORY_SERVICE_TOKEN!,
+});
+
+for (const detector of (await service.listBuiltInDetectors()).items) console.log(detector.id, detector.name);
+```
+
+-tab-sep-
+
+```bash
+set -euo pipefail
+curl --fail-with-body --silent --show-error "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/detectors" \
+  -H "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN"
+```
+
+{{< /multitabs >}}
 
 Response:
 
@@ -92,12 +195,93 @@ Read detector IDs from this endpoint rather than copying them from documentation
 
 Create a store with sensitive-data exclusions:
 
+{{< multitabs id="memory-store-exclusions" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
+
+```python
+import os
+
+from redis_agent_memory import AgentMemoryService
+
+service = AgentMemoryService(
+    server_url=os.environ["AGENT_MEMORY_CONTROL_PLANE_URL"],
+    token=os.environ["AGENT_MEMORY_SERVICE_TOKEN"],
+)
+
+store = service.create_store(
+    name="my-exclusions-store",
+    database={"database_id": "1"},
+    long_term_memory_exclusions={
+        "enabled": True,
+        "built_in_detectors": {
+            "enabled": True,
+            "detectors": [
+                {"id": "credit-card", "enabled": True, "action": "DROP"},
+                {"id": "ip-address", "enabled": True, "action": "REDACT"},
+            ],
+        },
+        "custom_detectors": {
+            "enabled": True,
+            "detectors": [{
+                "name": "internal-case-reference", "enabled": True, "action": "REDACT",
+                "matcher": {"kind": "REGEX", "regex": {"pattern": "CASE-REF-[0-9]{6}"}},
+            }],
+        },
+        "semantic": {
+            "enabled": True,
+            "prompt": "Never keep payment card numbers in long-term memory.",
+        },
+    },
+)
+print(store.store_id)
+```
+
+-tab-sep-
+
+```typescript
+import { AgentMemoryService } from "@redis-iris/agent-memory";
+
+const service = new AgentMemoryService({
+  serverURL: process.env.AGENT_MEMORY_CONTROL_PLANE_URL!,
+  token: process.env.AGENT_MEMORY_SERVICE_TOKEN!,
+});
+
+const store = await service.createStore({
+  name: "my-exclusions-store",
+  database: { databaseId: "1" },
+  longTermMemoryExclusions: {
+    enabled: true,
+    builtInDetectors: {
+      enabled: true,
+      detectors: [
+        { id: "credit-card", enabled: true, action: "DROP" },
+        { id: "ip-address", enabled: true, action: "REDACT" },
+      ],
+    },
+    customDetectors: {
+      enabled: true,
+      detectors: [{
+        name: "internal-case-reference", enabled: true, action: "REDACT",
+        matcher: { kind: "REGEX", regex: { pattern: "CASE-REF-[0-9]{6}" } },
+      }],
+    },
+    semantic: {
+      enabled: true,
+      prompt: "Never keep payment card numbers in long-term memory.",
+    },
+  },
+});
+console.log(store.storeId);
+```
+
+-tab-sep-
+
 ```bash
-curl -sS -X POST "$CP_URL/iris/v1/agent-memory/stores" \
-  -H "Authorization: Bearer $RAM_ADMIN_TOKEN" \
+set -euo pipefail
+curl --fail-with-body --silent --show-error -X POST "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/stores" \
+  -H "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "my-store",
+    "name": "my-exclusions-store",
     "database": { "databaseId": "1" },
     "longTermMemoryExclusions": {
       "enabled": true,
@@ -124,11 +308,13 @@ curl -sS -X POST "$CP_URL/iris/v1/agent-memory/stores" \
       },
       "semantic": {
         "enabled": true,
-        "prompt": "Never keep a customer's payment card number in long-term memory."
+        "prompt": "Never keep payment card numbers in long-term memory."
       }
     }
   }'
 ```
+
+{{< /multitabs >}}
 
 Exclusions fields:
 
@@ -154,15 +340,9 @@ For what each mechanism does, how a match is handled, and which memory paths exc
 
 Requires self-managed Redis Iris 1.1 or later.
 
-Send a `PATCH /iris/v1/agent-memory/stores/{storeId}` request with an authorized Control Plane credential. For example, this body inherits the ownership policy and pauses built-in extraction:
+Set the connection values from [Manage a service with the Control Plane SDK](#manage-a-service-with-the-control-plane-sdk). This example inherits the ownership policy and pauses built-in extraction.
 
-```json
-{
-  "ownership": {"mode": "INHERIT"},
-  "extractionEnabled": true,
-  "builtinExtractionEnabled": false
-}
-```
+{{< clients-example set="iris_agent_memory_store_settings" step="store-settings" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Both extraction switches default to true on store creation. Turning off `extractionEnabled` pauses built-in extraction, custom extraction, and long-term session recaps. It preserves the value of `builtinExtractionEnabled`. To pause only built-in extraction, leave `extractionEnabled` on and turn off `builtinExtractionEnabled`. Automatic summarization, direct writes, and document ingestion have independent controls.
 
@@ -181,7 +361,7 @@ Use the self-managed Control Plane admin token or supported operator token with 
 
 Set `AGENT_MEMORY_CONTROL_PLANE_URL` and `AGENT_MEMORY_SERVICE_TOKEN` separately from `AGENT_MEMORY_URL`, `STORE_ID`, and `API_KEY`. These examples read the store and check Data Plane health:
 
-{{< multitabs id="memory-service-sdk" tab1="Python" tab2="TypeScript" >}}
+{{< multitabs id="memory-service-sdk" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
 
 ```python
 import asyncio
@@ -233,6 +413,18 @@ main().catch((error) => {
 });
 ```
 
+-tab-sep-
+
+```bash
+curl --fail-with-body --silent --show-error \
+  "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/stores/$STORE_ID" \
+  -H "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN" | jq -r '.name'
+
+curl --fail-with-body --silent --show-error \
+  "$AGENT_MEMORY_URL/iris/data/v1/agent-memory/stores/$STORE_ID/health" \
+  -H "Authorization: Bearer $API_KEY" | jq -r '.status'
+```
+
 {{< /multitabs >}}
 
 If omitted, the Control Plane token is read from `AGENT_MEMORY_SERVICE_TOKEN`; it does not fall back to the Data Plane key. Python service models, errors, and retry helpers use `redis_agent_memory.controlplane`; Data Plane imports remain separate. Use each client's corresponding error classes.
@@ -241,13 +433,59 @@ Store and extractor management, detectors, and memory-type reference data have C
 
 See [Create an extractor](#create-an-extractor) for extractor administration and the [self-managed Control Plane reference](/content/operate/iris/agent-memory/self-managed/control-plane-api-reference.md) for the admin REST API. Webhook-policy configuration uses the admin REST API; it is not a method on the current service SDK.
 
+## Unregister a custom memory type
+
+Use a self-managed Control Plane credential and set `MEMORY_TYPE_NAME` to the name of the custom type. The example reads its revision and sends that revision with the removal request. First [remove any extraction dependencies](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#unregister-a-custom-memory-type). Existing memories keep their type and fields.
+
+{{< clients-example set="iris_agent_memory_remove_memory_type" step="remove-memory-type" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
+
 ## Create an extractor
 
 For model and processing settings, see [Configure document ingestion](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-document-ingestion). Set `AGENT_MEMORY_CONTROL_PLANE_URL`, `AGENT_MEMORY_SERVICE_TOKEN`, and `STORE_ID` as described in [Manage a service with the Control Plane SDK](#manage-a-service-with-the-control-plane-sdk).
 
 First register a custom memory type on the store. For a new `document_fact` type, run this once:
 
-```sh
+{{< multitabs id="memory-type-register" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
+
+```python
+import os
+
+from redis_agent_memory import AgentMemoryService
+
+service = AgentMemoryService(
+    server_url=os.environ["AGENT_MEMORY_CONTROL_PLANE_URL"],
+    token=os.environ["AGENT_MEMORY_SERVICE_TOKEN"],
+)
+
+memory_type = service.create_memory_type(
+    store_id=os.environ["STORE_ID"],
+    name="document_fact",
+    description="Useful facts extracted from documents",
+)
+print(memory_type.name)
+```
+
+-tab-sep-
+
+```typescript
+import { AgentMemoryService } from "@redis-iris/agent-memory";
+
+const service = new AgentMemoryService({
+  serverURL: process.env.AGENT_MEMORY_CONTROL_PLANE_URL!,
+  token: process.env.AGENT_MEMORY_SERVICE_TOKEN!,
+});
+
+const type = await service.createMemoryType(process.env.STORE_ID!, {
+  name: "document_fact",
+  description: "Useful facts extracted from documents",
+});
+console.log(type.name);
+```
+
+-tab-sep-
+
+```bash
+set -euo pipefail
 curl --fail-with-body --silent --show-error --request POST \
   --header "Authorization: Bearer $AGENT_MEMORY_SERVICE_TOKEN" \
   --header 'Content-Type: application/json' \
@@ -255,11 +493,13 @@ curl --fail-with-body --silent --show-error --request POST \
   "$AGENT_MEMORY_CONTROL_PLANE_URL/iris/v1/agent-memory/stores/$STORE_ID/memory-types" | jq
 ```
 
+{{< /multitabs >}}
+
 Use an existing registered type instead if it already has the fields you need. Existing types cannot be redefined by adding them again; a duplicate name returns `409`.
 
 Create an extractor with `source: DOCUMENTS` and `strategy: CUSTOM`. Save its returned `extractorId` as `EXTRACTOR_ID`:
 
-{{< multitabs id="document-extractor" tab1="Python" tab2="TypeScript" tab3="curl" >}}
+{{< multitabs id="document-extractor" tab1="Python" tab2="TypeScript" tab3="cURL" >}}
 
 ```python
 import asyncio
