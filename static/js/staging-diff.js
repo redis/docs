@@ -12,6 +12,9 @@
         same paragraph.
      4. It opens the page on its first change, and puts a reloaded page back
         where it was.
+     5. When the build has listed the pages that the branch changes, the bar
+        also goes from one of those pages to the next, so a reviewer can go
+        through the whole branch from one link.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -62,6 +65,28 @@
   var MODES = ['changes', 'before', 'after'];
 
   var api = (window.__sdiff = { state: 'loading', oldUrl: OLD_URL });
+
+  /* The pages that the branch changes, when the build has listed them (see
+     "the pages the branch changes" further down). The list is asked for
+     first: the bar waits for it. A copy is kept for the next page, which
+     then has it at once. */
+  var PAGES_URL = opts.pages || '';
+  var LIST_KEY = 'sdiff-pages';
+  var pages = null, pageAt = -1;
+  var pagesRequest = (function () {
+    if (!PAGES_URL) return Promise.resolve(null);
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(LIST_KEY));
+      if (kept && kept.from === PAGES_URL && (pages = usable(kept.pages))) return Promise.resolve(pages);
+    } catch (e) { /* no copy to read */ }
+    return fetch(PAGES_URL, { credentials: 'same-origin' }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      pages = usable(data && data.pages);
+      try { sessionStorage.setItem(LIST_KEY, JSON.stringify({ from: PAGES_URL, pages: pages })); } catch (e) { /* no copy then */ }
+      return pages;
+    }).catch(function () { return null; });
+  })();
 
   /* ---------------------------------------------------------------- basics */
 
@@ -1224,7 +1249,7 @@
 
   /* ------------------------------------------------------------------- UI */
 
-  var bar, countEl, countSlot, countLong, countShort, reserved = 0;
+  var bar, barMain, countEl, countSlot, countLong, countShort, reserved = 0;
   var modeButtons = {}, navButtons = [], tip;
   var mode = 'changes';
   var jump = { index: -1, y: -1 };
@@ -1449,12 +1474,17 @@
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Changes on this page');
 
+    /* Everything but the page buttons. It is one part of the bar, so that
+       the two can go on two rows (see fit()). */
+    barMain = make('span', 'sdiff-main');
     countEl = make('span', 'sdiff-count');
     countEl.setAttribute('aria-live', 'polite');
     countEl.textContent = 'Checking for changes…';
-    bar.appendChild(countEl);
+    barMain.appendChild(countEl);
+    bar.appendChild(barMain);
     document.body.appendChild(bar);
     trackDock();
+    addPages();
   }
 
   /* The workbench docks a console to the bottom of the window and can grow
@@ -1491,7 +1521,9 @@
 
   function showMessage(text, withLink) {
     countEl.textContent = text;
-    if (withLink) bar.appendChild(liveLink());
+    if (withLink) barMain.appendChild(liveLink());
+    fit();
+    hint();
   }
 
   /* CI tells the page when the branch last took changes from main (see
@@ -1530,9 +1562,11 @@
      grid cell with hidden copies of the longest texts it can show, and the
      cell is as wide as the widest of them. There are never more changes than
      marks, and every digit is the same width (tabular figures), so zeros
-     stand in for the numbers. */
+     stand in for the numbers. With page buttons there is room for two digits
+     on every page, so that the arrows are in the same place on each page of
+     the branch, unless a page has a hundred marks or more. */
   function reserve(marks) {
-    var digits = String(marks).length;
+    var digits = Math.max(String(marks).length, pagesEl ? 2 : 1);
     if (digits === reserved) return;
     reserved = digits;
     var old = countSlot.querySelectorAll('.sdiff-count-size'), zeros = '0'.repeat(digits), i;
@@ -1545,6 +1579,7 @@
     }
     copy('long', zeros + ' of ' + zeros);
     copy('short', zeros + '/' + zeros);
+    fit();
   }
 
   function showControls() {
@@ -1567,13 +1602,13 @@
     navButtons = [prev, next];
     nav.appendChild(prev);
     nav.appendChild(next);
-    bar.appendChild(nav);
+    barMain.appendChild(nav);
 
-    if (api.behind) bar.appendChild(behindWarning(api.behind));
+    if (api.behind) barMain.appendChild(behindWarning(api.behind));
 
     var key = make('span', 'sdiff-key');
     key.innerHTML = '<span class="sdiff-key-add">Added</span><span class="sdiff-key-del">Removed</span>';
-    bar.appendChild(key);
+    barMain.appendChild(key);
 
     var group = make('span', 'sdiff-modes');
     group.setAttribute('role', 'group');
@@ -1590,7 +1625,8 @@
       modeButtons[m] = b;
       group.appendChild(b);
     });
-    bar.appendChild(group);
+    barMain.appendChild(group);
+    fit();
   }
 
   /* Where a mark is on screen, or null when it is hidden. An inline wrapper
@@ -1697,6 +1733,7 @@
         'None of the changes show in “' + mode.charAt(0).toUpperCase() + mode.slice(1) + '”';
     });
     api.count = n;
+    hint();
     return list;
   }
 
@@ -2112,6 +2149,217 @@
     return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return total; });
   }
 
+  /* ------------------------------------------ the pages the branch changes --
+     The build lists the pages that the branch changes (see
+     layouts/partials/staging-diff-pages.html). With that list the bar starts
+     with "Page 2 of 5" and a button on each side of it, which go to the
+     previous and the next of those pages. A reviewer can then go through the
+     whole branch from one link. The label opens the list, to go straight to
+     any page. On a page that isn't in the list, the label says how many
+     pages there are and opens the same list.
+
+     A reviewer presses "next page" again and again, so that button has to be
+     in the same place on every page, whatever else the bar holds: a count
+     and three modes on one page, "New page" on the next. That is why these
+     buttons come first, why the bar's left edge is fixed (see the style
+     sheet), and why they take the bottom row when the bar needs two. */
+
+  var pagesEl = null, pagesBtn = null, listEl = null, nextLink = null;
+
+  /* Only addresses of this staging site are taken from the list. */
+  function usable(list) {
+    if (!Array.isArray(list)) return null;
+    var out = [];
+    list.forEach(function (p) {
+      if (p && typeof p.url === 'string' && p.url.indexOf(NEW_ROOT) === 0) {
+        out.push({ url: p.url, title: collapse(String(p.title || '')), status: p.status });
+      }
+    });
+    return out;
+  }
+
+  /* This page's place in the list, or -1. */
+  function placeOf() {
+    var me = dirPath(here);
+    for (var i = 0; i < pages.length; i++) if (dirPath(pages[i].url) === me) return i;
+    return -1;
+  }
+
+  /* A page of the list is opened with this page's query string. A reviewer
+     who added one to get past a cache keeps it on the way through the pages. */
+  function addressOf(p) {
+    return p.url + location.search;
+  }
+
+  function pageLink(dir) {
+    var to = pages[pageAt + dir], name = dir < 0 ? 'Previous page' : 'Next page';
+    var a = make('a', 'sdiff-btn sdiff-page-link');
+    a.innerHTML = icon(dir < 0 ? 'M10 4 6 8l4 4' : 'M6 4l4 4-4 4');
+    if (to) {
+      a.href = addressOf(to);
+      a.title = name + ': ' + to.title;
+      a.setAttribute('aria-label', name + ': ' + to.title);
+    } else {
+      a.setAttribute('role', 'link');
+      a.setAttribute('aria-disabled', 'true');
+      a.setAttribute('aria-label', name);
+      a.title = dir < 0 ? 'This is the first of the changed pages' : 'This is the last of the changed pages';
+    }
+    return a;
+  }
+
+  /* Called when the bar is built and when the list arrives, whichever is
+     later. */
+  function addPages() {
+    if (pagesEl || !bar || !pages) return;
+    var n = pages.length;
+    pageAt = placeOf();
+    /* Nowhere to go from the only page. */
+    if (!n || (n === 1 && pageAt === 0)) return;
+
+    pagesEl = make('span', 'sdiff-pages');
+    pagesEl.setAttribute('role', 'group');
+    pagesEl.setAttribute('aria-label', 'Pages that this branch changes');
+    pagesBtn = button('sdiff-pages-btn', '');
+    pagesBtn.title = 'Show the pages that this branch changes';
+    pagesBtn.setAttribute('aria-expanded', 'false');
+    /* The label shares its cell with a hidden copy of its longest form, as
+       the count of changes does, so it is as wide on every page. */
+    var slot = make('span', 'sdiff-pages-slot'), label = make('span'), size = make('span', 'sdiff-pages-size');
+    var zeros = '0'.repeat(String(n).length);
+    if (pageAt >= 0) {
+      label.textContent = 'Page ' + (pageAt + 1) + ' of ' + n;
+      size.textContent = 'Page ' + zeros + ' of ' + zeros;
+    } else {
+      label.textContent = size.textContent = n + (n === 1 ? ' changed page' : ' changed pages');
+    }
+    size.setAttribute('aria-hidden', 'true');
+    slot.appendChild(label);
+    slot.appendChild(size);
+    pagesBtn.appendChild(slot);
+    pagesBtn.insertAdjacentHTML('beforeend', icon('M4.5 9.5 8 6l3.5 3.5'));
+    pagesBtn.addEventListener('click', function () { toggleList(); });
+
+    if (pageAt >= 0) pagesEl.appendChild(pageLink(-1));
+    pagesEl.appendChild(pagesBtn);
+    if (pageAt >= 0) {
+      nextLink = pageLink(1);
+      pagesEl.appendChild(nextLink);
+    }
+    bar.insertBefore(pagesEl, bar.firstChild);
+    bar.classList.add('sdiff-paged');
+
+    /* What decides between one row and two can change at any time. */
+    window.addEventListener('resize', fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    if (window.MutationObserver) {
+      /* The AI pane docks beside the page and takes room from the bar. It
+         says so with a class and a width on the root element. */
+      var root = document.documentElement, pane = '';
+      new MutationObserver(function () {
+        var now = root.classList.contains('ai-pane-docked') + ' ' + root.style.getPropertyValue('--ai-pane-w');
+        if (now === pane) return;
+        pane = now;
+        fit();
+      }).observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
+    /* A list that arrives after the count: make its room now (see reserve()). */
+    if (countSlot && api.state === 'changed') refreshCount();
+    fit();
+    hint();
+  }
+
+  /* The page buttons and the rest of the bar are on one row when the window
+     has room for both, and on two rows when it hasn't. */
+  function fit() {
+    if (!pagesEl) return;
+    var open = listEl && !listEl.hidden;
+    if (open) listEl.hidden = true;
+    bar.classList.remove('sdiff-bar-rows');
+    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('sdiff-bar-rows');
+    if (open) {
+      listEl.hidden = false;
+      sizeList();
+    }
+  }
+
+  /* The list is above the bar, and no taller than the room there. */
+  function sizeList() {
+    listEl.style.maxHeight = Math.max(120, Math.min(460, bar.getBoundingClientRect().top - 24)) + 'px';
+  }
+
+  /* "Next page" lights up when there is nothing more to step to on this
+     page: the label is on the page's last change, or the page has none. */
+  function hint() {
+    if (!nextLink || !nextLink.href) return;
+    var last = api.state === 'changed' ? api.count > 0 && shown >= api.count - 1 : api.state !== 'loading';
+    nextLink.classList.toggle('sdiff-page-go', !!last);
+  }
+
+  function buildList() {
+    listEl = make('nav', 'sdiff-list');
+    listEl.id = 'sdiff-list';
+    listEl.setAttribute('aria-label', 'Pages that this branch changes');
+    listEl.hidden = true;
+    var head = make('div', 'sdiff-list-head');
+    head.textContent = pages.length === 1 ? 'This branch changes 1 page' : 'This branch changes ' + pages.length + ' pages';
+    listEl.appendChild(head);
+    var ol = make('ol', 'sdiff-list-items');
+    pages.forEach(function (p, i) {
+      var li = make('li'), a = make('a', 'sdiff-list-link');
+      var path = p.url.slice(NEW_ROOT.length).replace(/\/$/, '') || '/';
+      a.href = addressOf(p);
+      if (i === pageAt) a.setAttribute('aria-current', 'page');
+      var num = make('span', 'sdiff-list-n'), title = make('span', 'sdiff-list-title'), where = make('span', 'sdiff-list-path');
+      num.textContent = i + 1;
+      num.setAttribute('aria-hidden', 'true');
+      title.textContent = p.title || path;
+      where.textContent = path;
+      a.appendChild(num);
+      a.appendChild(title);
+      if (p.status === 'A') {
+        var tag = make('span', 'sdiff-list-tag');
+        tag.textContent = 'New';
+        a.appendChild(tag);
+      }
+      a.appendChild(where);
+      li.appendChild(a);
+      ol.appendChild(li);
+    });
+    listEl.appendChild(ol);
+    pagesEl.appendChild(listEl);
+    pagesBtn.setAttribute('aria-controls', listEl.id);
+  }
+
+  function toggleList(open) {
+    if (!listEl) buildList();
+    if (open === undefined) open = listEl.hidden;
+    if (open === !listEl.hidden) return;
+    listEl.hidden = !open;
+    pagesBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      sizeList();
+      /* Bring this page's row into view, inside the list only. */
+      var cur = listEl.querySelector('[aria-current]');
+      if (cur) listEl.scrollTop = cur.offsetTop - (listEl.clientHeight - cur.offsetHeight) / 2;
+      document.addEventListener('click', listAway, true);
+      document.addEventListener('keydown', listKey);
+    } else {
+      document.removeEventListener('click', listAway, true);
+      document.removeEventListener('keydown', listKey);
+    }
+  }
+
+  function listAway(ev) {
+    if (!pagesEl.contains(ev.target)) toggleList(false);
+  }
+
+  function listKey(ev) {
+    if (ev.key !== 'Escape') return;
+    toggleList(false);
+    pagesBtn.focus();
+  }
+
   /* --------------------------------------------------------------- start */
 
   var ready = new Promise(function (resolve) {
@@ -2121,6 +2369,11 @@
       setTimeout(resolve, 0);
     }
   });
+  /* The bar waits for the list of pages, so that it doesn't start in one
+     place and move when the list arrives. The list is a small file that was
+     asked for first, so it is rarely the one to wait for, and the bar goes
+     up without it after 400 ms. */
+  var listSoon = Promise.race([pagesRequest, new Promise(function (resolve) { setTimeout(resolve, 400); })]);
 
   function fail(err) {
     api.state = 'error';
@@ -2196,13 +2449,21 @@
       } else if (!applied) {
         api.state = 'same';
         api.count = 0;
-        showMessage('No changes on this page', true);
+        if (pageAt >= 0) {
+          /* One of the branch's pages, so its file did change. */
+          showMessage('No visible changes on this page', true);
+          countEl.title = 'This branch changes the page\u2019s file, but not what the page shows. ' +
+            'A change to the front matter, for one, doesn\u2019t show in the page.';
+        } else {
+          showMessage('No changes on this page', true);
+        }
       }
     });
   }
 
-  ready.then(function () {
+  Promise.all([ready, listSoon]).then(function () {
     buildBar();
+    pagesRequest.then(addPages);
     return request;
   }).then(run).catch(fail).then(function () {
     if (back && api.state !== 'changed') {
