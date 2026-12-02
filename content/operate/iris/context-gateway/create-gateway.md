@@ -26,43 +26,60 @@ If you don't have permission to make a change, the console says so and tells you
 
 ## Create a Gateway
 
-1. From the [Redis Cloud console](https://cloud.redis.io/), select **Context Gateways** under **Iris** in the menu.
+1. From the [Redis Cloud console](https://cloud.redis.io/), select **Context Gateway** under **Redis Iris** in the menu.
 
     If you don't have a Gateway yet, you see an introduction to Context Gateway. Otherwise, you see the list of your Gateways.
 
     <!-- TODO: screenshot of the Context Gateway introduction page. -->
 
-1. Select **New gateway**.
+1. Select **New Gateway**.
 
-1. In the **Create gateway** dialog, enter a **Name** for the Gateway, up to 128 characters. Add a **Description** if you want one.
+1. In the **Create Gateway** dialog, enter a **Name** for the Gateway, up to 128 characters. Add a **Description** if you want one.
 
 1. Choose a **Tool exposure** mode:
 
     | Mode | What agents see | Use it when |
     |:-----|:----------------|:------------|
     | **Search** | Two tools, `search_tools` and `run_tool`. Agents find a tool with `search_tools`, then run it with `run_tool`. This is the default. | The Gateway serves many tools. Agents load two tools instead of all of them. |
-    | **Full** | Every tool, named `namespace.tool`. | The Gateway serves only a few tools. |
+    | **Full** | Every tool, named `namespace__tool`. | The Gateway serves only a few tools. |
 
     You can change the mode later on the Gateway's [**Configuration** tab](/content/operate/iris/context-gateway/manage-gateway.md#configuration-tab).
 
-    <!-- TODO: screenshot of the Create gateway dialog. -->
+1. Optional: under **Database**, select the Redis Cloud database that stores cached and compressed tool results. Without one, caching and compression don't run.
 
-1. Select **Create gateway**.
+    The console asks you to review a database whose eviction policy isn't `volatile-ttl`, `volatile-lru`, `volatile-lfu`, or `volatile-random`, but you can still use it.
 
-When the Gateway is ready, the dialog offers to add its first Upstream. Select [**Add MCP server**](#add-an-mcp-server) or [**Create Context Surface**](#create-a-context-surface). To add one later, select **Skip for now**, which opens the Gateway's **Configuration** tab.
+1. Under **Cache and compression**, turn **Cache** and **Compression** on or off. Both turn on when you select a database, and stay off without one.
+
+    - **Cache** serves repeated calls to read-only tools that have a cache time to live (TTL) from the Gateway database.
+    - **Compression** holds large results as handles in the Gateway database, and agents see the handle tools.
+
+    You can change the database and both switches later in the Gateway's [**Cache and compression**](/content/operate/iris/context-gateway/manage-gateway.md#cache-and-compression) settings.
+
+    <!-- TODO: screenshot of the Create Gateway dialog. -->
+
+1. Select **Create Gateway**.
+
+    The dialog moves to the **Create API key** step. If you can't create API keys, it skips to **Connect to Context Gateway**.
+
+1. Create an agent key, as described in [Connect an agent](#connect-an-agent), or select **Skip for now**.
+
+1. In the **Connect to Context Gateway** step, select **Done**.
+
+The Gateway's **Configuration** tab opens. To give the Gateway tools, [add an MCP server](#add-an-mcp-server) or [create a Context Surface](#create-a-context-surface).
 
 ## Add an MCP server
 
 Add an MCP server to serve its tools through the Gateway. The Gateway connects to the server, discovers its tools, and serves them under the Upstream's namespace.
 
-1. Select **Add MCP server**, either after you create the Gateway or from the Gateway's **Upstreams** tab.
+1. On the Gateway's **Upstreams** tab, select **Add MCP server**.
 
 1. In the **Server** section, enter the following:
 
     | Setting | Description |
     |:--------|:------------|
     | **Name** | A name for the Upstream, up to 128 characters. Required. |
-    | **Namespace** | The prefix for this Upstream's tool names. Agents see its tools as `namespace.tool_name`. Use up to 32 lowercase letters and digits, joined by single hyphens. Leave it empty to make one from the name. You can't change it after you add the Upstream. |
+    | **Namespace** | The prefix for this Upstream's tool names. Agents see its tools as `namespace__tool_name`. Use up to 32 lowercase letters and digits, joined by single hyphens. Leave it empty to make one from the name. You can't change it after you add the Upstream. |
     | **Endpoint URL** | The absolute HTTP or HTTPS URL of the MCP server, such as `https://mcp.example.com/mcp`. The URL can't contain a user name or password. Required. |
 
     The **Transport** is always **Streamable HTTP**.
@@ -74,7 +91,7 @@ Add an MCP server to serve its tools through the Gateway. The Gateway connects t
 
     You can use a bearer token and headers together. The console stores secrets encrypted and never shows them again. You can't add a header the Gateway sets itself, such as `Host` or `Content-Type`, or an `Authorization` header alongside a bearer token.
 
-1. Under **Availability**, leave the Upstream enabled so agents see its tools as soon as discovery finishes. Turn it off to add the Upstream without serving its tools yet.
+1. Under **Availability**, leave **Enabled** on so agents see the Upstream's tools once they load. Turn it off to add the Upstream without serving its tools yet.
 
 1. Select **Add MCP server**.
 
@@ -96,7 +113,7 @@ If the Gateway can't discover the server's tools, it still adds the Upstream, wi
 
 A Context Surface generates search tools from a data model over the records in a Redis database. You describe your records as entities with fields, and the Gateway generates the tools agents use to find and read them. See [Write a data model](/content/develop/ai/context-engine/context-gateway/manage-context-surfaces.md#write-a-data-model) for how the data model shapes the tools.
 
-1. Select **Create Context Surface**, either after you create the Gateway or from the Gateway's **Upstreams** tab.
+1. On the Gateway's **Upstreams** tab, select **Create Context Surface**.
 
 1. On the **Settings** step, enter the following, then select **Entities**:
 
@@ -104,7 +121,7 @@ A Context Surface generates search tools from a data model over the records in a
     |:--------|:------------|
     | **Name** | A name for the Upstream, up to 128 characters. Required. |
     | **Namespace** | The prefix for this Upstream's tool names, with the same rules as for an MCP server. Optional. |
-    | **Database** | The database in your account that holds your records. The Gateway must be able to reach it, so its CIDR allow list can't block the Gateway. You can't change it after you create the Surface. Required. |
+    | **Database** | The database in your account that holds your records. The Gateway must be able to reach it, so its CIDR allow list can't block the Gateway. Databases you can't use are listed last and marked **Not compatible**. Select one to see what to change, such as the IP addresses to add to its CIDR allow list, and a link to **Open database settings**. You can't change it after you create the Surface. Required. |
     | **Description** | What the data holds. Agents read it with the tools. Optional. |
 
 1. On the **Entities** step, add each kind of record in your data model. Select **Add entity**, then enter its settings:
@@ -137,7 +154,7 @@ A Context Surface generates search tools from a data model over the records in a
     | Text | **Weight**, how much a match in this field counts (1 by default), and **No stemming**. |
     | Numeric | **Sortable**, which lets list tools sort by the field. On by default. |
     | Tag | **Allowed values**, one per line. The filter tool offers only these. Leave it empty to allow any value. |
-    | Vector | **Vector size** (1536 by default), **Distance metric** (cosine, euclidean, or dot_product), **Embeds the text of** a `str` field or none, and the **Embedding model**. |
+    | Vector | **Vector size** (1536 by default) and **Distance metric** (cosine, euclidean, or dot_product). Semantic search isn't available in Redis Cloud yet, so a vector field can't embed the text of a `str` field. It searches by a vector the agent sends. |
 
     Under **Relationships**, you can also add a relationship directly, with its name, target entity, and source field.
 
@@ -155,20 +172,22 @@ Agents connect to the Gateway's MCP endpoint with an agent key that has a `use` 
 
 1. On the Gateway's **Configuration** tab, find the **Connect an agent to start using these tools** banner and select **Create API key**.
 
-    The banner shows **Create API key** only while the Gateway has no active agent key. To create another key, select **Connect**, then **Create an API key**.
+    The banner shows **Create API key** only while the Gateway has no active agent key, and **Add Upstream** only while it has no Upstreams. To create another key, select **Connect**, then **Create an API key**.
 
 1. In the **Create API key** dialog, keep or change the **Key name**. Under **What can this key do?**, choose what the key can do on this Gateway, then set its **Expiration**. To set more options, select **Customize in the full page**, which opens **Access & Identity**.
 
 1. Select **Create API key**.
 
+    The **Connect to Context Gateway** dialog opens and shows the new key, marked **Shown once**.
+
     > [!WARNING]
     > The console shows the key only once, when you create it. Copy it and save it to a secure location before you select **Done**.
 
-1. Select **Done**, then select **Connect** in the banner.
+1. Copy the **Endpoint** under **Connection details**.
 
-1. In the **Connect to Context Gateway** dialog, copy the **Endpoint** under **Connection details**. Under **Quick connect**, select **Claude Code**, **Cursor**, or **ADK**, and copy its sample. Replace `<AGENT_KEY>` with your agent key.
+1. Under **Quick connect**, select **Agents**, **SDK**, or **CLI**. On the **Agents** tab, select **Skill**, **Claude Code**, **Codex**, **Cursor**, or **ADK**.
 
-    <!-- TODO: confirm the Quick connect install sample ships by GA. The console currently shows a literal <placeholder> for it. -->
+1. Copy the commands under **Install the package** and **Export your connection variables**, where the sample has them, then copy the sample. If the dialog doesn't show a new key, replace `<AGENT_KEY>` with your agent key. Claude Code, Codex, and Cursor read the key from the `IRIS_CONTEXT_GATEWAY_API_KEY` environment variable.
 
 <!-- TODO: screenshot of the Connect to Context Gateway dialog. -->
 
