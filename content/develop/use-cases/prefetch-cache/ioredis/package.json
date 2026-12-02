@@ -1,0 +1,16 @@
+{
+  "name": "redis-prefetch-cache-demo",
+  "version": "1.0.0",
+  "description": "Redis prefetch-cache demo with ioredis and the Node.js standard http module.",
+  "private": true,
+  "main": "demoServer.js",
+  "scripts": {
+    "start": "node demoServer.js"
+  },
+  "dependencies": {
+    "ioredis": "^6.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
