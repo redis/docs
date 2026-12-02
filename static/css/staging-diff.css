@@ -512,24 +512,22 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
   color: #fff;
 }
 
+/* A page button that has a page to go to is yellow. The other one is plain
+   and dim: "previous" on the first page, "next" on the last. */
 .sdiff-bar a.sdiff-page-link {
-  color: #fff;
+  background: #DCFF1E;
+  color: var(--sdiff-ink);
   text-decoration: none;
 }
 
+.sdiff-bar a.sdiff-page-link:hover { background: #fff; }
+
 .sdiff-bar a.sdiff-page-link[aria-disabled="true"] {
   background: transparent;
+  color: #fff;
   opacity: .35;
   cursor: default;
 }
-
-/* There is nothing more to step to on this page. */
-.sdiff-bar a.sdiff-page-go {
-  background: #DCFF1E;
-  color: var(--sdiff-ink);
-}
-
-.sdiff-bar a.sdiff-page-go:hover { background: #fff; }
 
 .sdiff-pages-btn {
   display: inline-flex;
