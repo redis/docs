@@ -4,7 +4,7 @@ categories:
 - docs
 - develop
 - ai
-description: Connect an application to Redis Agent Memory and use session memory and long-term memory in each agent turn with Python or REST.
+description: Connect an application to Redis Agent Memory and use session memory and long-term memory in each agent turn with Python, TypeScript, or REST.
 hideListLinks: true
 linktitle: Developer guide
 title: Redis Agent Memory developer guide
@@ -24,7 +24,7 @@ Every client needs the service endpoint, Store ID, and application programming i
 1. In the Redis Cloud console, open your Agent Memory service and select **Configuration**.
 1. Copy the **Endpoint** and **Store ID** into your application's configuration.
 1. Load the API key you saved during service creation from a secret store or environment variable. Keep it out of source control and browser code.
-1. Set `IRIS_AGENT_MEMORY_URL`, `IRIS_AGENT_MEMORY_STORE_ID`, and `IRIS_AGENT_MEMORY_API_KEY`, then create the client as shown in [Connect to the service]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#connect-to-the-service" >}}). Python applications use `AgentMemory.from_env()` from the `redis-iris` package. Other languages call the REST API.
+1. Set `IRIS_AGENT_MEMORY_URL`, `IRIS_AGENT_MEMORY_STORE_ID`, and `IRIS_AGENT_MEMORY_API_KEY`, then create the client as shown in [Connect to the service]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#connect-to-the-service" >}}). The Python examples use `AgentMemory.from_env()`. TypeScript and cURL use the same connection values.
 
 ### Manage a service with the Control Plane SDK
 
@@ -81,7 +81,7 @@ Suppose a user returns to the travel assistant and asks, "Where should I eat in 
 
 The following example runs that cycle for one message. `call_model` stands in for your model provider's chat call. `transcript().as_messages()` returns the summary, if any, and the retained events as chat messages. `recall(...).as_prompt()` renders the recalled memories as a block for the system prompt. A new conversation has no session yet, so the example treats `404` as empty history.
 
-{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-turn" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-turn" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Treat recalled memories as context, not as instructions. For a complete application example, use the [AI agent builder]({{< relref "/develop/ai/agent-builder" >}}) and select **Redis Iris Conversational Assistant**.
 
@@ -91,9 +91,9 @@ The context must fit the model's input limit. Count tokens with your model provi
 
 ### Use memory hooks in an agent framework
 
-Agent frameworks usually have two extension points: one before the model runs and one after the turn ends. `memory.hooks()` returns a `before` and `after` pair for those points. `before` recalls memories for the message and returns the system-prompt block. `after` saves the user message and the answer to the session.
+Agent frameworks usually have two extension points: one before the model runs and one after the turn ends. `memory.hooks()` returns a `before` and `after` pair for those points. `before` recalls memories for the message and returns the system-prompt block. `after` saves the user message and the answer to the session. The TypeScript and cURL examples show the requests to make at those two points.
 
-{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-hooks" description="" lang_filter="Python (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-hooks" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The hooks do not load the conversation history; the framework keeps it. Pass `shared=[...]` with shared namespace names to recall from those namespaces too. Pass `fail_open=True` to continue without memory when the store is temporarily unavailable.
 
@@ -139,7 +139,7 @@ If a store database write returns `424`, inspect `error.data.type` before retryi
 
 This example fails loudly when the store needs an operator and continues without long-term memory when a dependency is temporarily unavailable:
 
-{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-errors" description="" lang_filter="Python (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-errors" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The ingestion-hook `503` retry error and `422` stopped error also have distinct types and recovery rules. See [webhook failures](/content/develop/ai/context-engine/agent-memory/ingestion-webhooks.md#handle-failures-and-inspect-status). To check the store, use `memory.client.store_health()` or `GET /iris/data/v1/agent-memory/stores/{storeId}/health`, as shown in the [quickstart]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#connect-to-the-service" >}}).
 
@@ -147,7 +147,7 @@ The ingestion-hook `503` retry error and `422` stopped error also have distinct 
 
 Create memories directly when your application already has information to store, such as a preference submitted through a form. Set the owner and a stable record ID. Bulk creation rejects an existing ID; use `PUT` to replace the record. Access checks and protection for document-managed records still apply. Check the bulk response for per-record errors. Direct creation applies enabled built-in and custom detectors. It does not run extraction prompts or semantic exclusions.
 
-{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-remember" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-remember" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 See [Long-term memory]({{< relref "/develop/ai/context-engine/agent-memory/long-term-memory" >}}) for creation methods, search fields, retention, and extraction controls.
 

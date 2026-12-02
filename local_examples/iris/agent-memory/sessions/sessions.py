@@ -25,6 +25,22 @@ for event in transcript.events:
     print(event.role, event.actor_id, event.text)
 # STEP_END
 
+# STEP_START agent-memory-sessions-last-events
+page = memory.client.list_session_events(session_id=SESSION_ID, last=20)
+print(page.model_dump_json(by_alias=True, indent=2))
+# STEP_END
+
+# HIDE_START
+checkpoint_event_id = page.items[0].event_id
+# HIDE_END
+
+# STEP_START agent-memory-sessions-after-checkpoint
+page = memory.client.list_session_events(
+    session_id=SESSION_ID, after_event_id=checkpoint_event_id
+)
+print(page.model_dump_json(by_alias=True, indent=2))
+# STEP_END
+
 # STEP_START agent-memory-sessions-list-owner
 for session_id in memory.sessions(OWNER_ID):
     print(session_id)

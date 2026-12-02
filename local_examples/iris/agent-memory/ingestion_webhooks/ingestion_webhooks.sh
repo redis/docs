@@ -14,9 +14,10 @@ jq -n --arg id "example-hook-test-$SUFFIX" --arg key "example-hook-request-$SUFF
 }' > hook-test.json
 for attempt in first retry; do  # the retry repeats the identical request
   echo "$attempt:"
-  curl --fail-with-body --silent --show-error \
+  RESULT=$(curl --fail-with-body --silent --show-error \
     -X POST "$MEMORY_API/memories" \
-    -H "$AUTH" -H 'Content-Type: application/json' --data-binary @hook-test.json | jq .
+    -H "$AUTH" -H 'Content-Type: application/json' --data-binary @hook-test.json)
+  jq . <<< "$RESULT"
 done
 # STEP_END
 
@@ -40,7 +41,10 @@ fi
 # STEP_END
 
 # HIDE_START
-jq '{memoryIds: [.memories[].memoryId]}' hook-test.json | curl --fail-with-body --silent --show-error \
-  -X POST "$MEMORY_API/memories/bulk-delete" \
-  -H "$AUTH" -H 'Content-Type: application/json' --data-binary @- > /dev/null
+CREATED=$(jq -c '.created' <<< "$RESULT")
+if [ "$CREATED" != "[]" ]; then
+  jq -n --argjson ids "$CREATED" '{memoryIds: $ids}' |
+    curl --fail-with-body --silent --show-error -X POST "$MEMORY_API/memories/bulk-delete" \
+      -H "$AUTH" -H 'Content-Type: application/json' --data-binary @- > /dev/null
+fi
 # HIDE_END

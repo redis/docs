@@ -28,7 +28,7 @@ The REST operation returns `items` and an optional `nextCursor`. It does not ret
 
 To list the quickstart user's session IDs:
 
-{{< clients-example set="iris_agent_memory_list_sessions" step="agent-memory-list-session-ids" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_list_sessions" step="agent-memory-list-session-ids" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 For a user's personal conversations, set `ownerId` to the user's authenticated ID. The session owner is the first event's `actorId`. Add `namespaceId` to require an exact namespace ID as well. It does not include descendants, deprecated namespace labels, or sessions without a namespace resource. Owner and namespace matching is case-sensitive.
 
@@ -47,13 +47,17 @@ Use an RFC 3339 timestamp such as `2026-11-01T00:00:00Z` in any of these query p
 
 For an activity window, combine `updatedAtGte` and `updatedAtLt`. Use one lower bound and one upper bound per timestamp. You can combine time bounds with `ownerId` and `namespaceId`. A time filter excludes sessions whose matching timestamp is unknown.
 
+This example lists one user’s sessions updated in the past seven days.
+
+{{< clients-example set="iris_agent_memory_list_sessions" step="agent-memory-list-sessions-window" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
+
 ## Sort and paginate session rows
 
 The default is `sortBy=updatedAt` and `sortOrder=DESC`, so recent activity appears first. `sortBy` accepts `sessionId`, `createdAt`, or `updatedAt`. `sortOrder` accepts `ASC` or `DESC`. When omitted, it is ascending for `sessionId` and descending for timestamps. `limit` accepts 1–200 and defaults to 100.
 
 To list session rows for one owner, with the most recently updated sessions first, follow every page:
 
-{{< clients-example set="iris_agent_memory_list_sessions" step="agent-memory-list-sessions-sorted" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_list_sessions" step="agent-memory-list-sessions-sorted" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Pass each returned `nextCursor` as `cursor`. Keep all filters, including time bounds, and sort options unchanged. Stop when the cursor is absent. The cursor is opaque, so URL-encode it in REST requests. Changing a filter or sort requires a new request without the old cursor.
 

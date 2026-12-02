@@ -57,17 +57,17 @@ Each submission requires these fields:
 
 Submit the file. The server returns a separate ingestion ID to track the run. Save it; you need it even if polling times out.
 
-{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-submit" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-submit" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 REST returns `202 Accepted`; this confirms submission, not successful extraction. In Python, the submission content is under `accepted.result`.
 
 Poll the ingestion until it reaches a terminal processing state. The examples check every 10 seconds for up to 15 minutes:
 
-{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-status" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-status" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 List the IDs of the memories the run published. Pass `nextCursor` as `cursor` to read the next page:
 
-{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-outputs" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-outputs" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ## Interpret results and recover
 
@@ -104,7 +104,7 @@ If a query returns `424 Database Server Busy` while Redis rebuilds the source-li
 
 The examples take the first output memory ID. They follow its source pages and each source's independent evidence pages, then list memories that the same document source produced for `quickstart-user`:
 
-{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-provenance" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_memory_etl" step="memory-etl-provenance" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The evidence response wraps `source`; it does not return a top-level `items` list. The source object contains `evidence` for documents or `sessionEvidence` for sessions. Newer evidence can also include `evidenceId`, `schemaVersion`, `capturedAt`, and `producer`. Handle their absence on legacy data. `capturedAt` is when extraction input was prepared, not when the original event occurred. A retried delivery retains its evidence identity.
 

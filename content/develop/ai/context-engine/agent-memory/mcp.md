@@ -27,7 +27,9 @@ For the Python client, use Python 3.10 or later and install these dependencies:
 python -m pip install mcp==2.3.0 httpx2==2.13.1
 ```
 
-**HTTP**
+For TypeScript, run the complete `.mts` example with `npx tsx`. It uses the built-in `fetch` API.
+
+**cURL**
 
 ```bash
 curl --version
@@ -78,7 +80,7 @@ This client connects, lists the tools, creates a memory, searches for it, and th
 
 Copy the complete program and save it as `mcp_client.py` or `mcp_client.sh`. Run `python mcp_client.py` or `bash mcp_client.sh` with the connection values you exported.
 
-{{< clients-example set="iris_agent_memory_mcp_client" step="agent-memory-mcp-client" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_mcp_client" step="agent-memory-mcp-client" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Expect the tool names, followed by the created memory ID, a search result that contains the memory, and the deleted memory ID. A request or tool error stops the program with an error.
 

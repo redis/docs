@@ -30,9 +30,9 @@ See [memory configuration]({{< relref "/operate/iris/agent-memory/create-service
 
 This example creates three memories for the quickstart user. Direct creation does not wait for background extraction, so the memories are searchable immediately:
 
-{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
-In Python, `remember` derives a stable memory ID from the owner and text; the cURL example sets each `memoryId` explicitly. Either way, running the example again does not duplicate the memories. A `memoryId` that already exists is rejected for that record and reported in the response's `errors` array, and the stored memory is left unchanged. To change a memory, see [Update a memory](#update-a-memory).
+In Python, `remember` derives a stable memory ID from the owner and text; the TypeScript and cURL examples set each `memoryId` explicitly. With a stable ID, running the example again does not duplicate the memories. A `memoryId` that already exists is rejected for that record and reported in the response's `errors` array, and the stored memory is left unchanged. To change a memory, see [Update a memory](#update-a-memory).
 
 Reuse an `idempotencyKey` with the same request to retry a bulk create safely. Redis Agent Memory replays the saved result during the retry window, which lasts at most 24 hours and no longer than the store's memory TTL. Reusing a key with a different request returns `409 Conflict`.
 
@@ -71,7 +71,7 @@ For controls that apply during automatic extraction, see [Exclude sensitive data
 
 This example finds memories about the user's food preferences. `recall` restricts the search to the owner's memories:
 
-{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-search" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 A semantic search hit can include a `score` from 0 to 1. A higher score means the memory is more similar to the query. Filter-only searches omit `score`. Python clients expose `score` in `redis-agent-memory` 1.2.0 and later.
 
@@ -79,14 +79,7 @@ A semantic search hit can include a `score` from 0 to 1. A higher score means th
 
 Set `hybrid: true` to search by both the words in your query and its meaning. This helps when a name or product code matters as much as the topic. Redis combines the keyword and vector rankings with reciprocal rank fusion. Each hit includes `hybridScore`. A higher score ranks the hit closer to the top for that query.
 
-```json
-{
-  "query": "Atlas Pro refund policy",
-  "hybrid": true,
-  "filter": {"ownerId": {"eq": "<user-id>"}},
-  "limit": 10
-}
-```
+{{< clients-example set="iris_agent_memory_hybrid_search" step="hybrid-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The query must contain a searchable term. It can have up to 4,096 UTF-8 bytes and 256 searchable terms. Hybrid search cannot use `minScore` or `filter.unnamespaced`. Reuse the same query, filters, and hybrid setting when you follow a cursor. Hybrid cursors support offsets up to 1,000.
 
@@ -96,7 +89,7 @@ Hybrid search requires the Redis [`FT.HYBRID`](/content/commands/ft.hybrid.md) c
 
 Omit `query` to retrieve records by filters without a semantic query. For example, retrieve the user's most recently updated memories:
 
-{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-filter" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-filter" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 `sortBy` accepts `createdAt` or `updatedAt` only when `query` is absent. `sortOrder` accepts `ASC` or `DESC`, defaults to descending, and requires `sortBy`. Semantic searches remain ranked by similarity and cannot use these sort fields. `limit` accepts 1–100 and defaults to 50. Pass `nextCursor` as `cursor` with the same query to continue.
 
@@ -126,15 +119,9 @@ Use exactly one typed clause per attribute: `string`, `number`, `boolean`, or `l
 
 ### Refresh memory expiry on retrieval
 
-To refresh expiry on retrieval, send `"refreshTtl": true` in a search request or to [`RetrieveLongTermMemory`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/RetrieveLongTermMemory):
+Set `MEMORY_ID` to the ID of an existing long-term memory. These examples send `"refreshTtl": true` to [`RetrieveLongTermMemory`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/RetrieveLongTermMemory). You can also set it in a search request.
 
-```bash
-memory_api="${IRIS_AGENT_MEMORY_URL%/}/iris/data/v1/agent-memory/stores/$IRIS_AGENT_MEMORY_STORE_ID"
-curl --fail-with-body -X POST "$memory_api/memories/<memory-id>/retrieve" \
-  -H "Authorization: Bearer $IRIS_AGENT_MEMORY_API_KEY" \
-  -H 'Content-Type: application/json' \
-  --data '{"refreshTtl": true}'
-```
+{{< clients-example set="iris_agent_memory_refresh_expiry" step="refresh-expiry" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The credential needs store write permission. Search can refresh expiry for the memories on the returned page. Document-managed memories keep their own expiry. A refresh sets expiry to the current time plus the store's long-term memory TTL unless the memory already expires later. Ordinary searches and `GET` requests leave expiry unchanged.
 
@@ -149,15 +136,15 @@ To change a custom memory's `attributes`, replace the record with `PUT`.
 
 The example program first creates a memory that records a seat preference. Read the memory before you change it. The HTTP response's `revision` identifies the version you read:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-get" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-get" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Change the text and topics with a partial update:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-patch" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-patch" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Replace the whole memory with `PUT`:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-put" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-put" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ### Prevent lost updates
 
@@ -165,7 +152,7 @@ Send `expectedRevision` with the `revision` you read to apply a `PATCH` or `PUT`
 
 This request reuses the revision read before the partial update, so it fails:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-stale-revision" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_update" step="ltm-stale-revision" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 `PATCH` and `PUT` also accept an `idempotencyKey`. Reuse the key with the same request to retry safely; Redis Agent Memory replays the saved result during the retry window, which lasts at most 24 hours and no longer than the store's memory TTL. Reusing a key with a different request returns `409 Conflict`.
 
@@ -175,7 +162,7 @@ In Python, read `revision` from `get_long_term_memory`. Pass it as `expected_rev
 
 Delete memories by ID. This example deletes the memories created in [Create long-term memories](#create-long-term-memories):
 
-{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-delete" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory" step="ltm-delete" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 To delete every session and memory that a user owns, see [Clean up]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#clean-up" >}}) in the quickstart.
 
@@ -222,11 +209,11 @@ The examples in this section require the registered type. Until it exists, reque
 
 After enabling the type, add a travel message to a new session:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-event" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-event" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Search for the structured memory. The examples search every 10 seconds until extraction creates one:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-search" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The `items` array contains records with `memoryType` set to `trip_preference`. Custom fields are inside each record's `attributes` object. For example, a result can include this excerpt:
 
@@ -246,7 +233,7 @@ The values depend on the conversation and extraction model. An application can u
 
 Inspect the structured fields. The examples collect dietary requirements for the next agent turn:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-fields" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-fields" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 If results remain empty, check that the type is enabled and that the owner ID matches the stored records. An empty result does not mean the user has no dietary requirements.
 
@@ -254,13 +241,13 @@ If results remain empty, check that the type is enabled and that the owner ID ma
 
 Use the [Control Plane API](/content/operate/iris/agent-memory/self-managed/control-plane-api-reference.md#operation/RemoveMemoryType) to unregister a custom memory type. First disable the type's session extraction strategy and remove any document extractors that use it. A remaining dependency returns `409 Conflict`.
 
-Send the type's current `revision` as the `expectedRevision` query parameter to protect the deletion from concurrent updates. On `412 Precondition Failed`, read the type again before retrying. A successful removal returns `204 No Content`. The service retains existing memories and their indexed fields. You can’t register a new type with that name in this store. Extraction jobs that had already started can finish.
+Send the type's current `revision` as the `expectedRevision` query parameter to protect the deletion from concurrent updates. On `412 Precondition Failed`, read the type again before retrying. A successful removal returns `204 No Content`. The service retains existing memories and their indexed fields. You can’t register a new type with that name in this store. Extraction jobs that had already started can finish. See the [self-managed removal examples](/content/operate/iris/agent-memory/self-managed/api-examples.md#unregister-a-custom-memory-type).
 
 ### Create a custom memory directly
 
 If your application already has structured trip data, write it directly using the registered `trip_preference` type. This example represents data from a form and uses the same user identifier:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-direct" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-direct" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Inspect the response's `errors` array for per-record errors. Run the custom-memory search again to retrieve the record. Direct creation applies [built-in and custom detectors](#direct-write-exclusions) without waiting for background extraction. It does not apply extraction prompts or semantic exclusions. Creating a record whose `memoryId` already exists fails for that record and leaves the stored memory unchanged; use [`PUT`](#update-a-memory) to replace it. Access checks and protection for document-managed records still apply.
 
@@ -292,11 +279,11 @@ Do not keep passwords, access tokens, recovery codes, payment card information, 
 
 The semantic exclusion prompt tells Redis Agent Memory which information should not be kept in long-term memory. Add an event containing a fictional booking code and information that is safe to retain:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_exclusions" step="exclusion-event" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_exclusions" step="exclusion-event" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Search for the safe hotel information. The examples search every 10 seconds until a memory about the hotel appears:
 
-{{< clients-example set="iris_agent_memory_long_term_memory_exclusions" step="exclusion-search" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_long_term_memory_exclusions" step="exclusion-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 > [!NOTE]
 > **What to expect:** A memory similar to `User booked Hotel Sakura in Tokyo` without the fictional confirmation code `DEMO-7QX9`. If the code appears, refine the exclusion prompt and test again.

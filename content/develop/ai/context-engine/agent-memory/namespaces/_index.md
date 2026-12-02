@@ -21,13 +21,13 @@ Create the namespace before writing to it. The response contains a server-genera
 
 This example uses a personal namespace to group the trip memories. It creates a personal namespace for the user's travel memories and keeps the returned ID:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-personal-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-personal-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Save the ID and reuse it on later runs. Creating the same namespace again returns `409 Conflict`. If you lose the ID, list personal roots with `scope=PERSONAL` and `ownerId` set to the user ID, then find the namespace by name.
 
 Start a new session with this namespace. Extracted memories inherit it:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-personal-session" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-personal-session" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ## Create a shared namespace
 
@@ -39,7 +39,7 @@ Your application decides who can contribute to and retrieve the team's memories.
 
 Create the namespace with `scope` set to `SHARED` and no `ownerId`. In Python, `memory.shared_namespace()` returns the ID of the shared namespace with that name, and creates the namespace only if it does not exist. The cURL request creates the namespace directly:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Creating the same root again returns `409 Conflict`. If you lose the ID, list root namespaces with `scope=SHARED` and find `example-team-travel`, or call `memory.shared_namespace()` again.
 
@@ -47,7 +47,7 @@ To add a conversation to this namespace, use a new session ID and set its first 
 
 This example creates one team memory in the shared namespace:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-remember" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-remember" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ### Recall shared memories
 
@@ -55,7 +55,7 @@ After writing memories to the shared namespace, search with its namespace ID. An
 
 `memory.recall()` searches the owner's memories and then each namespace in `shared`. The shared searches have no owner filter, so results can include memories associated with different owners in that namespace. The CLI `--shared` option takes the namespace name. The cURL request searches only the shared namespace. Add an `ownerId` filter when you need only one owner's memories.
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-recall" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-shared-recall" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 The namespace filter selects that exact namespace. To search its children too, list them and include their IDs with `filter.namespaceId.in`.
 
@@ -65,15 +65,15 @@ Pass `"namespaceId": "<namespace-id>"` on the first event when you start a sessi
 
 For direct long-term memory creation, set `namespaceId` on each record. To move one existing memory, send `PATCH /iris/data/v1/agent-memory/stores/{storeId}/memories/{memoryId}` with only `namespaceId` (`memory.client.update_long_term_memory()` in Python). A namespace-only update keeps the memory's current expiration (TTL):
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-patch" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-patch" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 To move several memories in one request, use `POST /iris/data/v1/agent-memory/stores/{storeId}/memories/move` (`memory.client.move_long_term_memories()` in Python) with their IDs and the destination `namespaceId`. Both requests run admission checks at the destination. Check both `moved` and `errors` in a bulk move response before treating the batch as complete:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-move" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-move" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Search with `filter.namespaceId.eq` for one namespace or `filter.namespaceId.in` for several IDs. These filters match exact namespace IDs; they do not expand a parent into its descendants. List the children and include their IDs when you need to search several levels of a hierarchy. Keep the `ownerId` filter when recalling one user's memories:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-search" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-place-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Your application must check that the current user can access each namespace before querying it. In on-prem deployments with ownership enforcement enabled, personal namespace access follows the root owner's authenticated user ID. Shared namespaces are accessible to callers with the required store permission. If a shared namespace is only for one team, enforce that rule in your application or use separate stores and grants. See [Authorize every memory request](/content/develop/ai/context-engine/agent-memory/developer-guide.md#authorize-every-memory-request).
 
@@ -90,17 +90,17 @@ Create a child with `name` and `parentId`. You can also create a hierarchy with 
 
 This example creates a child of the personal namespace:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-child-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-child-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 This example creates a personal path. It reuses the existing `example-travel` root and creates the missing `kyoto` segment:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-path-create" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-path-create" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Names and paths are case-sensitive. The path does not encode scope. Use the returned ID to distinguish namespaces that have the same path under different owners or scopes.
 
 List direct children with `parentId`:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-list-children" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-list-children" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ## Manage namespaces
 
@@ -116,15 +116,9 @@ Creating or renaming a namespace can return `409 Conflict` when the name is occu
 
 ## Find namespaces by name
 
-Use [`SearchNamespaces`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/SearchNamespaces) to populate a namespace picker. This example finds direct children of a selected namespace:
+Use [`SearchNamespaces`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/SearchNamespaces) to populate a namespace picker. This example finds the `japan` child created earlier and follows the cursor if the search returns more pages.
 
-```bash
-memory_api="${IRIS_AGENT_MEMORY_URL%/}/iris/data/v1/agent-memory/stores/$IRIS_AGENT_MEMORY_STORE_ID"
-curl --fail-with-body -X POST "$memory_api/namespaces/search" \
-  -H "Authorization: Bearer $IRIS_AGENT_MEMORY_API_KEY" \
-  -H 'Content-Type: application/json' \
-  --data '{"query":"trip","match":"PREFIX","filter":{"parentId":"<parent-id>"},"limit":20}'
-```
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-search" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 `EXACT` matches the entire name and is the default when you supply a query. `PREFIX` matches the start of the name. Both are case-sensitive. Omit the query and match mode for a filter-only search. Omit the hierarchy filter to search at every depth, or use `rootsOnly: true` for roots.
 
@@ -138,7 +132,7 @@ On self-managed Redis, set [`search-on-timeout`](/content/develop/ai/search-and-
 
 This example lists shared roots by name:
 
-{{< clients-example set="iris_agent_memory_namespaces" step="namespace-sort" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces" step="namespace-sort" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Name sorting uses the display name with Redis text collation, rather than the hierarchy path. Equal sort values use namespace ID ascending as a tie-breaker.
 
@@ -150,4 +144,4 @@ An explicit namespace destination must pass its admission rules. Direct creation
 
 Only an empty leaf namespace can be deleted. This example deletes the example user's session data and long-term memories, then deletes each example namespace after its children. Wait until extraction for the example session finishes first; a namespace that still has memory placements returns `409 Conflict`.
 
-{{< clients-example set="iris_agent_memory_namespaces_delete" step="namespace-delete" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespaces_delete" step="namespace-delete" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
