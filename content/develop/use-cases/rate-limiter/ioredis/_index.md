@@ -118,7 +118,7 @@ Using [`EVAL`](/content/commands/eval.md) or [`EVALSHA`](/content/commands/evals
 
 ## Installation
 
-Install the `ioredis` package from npm:
+The `ioredis` 6.x client requires Node.js 20 or later. Install the `ioredis` package from npm:
 
 ```bash
 npm install ioredis

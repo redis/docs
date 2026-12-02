@@ -173,6 +173,7 @@ This is a simple and effective pattern for many apps. For more complex requireme
 Before running the demo, make sure that:
 
 * Redis is running and accessible. By default, the demo connects to `localhost:6379`.
+* Node.js 20 or later is installed. The `ioredis` 6.x client requires it.
 * The `ioredis` package is installed:
 
 ```bash
