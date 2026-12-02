@@ -84,6 +84,9 @@
 
     {{ block "main" . }}{{ end }}
 
+    {{/* Staging builds only. Keep it right after the main block: see the partial. */}}
+    {{ partialCached "staging-diff.html" . }}
+
     {{/*  <footer class="bg-midnight-700 relative z-50">
       {{ partial "footer.html" . }}
       {{ partial "toc-js.html" . }}

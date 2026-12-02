@@ -1,0 +1,2215 @@
+/* =========================================================================
+   Staging diff  —  static/js/staging-diff.js
+
+   Loaded on staging builds only (see layouts/partials/staging-diff.html). It
+   shows a reviewer what the branch changes on the page they opened:
+
+     1. It fetches the same page from the live site (/docs/latest/…).
+     2. It compares the two rendered articles in the browser.
+     3. It marks added, removed and changed content in the page, and adds a
+        small bar to step through the changes and to switch between
+        "Changes", "Before" and "After". Switching keeps the reader on the
+        same paragraph.
+     4. It opens the page on its first change, and puts a reloaded page back
+        where it was.
+
+   How the comparison stays honest
+   - Both sides are compared as inert copies: the live page parsed with
+     DOMParser, and a clone of this page taken before any other script has
+     touched it. Scripts never run on either copy.
+   - The marks never change the text of the page's own elements. Added text is
+     wrapped, never rewritten. Removed inline text is drawn by CSS from a data
+     attribute, so `textContent`, the copy buttons and selections still give
+     the branch's text only. Removed blocks are separate, clearly classed
+     copies.
+   - "After" hides every trace of the removed content, so the page reads
+     exactly as the branch built it.
+
+   No dependencies. The diff is Myers' O(ND) algorithm, used three times: on
+   the blocks of a container, on the lines of a code block, and on the words
+   of a paragraph.
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  var script = document.currentScript;
+  var opts = (script && script.dataset) || {};
+
+  function dirPath(u) {
+    if (!u) return '';
+    try {
+      var p = new URL(u, location.href).pathname;
+      return p.charAt(p.length - 1) === '/' ? p : p + '/';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /* The staging root comes from Hugo's baseURL, because a branch name can hold
+     slashes and so can't be read back out of the address. */
+  var NEW_ROOT = dirPath(opts.stagingRoot || window.HUGO_BASEURL);
+  var OLD_ROOT = dirPath(opts.liveRoot || '/docs/latest/');
+  var here = location.pathname;
+  if (here + '/' === NEW_ROOT) here = NEW_ROOT;
+  if (NEW_ROOT.indexOf('/docs/staging/') < 0 || here.indexOf(NEW_ROOT) !== 0) return;
+  if (window.__sdiff) return;
+
+  var OLD_URL = OLD_ROOT + here.slice(NEW_ROOT.length);
+  var NEW_BARE = NEW_ROOT.slice(0, -1);
+  var OLD_BARE = OLD_ROOT.slice(0, -1);
+  var DEBUG = /[?&]sdiff-debug\b/.test(location.search);
+  var MODE_KEY = 'sdiff-mode';
+  var MODES = ['changes', 'before', 'after'];
+
+  var api = (window.__sdiff = { state: 'loading', oldUrl: OLD_URL });
+
+  /* ---------------------------------------------------------------- basics */
+
+  function set(words) {
+    var o = Object.create(null);
+    words.split(' ').forEach(function (w) { o[w] = 1; });
+    return o;
+  }
+
+  var BLOCK = set('address article aside blockquote caption dd details dialog div dl dt fieldset ' +
+    'figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre ' +
+    'section summary table tbody td tfoot th thead tr ul');
+  var BLOCK_SEL = Object.keys(BLOCK).join(',');
+  /* Compared as one unit, never looked into. */
+  var ATOM = set('img svg picture video audio iframe canvas object embed math select input textarea button');
+  var CONTROL = set('select input textarea button');
+  var GENERIC = set('div section article aside span a figure');
+  var HEADING = set('h1 h2 h3 h4 h5 h6');
+  var LIST = set('ul ol');
+  /* Inline formatting that counts as a change when it differs. */
+  var FMT = set('a code strong b em i kbd sub sup s mark u var samp abbr');
+  /* Left out of both copies before comparing. The heading link only repeats
+     the heading's own id. */
+  var DROP = 'script,style,noscript,template,link,meta,colgroup,#page-feedback,a.header-link,.sdiff-ui';
+  /* Source that another script reads and redraws (diagrams and so on). It is
+     compared as text and flagged as a whole; marks inside it would end up in
+     that script's input. */
+  var OPAQUE = 'pre.mermaid,pre[class*="-source"],[data-sdiff-opaque]';
+
+  var WORD = '[\\p{L}\\p{N}_]+';
+  var OTHER = '[^\\s\\p{L}\\p{N}_]';
+  function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  var ROOTS = esc(NEW_ROOT) + '|' + esc(OLD_ROOT);
+  var RE_TEXT = new RegExp(ROOTS + '|\\s+|' + WORD + '|' + OTHER, 'gu');
+  var RE_PRE = new RegExp(ROOTS + '|\\r?\\n|[^\\S\\n]+|' + WORD + '|' + OTHER, 'gu');
+  var RE_WORDS = new RegExp(WORD, 'gu');
+  var RE_WORDCHAR = /[\p{L}\p{N}_]/u;
+  var ORIGIN = new RegExp('^https?://(?:' + esc(location.host) + '|redis\\.io)(?=[/?#]|$)');
+
+  /* Every string that takes part in a comparison becomes a small integer. */
+  var ids = new Map();
+  function intern(s) {
+    var v = ids.get(s);
+    if (v === undefined) { v = ids.size + 1; ids.set(s, v); }
+    return v;
+  }
+  var K_WS = intern(' ');
+  var K_NL = intern('\n');
+  var K_BR = intern('\u0001br');
+  var K_ROOT = intern('\u0001root');
+
+  function collapse(s) { return s.replace(/\s+/g, ' ').trim(); }
+
+  /* The two builds differ in their URL prefix and in nothing else that matters,
+     so the staging prefix is read as the live one everywhere. */
+  function normText(s) {
+    return s.indexOf(NEW_ROOT) < 0 ? s : s.split(NEW_ROOT).join(OLD_ROOT);
+  }
+
+  function normUrl(u) {
+    if (!u) return '';
+    u = u.trim().replace(ORIGIN, '');
+    if (u.indexOf(NEW_ROOT) === 0) return OLD_ROOT + u.slice(NEW_ROOT.length);
+    if (u.indexOf(NEW_BARE) === 0 && /^([?#]|$)/.test(u.slice(NEW_BARE.length))) {
+      return OLD_BARE + u.slice(NEW_BARE.length);
+    }
+    return u;
+  }
+
+  function hash(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36) + '.' + s.length;
+  }
+
+  function make(tag, cls) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  /* ----------------------------------------------------- the two snapshots */
+
+  function pickRoot(doc) {
+    return doc.querySelector('main section.prose') || doc.querySelector('main');
+  }
+
+  function pairUp(a, b, map) {
+    map.set(a, b);
+    var x = a.firstChild, y = b.firstChild;
+    while (x && y) {
+      pairUp(x, y, map);
+      x = x.nextSibling;
+      y = y.nextSibling;
+    }
+  }
+
+  function clean(root) {
+    var kill = root.querySelectorAll(DROP), i;
+    for (i = 0; i < kill.length; i++) kill[i].remove();
+    var doc = root.ownerDocument;
+    var walker = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+    var comments = [];
+    while (walker.nextNode()) comments.push(walker.currentNode);
+    for (i = 0; i < comments.length; i++) comments[i].remove();
+  }
+
+  var liveRoot = pickRoot(document);
+  if (!liveRoot) {
+    /* A layout with no article to compare, such as the API reference. */
+    api.state = 'none';
+    api.done = true;
+    return;
+  }
+  var usesProse = liveRoot.localName === 'section';
+
+  /* A reloaded page goes back to where it was. The browser would see to that
+     itself, but it does it for the page as it is before the changes are
+     marked. That page is shorter, so the browser can stop short of the place,
+     and on this site it scrolls there slowly. So the browser is told to
+     leave it (scrollRestoration), the place of each page is kept here, and
+     "opening the page" goes back to it. What the label said and whether the
+     reader was on a change are kept with it, so a reload changes nothing. */
+  var PLACE_KEY = 'sdiff-places';
+  var back = null, revisit = false;
+  try {
+    var entry = performance.getEntriesByType('navigation')[0];
+    revisit = !!entry && (entry.type === 'reload' || entry.type === 'back_forward');
+    var places = JSON.parse(sessionStorage.getItem(PLACE_KEY)) || {};
+    if (revisit && location.hash.length < 2) back = places[location.pathname] || null;
+    /* Only once it is known that the place can be kept. */
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(places));
+    history.scrollRestoration = 'manual';
+  } catch (e) {
+    back = null;
+  }
+  window.addEventListener('pagehide', function () {
+    try {
+      var all = JSON.parse(sessionStorage.getItem(PLACE_KEY)) || {};
+      var y = window.pageYOffset, onIt = jump.index >= 0 && Math.abs(y - jump.y) < 3;
+      all[location.pathname] = { y: y, mode: mode, shown: shown, stop: onIt ? jump.index : -1, at: Date.now() };
+      var paths = Object.keys(all);
+      if (paths.length > 40) {
+        paths.sort(function (x, y) { return all[x].at - all[y].at; });
+        delete all[paths[0]];
+      }
+      sessionStorage.setItem(PLACE_KEY, JSON.stringify(all));
+    } catch (e) { /* storage is blocked, so the browser still does it its own way */ }
+  });
+
+  /* Start the request before the clone: the network is the slow part. */
+  var request = fetch(OLD_URL, { credentials: 'same-origin' }).then(function (res) {
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.text();
+  });
+  /* Checked later; this keeps an early failure from being reported as unhandled. */
+  request.catch(function () {});
+
+  /* This script sits right after </main> and isn't deferred, so the article is
+     still exactly what Hugo wrote: deferred scripts and DOMContentLoaded
+     handlers haven't run yet. */
+  var started = performance.now();
+  var newRoot = liveRoot.cloneNode(true);
+  var toLive = new WeakMap();
+  pairUp(newRoot, liveRoot, toLive);
+  clean(newRoot);
+  var copied = performance.now();
+
+  /* ------------------------------------------------------------ signatures */
+
+  var atomKeys = new WeakMap();
+  function atomKey(el) {
+    var k = atomKeys.get(el);
+    if (k) return k;
+    var name = el.localName;
+    if (name === 'img') {
+      k = 'img\u0002' + normUrl(el.getAttribute('src')) + '\u0002' + (el.getAttribute('alt') || '');
+    } else if (CONTROL[name]) {
+      k = name + '\u0002' + collapse(normText(el.textContent)) + '\u0002' +
+        (el.getAttribute('value') || '') + '\u0002' + (el.getAttribute('placeholder') || '');
+    } else {
+      k = name + '\u0002' + hash(normText(el.outerHTML));
+    }
+    atomKeys.set(el, k);
+    return k;
+  }
+
+  var KEY_SEL = 'a[href],' + Object.keys(ATOM).join(',') + ',' +
+    Object.keys(FMT).filter(function (t) { return t !== 'a'; }).join(',');
+
+  /* Two elements with the same key are the same to a reader: same tag, same
+     text, same code (to the character), same link targets, same media and
+     the same words in bold, italics or code. */
+  function elKey(el) {
+    var name = el.localName, i;
+    if (ATOM[name]) return intern(atomKey(el));
+    var s = name + '\u0003' + collapse(normText(el.textContent));
+    var pres = name === 'pre' ? [el] : el.getElementsByTagName('pre');
+    for (i = 0; i < pres.length; i++) s += '\u0004' + normText(pres[i].textContent);
+    var extra = el.querySelectorAll(KEY_SEL);
+    for (i = 0; i < extra.length; i++) {
+      var x = extra[i], tag = x.localName;
+      if (tag === 'a') s += '\u0005' + normUrl(x.getAttribute('href'));
+      else if (ATOM[tag]) s += '\u0005' + atomKey(x);
+      else if (x.parentNode.localName !== 'pre') s += '\u0005' + tag + '\u0002' + collapse(x.textContent);
+    }
+    return intern(s);
+  }
+
+  /* ---------------------------------------------------------------- tokens */
+
+  /* Turns inline content into tokens: words, single punctuation marks,
+     whitespace, and one token per atom. Outside code, a run of whitespace is
+     one space and never counts twice, so re-wrapped Markdown compares equal. */
+  function tokenize(nodes, boundary, pre) {
+    var out = [], formats = new Map(), afterSpace = true;
+
+    function format(parent) {
+      if (pre) return '';
+      var f = formats.get(parent);
+      if (f === undefined) {
+        var parts = [];
+        for (var p = parent; p && p !== boundary; p = p.parentNode) {
+          var name = p.localName;
+          if (name === 'a') {
+            if (p.hasAttribute('href')) parts.push('a ' + normUrl(p.getAttribute('href')));
+          } else if (FMT[name]) {
+            parts.push(name);
+          }
+        }
+        f = parts.reverse().join('>');
+        formats.set(parent, f);
+      }
+      return f;
+    }
+
+    function text(node) {
+      var s = node.nodeValue, f = format(node.parentNode), re = pre ? RE_PRE : RE_TEXT, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(s))) {
+        var t = m[0], tok;
+        if (t === NEW_ROOT || t === OLD_ROOT) {
+          tok = { k: K_ROOT, w: 4 };
+        } else if (pre && (t === '\n' || t === '\r\n')) {
+          tok = { k: K_NL, w: 0, nl: 1 };
+        } else if (/^\s/.test(t)) {
+          if (pre) {
+            tok = { k: intern(t), w: 0, ws: 1 };
+          } else {
+            if (afterSpace) continue;
+            tok = { k: K_WS, w: 0, ws: 1 };
+          }
+        } else {
+          tok = { k: intern(t), w: RE_WORDCHAR.test(t) ? t.length : 0 };
+        }
+        afterSpace = !!tok.ws;
+        tok.n = node;
+        tok.s = m.index;
+        tok.e = m.index + t.length;
+        tok.f = f;
+        out.push(tok);
+      }
+    }
+
+    function walk(node) {
+      if (node.nodeType === 3) { text(node); return; }
+      if (node.nodeType !== 1) return;
+      var name = node.localName;
+      if (ATOM[name]) {
+        out.push({ k: intern(atomKey(node)), w: 3, atom: 1, n: node, f: format(node.parentNode) });
+        afterSpace = false;
+        return;
+      }
+      if (name === 'br') {
+        out.push({ k: K_BR, w: 0, atom: 1, n: node, f: '' });
+        afterSpace = true;
+        return;
+      }
+      for (var c = node.firstChild; c; c = c.nextSibling) walk(c);
+    }
+
+    for (var i = 0; i < nodes.length; i++) walk(nodes[i]);
+    if (!pre) while (out.length && out[out.length - 1].ws) out.pop();
+    return out;
+  }
+
+  function tokenText(t) {
+    return t.n.nodeValue.slice(t.s, t.e);
+  }
+
+  /* ---------------------------------------------------------------- blocks */
+
+  function isOpaque(el) {
+    return el.matches(OPAQUE);
+  }
+
+  function isBlockEl(el) {
+    var name = el.localName;
+    if (BLOCK[name]) return true;
+    if (ATOM[name] || name === 'br') return false;
+    if (isOpaque(el)) return true;
+    /* An inline element that wraps blocks, such as a card that is one link. */
+    return !!el.firstElementChild && !!el.querySelector(BLOCK_SEL);
+  }
+
+  /* A container's content as a list of blocks. A block is either a block-level
+     element, or a "run": the inline nodes that sit between two of them. */
+  function blocksOf(el) {
+    var out = [], run = null;
+
+    function flush() {
+      if (!run) return;
+      var tok = tokenize(run, el, false);
+      if (tok.length) out.push({ run: run, tok: tok, host: el });
+      run = null;
+    }
+
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 1 && isBlockEl(n)) {
+        flush();
+        out.push({ el: n });
+      } else if (n.nodeType === 1 || n.nodeType === 3) {
+        (run || (run = [])).push(n);
+      }
+    }
+    flush();
+    return out;
+  }
+
+  function keyOf(b) {
+    if (b.key) return b.key;
+    if (b.el) return (b.key = elKey(b.el));
+    var s = '\u0006';
+    for (var i = 0; i < b.tok.length; i++) s += b.tok[i].k + '\u0007' + b.tok[i].f + '\u0007';
+    return (b.key = intern(s));
+  }
+
+  function firstNode(b) {
+    return b.el || b.run[0];
+  }
+
+  /* ------------------------------------------------------------ similarity */
+
+  /* The first few hundred words are enough to tell two blocks apart. */
+  var BAG_LIMIT = 400;
+
+  function bagOf(b) {
+    if (b.bag) return b.bag;
+    var m = new Map(), n = 0, i;
+    function add(w) { m.set(w, (m.get(w) || 0) + 1); n++; }
+    if (b.tok) {
+      for (i = 0; i < b.tok.length && n < BAG_LIMIT; i++) if (b.tok[i].w) add(b.tok[i].k);
+    } else {
+      var text = normText(b.el.textContent), word;
+      RE_WORDS.lastIndex = 0;
+      while (n < BAG_LIMIT && (word = RE_WORDS.exec(text))) add(word[0]);
+    }
+    return (b.bag = { m: m, n: n });
+  }
+
+  /* Share of words two blocks have in common, from 0 to 1. */
+  function similarity(a, b) {
+    if (a.el && b.el && a.el.id && a.el.id === b.el.id) return 1;
+    var A = bagOf(a), B = bagOf(b);
+    if (!A.n || !B.n) return A.n === B.n ? 0.5 : 0;
+    if (A.m.size > B.m.size) { var t = A; A = B; B = t; }
+    var common = 0;
+    A.m.forEach(function (count, word) {
+      var other = B.m.get(word);
+      if (other) common += Math.min(count, other);
+    });
+    return 2 * common / (A.n + B.n);
+  }
+
+  /* A <div> says nothing about what it is; its classes do. Two of them are the
+     same kind of thing when they share at least half of their classes. */
+  function classAlike(x, y) {
+    var a = x.classList, b = y.classList, common = 0;
+    if (!a.length && !b.length) return true;
+    for (var i = 0; i < a.length; i++) if (b.contains(a[i])) common++;
+    return common * 2 >= Math.max(a.length, b.length);
+  }
+
+  /* Whether an old and a new block may be one block that was edited. */
+  function compatible(a, b) {
+    if (!a.el !== !b.el) return false;
+    if (!a.el) return true;
+    var x = a.el.localName, y = b.el.localName;
+    if (x === y) return !GENERIC[x] || classAlike(a.el, b.el);
+    return !!((HEADING[x] && HEADING[y]) || (LIST[x] && LIST[y]));
+  }
+
+  /* ----------------------------------------------------------------- Myers */
+
+  var MAX_D = 2500;
+
+  /* Longest common subsequence of two integer arrays, as a flat list of
+     matched index pairs: [a0, b0, a1, b1, …]. */
+  function lcs(a, b) {
+    var n = a.length, m = b.length, out = [], pre = 0, suf = 0, i;
+    while (pre < n && pre < m && a[pre] === b[pre]) { out.push(pre, pre); pre++; }
+    while (suf < n - pre && suf < m - pre && a[n - 1 - suf] === b[m - 1 - suf]) suf++;
+    var N = n - pre - suf, M = m - pre - suf;
+    if (N > 0 && M > 0) middle(a, b, pre, N, M, out);
+    for (i = suf; i > 0; i--) out.push(n - i, m - i);
+    return out;
+  }
+
+  function middle(a, b, at, N, M, out) {
+    var max = N + M, off = max + 1;
+    var V = new Int32Array(2 * max + 3);
+    var trace = [], d, k, x, y, found = false;
+
+    for (d = 0; d <= max && !found; d++) {
+      /* Too different to be worth aligning: report nothing in common. */
+      if (d > MAX_D) return;
+      trace.push(V.slice(off - d, off + d + 1));
+      for (k = -d; k <= d; k += 2) {
+        if (k === -d || (k !== d && V[off + k - 1] < V[off + k + 1])) x = V[off + k + 1];
+        else x = V[off + k - 1] + 1;
+        y = x - k;
+        while (x < N && y < M && a[at + x] === b[at + y]) { x++; y++; }
+        V[off + k] = x;
+        if (x >= N && y >= M) { found = true; break; }
+      }
+    }
+
+    var rev = [];
+    x = N;
+    y = M;
+    for (d = trace.length - 1; d >= 0; d--) {
+      if (d === 0) {
+        while (x > 0 && y > 0) { x--; y--; rev.push(x, y); }
+        break;
+      }
+      var v = trace[d];
+      k = x - y;
+      var pk = (k === -d || (k !== d && v[k - 1 + d] < v[k + 1 + d])) ? k + 1 : k - 1;
+      var px = v[pk + d], py = px - pk;
+      while (x > px && y > py) { x--; y--; rev.push(x, y); }
+      x = px;
+      y = py;
+    }
+    for (var i = rev.length - 2; i >= 0; i -= 2) out.push(at + rev[i], at + rev[i + 1]);
+  }
+
+  /* --------------------------------------------------- pairing what's left */
+
+  /* Between two matches, some old blocks and some new blocks are left over.
+     This decides which of them are the same block edited (a pair) and which
+     were removed or added outright, keeping their order. */
+  function pairGap(D, I, opt) {
+    var n = D.length, m = I.length, i, j, s;
+    var floor = opt.floor, single = opt.single;
+    if (!n || !m || n * m > 40000) return unpaired(D, I);
+    if (n === 1 && m === 1) {
+      if (compatible(D[0], I[0]) && (single === 0 || similarity(D[0], I[0]) >= single)) {
+        return [{ d: D[0], i: I[0] }];
+      }
+      return unpaired(D, I);
+    }
+    var W = m + 1;
+    var S = new Float64Array((n + 1) * W);
+    var P = new Float64Array(n * m);
+    for (i = 1; i <= n; i++) {
+      for (j = 1; j <= m; j++) {
+        s = compatible(D[i - 1], I[j - 1]) ? similarity(D[i - 1], I[j - 1]) : 0;
+        if (s < floor) s = 0;
+        P[(i - 1) * m + (j - 1)] = s;
+        var best = Math.max(S[(i - 1) * W + j], S[i * W + j - 1]);
+        if (s > 0 && S[(i - 1) * W + j - 1] + s > best) best = S[(i - 1) * W + j - 1] + s;
+        S[i * W + j] = best;
+      }
+    }
+    var rev = [];
+    i = n;
+    j = m;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0) {
+        s = P[(i - 1) * m + (j - 1)];
+        if (s > 0 && S[i * W + j] === S[(i - 1) * W + j - 1] + s) {
+          rev.push({ d: D[i - 1], i: I[j - 1] });
+          i--;
+          j--;
+          continue;
+        }
+      }
+      if (j > 0 && (i === 0 || S[i * W + j] === S[i * W + j - 1])) { rev.push({ i: I[j - 1] }); j--; }
+      else { rev.push({ d: D[i - 1] }); i--; }
+    }
+    return rev.reverse();
+  }
+
+  function unpaired(D, I) {
+    var ev = [], i;
+    for (i = 0; i < D.length; i++) ev.push({ d: D[i] });
+    for (i = 0; i < I.length; i++) ev.push({ i: I[i] });
+    return ev;
+  }
+
+  /* --------------------------------------------------------- inline diffs */
+
+  function segments(pairs, n, m) {
+    var segs = [], a = 0, b = 0, p, last = null;
+    for (p = 0; p < pairs.length; p += 2) {
+      var x = pairs[p], y = pairs[p + 1];
+      if (x > a || y > b) {
+        segs.push({ eq: false, a0: a, a1: x, b0: b, b1: y });
+        last = null;
+      }
+      if (last) { last.a1 = x + 1; last.b1 = y + 1; }
+      else { last = { eq: true, a0: x, a1: x + 1, b0: y, b1: y + 1 }; segs.push(last); }
+      a = x + 1;
+      b = y + 1;
+    }
+    if (a < n || b < m) segs.push({ eq: false, a0: a, a1: n, b0: b, b1: m });
+    return segs;
+  }
+
+  /* A word diff happily matches a stray "and" or comma in the middle of a
+     rewritten sentence, which chops one edit into confetti. A match is folded
+     into the edits around it when it is small next to both of them (at most
+     half their size), and always when it is only whitespace. Never across a
+     line break in code, and never when it would only turn two additions (or
+     two removals) into a fake replacement. */
+  function tidy(segs, O, oa, N, na) {
+    function size(g) {
+      return Math.max(weightOf(O, oa + g.a0, oa + g.a1), weightOf(N, na + g.b0, na + g.b1));
+    }
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var i = 1; i < segs.length - 1; i++) {
+        var E = segs[i], L = segs[i - 1], R = segs[i + 1];
+        if (!E.eq || L.eq || R.eq) continue;
+        var weight = 0, blank = true, lineBreak = false;
+        for (var j = E.b0; j < E.b1; j++) {
+          var t = N[na + j];
+          weight += t.w;
+          if (!t.ws) blank = false;
+          if (t.nl) lineBreak = true;
+        }
+        if (lineBreak) continue;
+        var removes = L.a1 > L.a0 || R.a1 > R.a0, adds = L.b1 > L.b0 || R.b1 > R.b0;
+        if (blank || (removes && adds && weight * 2 <= Math.min(size(L), size(R)))) {
+          segs.splice(i - 1, 3, { eq: false, a0: L.a0, a1: R.a1, b0: L.b0, b1: R.b1 });
+          changed = true;
+          i--;
+        }
+      }
+    }
+    return segs;
+  }
+
+  function linkOf(tok) {
+    for (var p = tok.n.parentNode; p && p.nodeType === 1 && !BLOCK[p.localName]; p = p.parentNode) {
+      if (p.localName === 'a' && p.hasAttribute('href')) return normText(p.getAttribute('href'));
+    }
+    return null;
+  }
+
+  var STYLE_NAMES = {
+    strong: 'bold', b: 'bold', em: 'italic', i: 'italic', code: 'code', kbd: 'keyboard key',
+    sub: 'subscript', sup: 'superscript', s: 'struck through', mark: 'highlighted', u: 'underlined',
+    'var': 'variable', samp: 'sample output', abbr: 'abbreviation'
+  };
+
+  function styleOf(f) {
+    var names = [];
+    f.split('>').forEach(function (p) {
+      var name = STYLE_NAMES[p];
+      if (name && names.indexOf(name) < 0) names.push(name);
+    });
+    return names.length ? names.join(', ') : 'plain text';
+  }
+
+  /* What to say about words that kept their text but not their link or look. */
+  function describeFormat(o, t) {
+    var a = linkOf(o), b = linkOf(t);
+    if (a !== b) {
+      if (a === null) return 'Link added';
+      if (b === null) return 'Link removed. It pointed to ' + a;
+      return 'Link target changed.\nBefore: ' + a + '\nNow: ' + b;
+    }
+    return 'Formatting changed.\nBefore: ' + styleOf(o.f) + '\nNow: ' + styleOf(t.f);
+  }
+
+  function weightOf(T, a, b) {
+    var w = 0;
+    for (var i = a; i < b; i++) w += T[i].w;
+    return w;
+  }
+
+  /* Compares O[oa..ob) with N[na..nb) and adds what it finds to `res`:
+       res.ins  [from, to)            new tokens that were added
+       res.del  [before, from, to)    old tokens that were removed, and the new
+                                      token they sat in front of
+       res.fmt  [from, to, note]      same words, different link or formatting */
+  function diffTokens(O, oa, ob, N, na, nb, pre, res) {
+    var ka = [], kb = [], i;
+    for (i = oa; i < ob; i++) ka.push(O[i].k);
+    for (i = na; i < nb; i++) kb.push(N[i].k);
+    var segs = tidy(segments(lcs(ka, kb), ob - oa, nb - na), O, oa, N, na);
+
+    if (!pre) {
+      /* Too little left in common to read as an edit: show it as a rewrite. */
+      var kept = 0;
+      for (i = 0; i < segs.length; i++) if (segs[i].eq) kept += weightOf(N, na + segs[i].b0, na + segs[i].b1);
+      var size = Math.max(weightOf(O, oa, ob), weightOf(N, na, nb));
+      if (size > 0 && kept < size * 0.3 && segs.length > 1) {
+        segs = [{ eq: false, a0: 0, a1: ob - oa, b0: 0, b1: nb - na }];
+      }
+      if (segs.length === 1 && !segs[0].eq && ob > oa && nb > na) res.rewrite = true;
+    }
+
+    for (i = 0; i < segs.length; i++) {
+      var g = segs[i];
+      if (!g.eq) {
+        if (g.a1 > g.a0) res.del.push([na + g.b0, oa + g.a0, oa + g.a1]);
+        if (g.b1 > g.b0) res.ins.push([na + g.b0, na + g.b1]);
+        continue;
+      }
+      if (pre) continue;
+      /* Same words on both sides: look for a different link or formatting,
+         and group neighbours that changed in the same way. */
+      var start = -1, end = -1, was = null;
+      for (var j = 0; j <= g.b1 - g.b0; j++) {
+        var at = na + g.b0 + j, o = O[oa + g.a0 + j], t = N[at];
+        var last = j === g.b1 - g.b0;
+        if (!last && t.ws) continue;
+        var differs = !last && o.f !== t.f;
+        if (start >= 0 && (!differs || o.f !== was.f || t.f !== N[start].f)) {
+          /* A full stop that moved out of a code span isn't worth a flag. */
+          if (weightOf(N, start, end)) res.fmt.push([start, end, describeFormat(was, N[start])]);
+          start = -1;
+        }
+        if (differs) {
+          if (start < 0) { start = at; was = o; }
+          end = at + 1;
+        }
+      }
+    }
+  }
+
+  function emptyResult() {
+    return { ins: [], del: [], fmt: [], rewrite: false };
+  }
+
+  function isEmpty(res) {
+    return !res.ins.length && !res.del.length && !res.fmt.length;
+  }
+
+  function linesOf(T) {
+    var out = [], a = 0, s = '';
+    for (var i = 0; i < T.length; i++) {
+      s += T[i].k + ',';
+      if (T[i].nl || i === T.length - 1) {
+        out.push({ a: a, b: i + 1, key: intern('\u0008' + s), tok: T.slice(a, i + 1) });
+        a = i + 1;
+        s = '';
+      }
+    }
+    return out;
+  }
+
+  /* Code is compared line by line first, then word by word inside the lines
+     that were edited. A line with little in common with its neighbour is shown
+     as one line removed and one added, the way a code review shows it. */
+  function diffLines(O, N) {
+    var LO = linesOf(O), LN = linesOf(N), res = emptyResult();
+    var ka = LO.map(function (l) { return l.key; });
+    var kb = LN.map(function (l) { return l.key; });
+    var m = lcs(ka, kb), ai = 0, bi = 0, p, i;
+    for (p = 0; p <= m.length; p += 2) {
+      var ma = p < m.length ? m[p] : LO.length;
+      var mb = p < m.length ? m[p + 1] : LN.length;
+      if (ma > ai || mb > bi) {
+        var ev = pairGap(LO.slice(ai, ma), LN.slice(bi, mb), { floor: 0.5, single: 0.4 });
+        var pos = mb < LN.length ? LN[mb].a : N.length;
+        for (i = ev.length - 1; i >= 0; i--) {
+          ev[i].p = pos;
+          if (ev[i].i) pos = ev[i].i.a;
+        }
+        for (i = 0; i < ev.length; i++) {
+          var e = ev[i];
+          if (e.d && e.i) diffTokens(O, e.d.a, e.d.b, N, e.i.a, e.i.b, true, res);
+          else if (e.d) res.del.push([e.p, e.d.a, e.d.b]);
+          else res.ins.push([e.i.a, e.i.b]);
+        }
+      }
+      ai = ma + 1;
+      bi = mb + 1;
+    }
+    return res;
+  }
+
+  /* ----------------------------------------------------------- tree diff */
+
+  var edits = { removed: [], added: [], inline: [], opaque: [], notes: [] };
+
+  function codeOf(pre) {
+    var c = pre.firstElementChild;
+    return c && c.localName === 'code' && pre.children.length === 1 ? c : pre;
+  }
+
+  /* The functions below return whether the two sides had anything in common.
+     A pair with nothing in common isn't an edit, it's one block replaced by
+     another, and it reads better shown that way. */
+
+  function diffPre(o, n) {
+    var bo = codeOf(o), bn = codeOf(n);
+    var O = tokenize(bo.childNodes, bo, true), N = tokenize(bn.childNodes, bn, true);
+    var res = diffLines(O, N);
+    if (!isEmpty(res)) edits.inline.push({ O: O, N: N, res: res, host: bn, oldHost: bo, pre: true, last: null });
+    return true;
+  }
+
+  function diffRun(a, b) {
+    var res = emptyResult();
+    diffTokens(a.tok, 0, a.tok.length, b.tok, 0, b.tok.length, false, res);
+    if (!isEmpty(res)) {
+      edits.inline.push({
+        O: a.tok, N: b.tok, res: res, host: b.host, oldHost: a.host, pre: false,
+        last: b.run[b.run.length - 1]
+      });
+    }
+    return !res.rewrite;
+  }
+
+  function diffEl(o, n) {
+    if (isOpaque(o) || isOpaque(n)) { edits.opaque.push({ el: n, old: o }); return true; }
+    if (o.localName === 'pre' && n.localName === 'pre') return diffPre(o, n);
+    var common = diffBlocks(blocksOf(o), blocksOf(n), n);
+    if (common && o.localName !== n.localName) {
+      var note;
+      if (HEADING[n.localName]) {
+        note = 'The heading level changed from ' + o.localName.charAt(1) + ' to ' + n.localName.charAt(1) + '.';
+      } else {
+        note = n.localName === 'ol' ? 'This bulleted list is now a numbered list.' : 'This numbered list is now a bulleted list.';
+      }
+      edits.notes.push({ el: n, note: note });
+    }
+    return common;
+  }
+
+  function mark() {
+    return [edits.removed.length, edits.added.length, edits.inline.length, edits.opaque.length, edits.notes.length];
+  }
+
+  function rollBack(m) {
+    edits.removed.length = m[0];
+    edits.added.length = m[1];
+    edits.inline.length = m[2];
+    edits.opaque.length = m[3];
+    edits.notes.length = m[4];
+  }
+
+  /* Compares a block with the block it was paired with. `keep` holds the pair
+     together whatever happens (table cells, to keep the columns lined up). */
+  function diffPair(a, b, host, keep) {
+    if (!a.el) return diffRun(a, b);
+    var m = mark();
+    var common = diffEl(a.el, b.el);
+    if (!common && !keep) {
+      rollBack(m);
+      edits.removed.push({ b: a, host: host, ref: firstNode(b) });
+      edits.added.push({ b: b });
+    }
+    return common;
+  }
+
+  function diffGap(D, I, host, next) {
+    if (!D.length && !I.length) return false;
+    var ev = pairGap(D, I, { floor: 0.4, single: 0 });
+    var ref = next ? firstNode(next) : null, common = false, i;
+    for (i = ev.length - 1; i >= 0; i--) {
+      ev[i].ref = ref;
+      if (ev[i].i) ref = firstNode(ev[i].i);
+    }
+    for (i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      if (e.d && e.i) { if (diffPair(e.d, e.i, host, false)) common = true; }
+      else if (e.d) edits.removed.push({ b: e.d, host: host, ref: e.ref });
+      else edits.added.push({ b: e.i });
+    }
+    return common;
+  }
+
+  function diffBlocks(A, B, host) {
+    var ka = A.map(keyOf), kb = B.map(keyOf), m, i, common = false;
+    /* Same number of cells: keep the columns lined up. */
+    var cells = host.localName === 'tr' && A.length === B.length;
+    if (cells) {
+      m = [];
+      for (i = 0; i < A.length; i++) m.push(i, i);
+    } else {
+      m = lcs(ka, kb);
+    }
+    var ai = 0, bi = 0;
+    for (var p = 0; p <= m.length; p += 2) {
+      var ma = p < m.length ? m[p] : A.length;
+      var mb = p < m.length ? m[p + 1] : B.length;
+      if (diffGap(A.slice(ai, ma), B.slice(bi, mb), host, mb < B.length ? B[mb] : null)) common = true;
+      if (p < m.length) {
+        if (ka[ma] === kb[mb]) common = true;
+        else if (compatible(A[ma], B[mb])) { if (diffPair(A[ma], B[mb], host, cells)) common = true; }
+        else diffGap([A[ma]], [B[mb]], host, mb + 1 < B.length ? B[mb + 1] : null);
+      }
+      ai = ma + 1;
+      bi = mb + 1;
+    }
+    return common;
+  }
+
+  /* ----------------------------------------------------------- applying */
+
+  var SCRUB = ['id', 'name', 'for', 'aria-controls', 'aria-labelledby', 'aria-describedby', 'tabindex', 'accesskey'];
+
+  /* A copy of old content must not answer to the page's scripts or styles
+     that look things up by id, and must not do anything when clicked. */
+  function scrub(root) {
+    if (root.nodeType !== 1) return root;
+    var all = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], j;
+      for (j = 0; j < SCRUB.length; j++) el.removeAttribute(SCRUB[j]);
+      for (j = el.attributes.length - 1; j >= 0; j--) {
+        if (/^on/i.test(el.attributes[j].name)) el.removeAttribute(el.attributes[j].name);
+      }
+      if (CONTROL[el.localName]) el.setAttribute('disabled', '');
+    }
+    return root;
+  }
+
+  function buildGhost(b) {
+    var g, i;
+    if (b.el) {
+      g = scrub(document.importNode(b.el, true));
+    } else {
+      g = make('del', 'sdiff-ghost-inline');
+      for (i = 0; i < b.run.length; i++) g.appendChild(scrub(document.importNode(b.run[i], true)));
+    }
+    g.classList.add('sdiff-ghost', 'sdiff-m');
+    return g;
+  }
+
+  /* Removed inline text. The words live in a data attribute and CSS draws
+     them, so they never become part of the page's own text. */
+  function buildDel(e, oa, ob, block) {
+    var del = make('del', 'sdiff-del sdiff-m' + (block ? ' sdiff-del-block' : ''));
+    var O = e.O, holder = null, parent = null;
+    for (var i = oa; i < ob; i++) {
+      var t = O[i];
+      if (t.atom) {
+        var copy = scrub(document.importNode(t.n, true));
+        copy.classList.add('sdiff-atom');
+        del.appendChild(copy);
+        holder = null;
+        continue;
+      }
+      if (!holder || t.n.parentNode !== parent) {
+        parent = t.n.parentNode;
+        holder = make('span');
+        holder.setAttribute('data-sdiff-t', '');
+        var top = holder;
+        if (!e.pre) {
+          for (var p = parent; p && p !== e.oldHost; p = p.parentNode) {
+            if (!FMT[p.localName]) continue;
+            var shell = scrub(document.importNode(p, false));
+            shell.appendChild(top);
+            top = shell;
+          }
+        }
+        del.appendChild(top);
+      }
+      holder.setAttribute('data-sdiff-t', holder.getAttribute('data-sdiff-t') + tokenText(t));
+    }
+    return del;
+  }
+
+  /* Puts `node` right before `ref`. With `lift`, it first steps out of any
+     inline element that `ref` is the very start of, so removed text isn't
+     drawn inside the link or code span that follows it. */
+  function insertBefore(node, ref, limit, lift) {
+    while (lift && !ref.previousSibling && ref.parentNode && ref.parentNode !== limit &&
+           ref.parentNode.nodeType === 1 && !isBlockEl(ref.parentNode)) {
+      ref = ref.parentNode;
+    }
+    ref.parentNode.insertBefore(node, ref);
+  }
+
+  var wrappers = new WeakSet();
+
+  /* When everything inside an inline element was added, mark the element and
+     not its text. "Before" then hides the whole thing, not an empty code box
+     or link, and an added line of code is tinted from edge to edge. */
+  function lift(el, host) {
+    for (;;) {
+      var p = el.parentNode, c;
+      if (!p || p === host || p.nodeType !== 1 || !el.classList.contains('sdiff-ins') || isBlockEl(p)) return;
+      for (c = p.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType !== 1 || !c.classList.contains('sdiff-ins')) return;
+      }
+      for (c = p.firstChild; c;) {
+        var next = c.nextSibling;
+        if (wrappers.has(c)) {
+          while (c.firstChild) p.insertBefore(c.firstChild, c);
+          c.remove();
+        } else if (!ATOM[c.localName]) {
+          c.classList.remove('sdiff-ins', 'sdiff-m');
+        }
+        c = next;
+      }
+      p.classList.add('sdiff-ins', 'sdiff-m');
+      el = p;
+    }
+  }
+
+  function applyInline(e, at) {
+    var N = e.N, res = e.res, i, t, made = [];
+    var host = at(e.host);
+    if (!host) return false;
+
+    /* Check everything first, so a page that another script has rebuilt gets
+       one plain "this changed" mark instead of half an edit. */
+    var live = new Array(N.length);
+    for (i = 0; i < N.length; i++) {
+      t = N[i];
+      var node = at(t.n);
+      if (!node || (!t.atom && node.nodeValue !== t.n.nodeValue)) return false;
+      live[i] = node;
+    }
+
+    var ranges = {}, dels = {}, points = {}, p;
+    for (i = 0; i < res.ins.length; i++) { ranges[res.ins[i][0]] = { to: res.ins[i][1], cls: 'sdiff-ins' }; points[res.ins[i][0]] = 1; }
+    for (i = 0; i < res.fmt.length; i++) { ranges[res.fmt[i][0]] = { to: res.fmt[i][1], cls: 'sdiff-fmt', note: res.fmt[i][2] }; points[res.fmt[i][0]] = 1; }
+    for (i = 0; i < res.del.length; i++) { p = res.del[i][0]; (dels[p] || (dels[p] = [])).push(res.del[i]); points[p] = 1; }
+
+    var order = Object.keys(points).map(Number).sort(function (a, b) { return b - a; });
+    var block = res.rewrite && !e.pre && weightOf(e.O, 0, e.O.length) > 60;
+
+    /* Right to left, so the offsets of everything still to do stay valid. */
+    for (var q = 0; q < order.length; q++) {
+      p = order[q];
+      var first = null, r = ranges[p];
+
+      if (r) {
+        /* Wrap the range one text node at a time, last one first. */
+        var j = r.to - 1;
+        while (j >= p) {
+          t = N[j];
+          var el;
+          if (t.atom) {
+            el = live[j];
+            el.classList.add(r.cls, 'sdiff-m');
+            if (r.note) el.setAttribute('data-sdiff-note', r.note);
+            j--;
+          } else {
+            var from = j;
+            while (from > p && !N[from - 1].atom && N[from - 1].n === t.n) from--;
+            var textNode = live[j], start = N[from].s, end = t.e;
+            if (end < textNode.length) textNode.splitText(end);
+            var piece = start > 0 ? textNode.splitText(start) : textNode;
+            el = make(r.cls === 'sdiff-ins' ? 'ins' : 'span', r.cls + ' sdiff-m');
+            if (r.note) el.setAttribute('data-sdiff-note', r.note);
+            piece.parentNode.insertBefore(el, piece);
+            el.appendChild(piece);
+            wrappers.add(el);
+            j = from - 1;
+          }
+          if (r.cls === 'sdiff-ins') made.push(el);
+          first = el;
+        }
+      }
+
+      if (dels[p]) {
+        var ref;
+        if (p >= N.length) ref = null;
+        else if (first) ref = first;
+        else if (N[p].atom || N[p].s === 0) ref = live[p];
+        else ref = live[p].splitText(N[p].s);
+        for (i = 0; i < dels[p].length; i++) {
+          var from0 = dels[p][i][1], to0 = dels[p][i][2];
+          var del = buildDel(e, from0, to0, block);
+          if (ref) {
+            /* In code, only a whole removed line leaves the line it is on.
+               A removed word stays put, next to the word that replaced it. */
+            insertBefore(del, ref, host, !e.pre || !!e.O[to0 - 1].nl);
+          } else {
+            var last = e.last && at(e.last);
+            if (last && last.parentNode) last.parentNode.insertBefore(del, last.nextSibling);
+            else host.appendChild(del);
+          }
+        }
+      }
+    }
+    for (i = 0; i < made.length; i++) if (made[i].parentNode) lift(made[i], host);
+    return true;
+  }
+
+  /* A change with no finer detail to show gets a frame and a line above it
+     that says what happened. */
+  function flag(el, note) {
+    if (el.classList.contains('sdiff-changed')) return null;
+    el.classList.add('sdiff-changed', 'sdiff-m');
+    if (!el.isConnected) return null;
+    var line = make('div', 'sdiff-ui sdiff-note sdiff-flag');
+    line.setAttribute('role', 'note');
+    line.textContent = note;
+    el.parentNode.insertBefore(line, el);
+    return line;
+  }
+
+  /* The nearest thing a reader can actually see for a node that a script has
+     hidden or replaced. */
+  function visibleNear(node, at) {
+    var first = null, depth = 0;
+    for (var n = node; n && n !== newRoot && depth < 4; n = n.parentNode, depth++) {
+      var live = at(n);
+      if (!live || live.nodeType !== 1) continue;
+      if (!first) first = live;
+      if (live.getClientRects().length) return live;
+      var next = live.nextElementSibling;
+      if (next && next.getClientRects().length) return next;
+    }
+    return first;
+  }
+
+  /* A Mermaid diagram is drawn by the page from its source, so the old source
+     can be drawn the same way. This borrows the copy of Mermaid that the page
+     has already loaded, by importing the same address again. If anything goes
+     wrong, the diagram simply stays flagged. */
+  function drawOldDiagram(el, line, source) {
+    var scripts = document.querySelectorAll('script[type="module"]'), url = null, i;
+    for (i = 0; i < scripts.length && !url; i++) {
+      var m = /import\s+mermaid\s+from\s+['"]([^'"]+)['"]/.exec(scripts[i].textContent);
+      if (m) url = m[1];
+    }
+    if (!url || !el.matches('pre.mermaid')) return;
+    import(url).then(function (mod) {
+      return mod.default.render('sdiff-diagram-' + Math.random().toString(36).slice(2), source);
+    }).then(function (drawn) {
+      if (!el.isConnected || !drawn || !drawn.svg) return;
+      var ghost = scrub(el.cloneNode(false));
+      ghost.className = 'mermaid sdiff-ghost sdiff-m';
+      ghost.removeAttribute('data-processed');
+      ghost.innerHTML = drawn.svg;
+      el.parentNode.insertBefore(ghost, el);
+      el.classList.remove('sdiff-changed');
+      el.classList.add('sdiff-added');
+      line.textContent = 'This diagram changed. The old one is shown first, then the new one.';
+      refreshCount();
+    }).catch(function () { /* keep the flag */ });
+  }
+
+  /* `at` maps a node of the clean clone to the node to change: the real page,
+     or (when checking the result) a second clone. */
+  function applyAll(at, onPage) {
+    var i, e, target, count = 0;
+
+    /* Removed blocks first, while every reference node is still where the
+       comparison saw it. */
+    for (i = 0; i < edits.removed.length; i++) {
+      e = edits.removed[i];
+      var host = at(e.host), ref = e.ref && at(e.ref);
+      if (!host) continue;
+      var ghost = buildGhost(e.b);
+      if (ref && ref.parentNode) ref.parentNode.insertBefore(ghost, ref);
+      else host.appendChild(ghost);
+      count++;
+    }
+
+    for (i = 0; i < edits.added.length; i++) {
+      e = edits.added[i];
+      if (e.b.el) {
+        target = at(e.b.el);
+        if (target) { target.classList.add('sdiff-added', 'sdiff-m'); count++; }
+        continue;
+      }
+      var nodes = e.b.run.map(at).filter(Boolean);
+      if (!nodes.length || !nodes[0].parentNode) continue;
+      if (nodes.length === 1 && nodes[0].nodeType === 1) {
+        nodes[0].classList.add('sdiff-ins', 'sdiff-m');
+      } else {
+        var wrap = make('ins', 'sdiff-ins sdiff-m');
+        nodes[0].parentNode.insertBefore(wrap, nodes[0]);
+        for (var j = 0; j < nodes.length; j++) wrap.appendChild(nodes[j]);
+      }
+      count++;
+    }
+
+    for (i = 0; i < edits.inline.length; i++) {
+      e = edits.inline[i];
+      if (applyInline(e, at)) { count++; continue; }
+      target = visibleNear(e.host, at);
+      if (target) { flag(target, 'Something changed in this part. Open the live page to compare the two.'); count++; }
+    }
+
+    for (i = 0; i < edits.opaque.length; i++) {
+      target = visibleNear(edits.opaque[i].el, at);
+      if (!target) continue;
+      var line = flag(target, 'This diagram or widget changed. Open the live page to see the old one.');
+      if (onPage && line) drawOldDiagram(target, line, edits.opaque[i].old.textContent);
+      count++;
+    }
+
+    for (i = 0; i < edits.notes.length; i++) {
+      target = at(edits.notes[i].el);
+      if (target) { flag(target, edits.notes[i].note); count++; }
+    }
+    return count;
+  }
+
+  /* ------------------------------------------------------------- checking */
+
+  /* Debug only (?sdiff-debug). Applies the edits to a spare clone and checks
+     the two promises the marks make: without the removed content the text is
+     the branch's, and without the added content it is the live page's. */
+  function verify(oldRoot) {
+    var spare = newRoot.cloneNode(true), map = new WeakMap();
+    pairUp(newRoot, spare, map);
+    applyAll(function (n) { return map.get(n) || null; }, false);
+    /* A block that is only flagged as a whole can't be rebuilt from marks. */
+    var before0 = spare.cloneNode(true), map0 = new WeakMap();
+    pairUp(spare, before0, map0);
+    edits.opaque.forEach(function (e) {
+      var el = map0.get(map.get(e.el));
+      if (el) el.textContent = e.old.textContent;
+    });
+
+    function strip(s) { return normText(s).replace(/\s+/g, ''); }
+    function without(sel, fill) {
+      var c = (fill ? before0 : spare).cloneNode(true), kill = c.querySelectorAll(sel), i;
+      for (i = 0; i < kill.length; i++) kill[i].remove();
+      if (fill) {
+        var holders = c.querySelectorAll('[data-sdiff-t]');
+        for (i = 0; i < holders.length; i++) holders[i].textContent = holders[i].getAttribute('data-sdiff-t');
+      }
+      return strip(c.textContent);
+    }
+    function firstDifference(a, b) {
+      var i = 0;
+      while (i < a.length && i < b.length && a.charAt(i) === b.charAt(i)) i++;
+      return { at: i, got: a.slice(Math.max(0, i - 60), i + 60), want: b.slice(Math.max(0, i - 60), i + 60) };
+    }
+
+    var after = without('.sdiff-ghost,.sdiff-del', false), wantAfter = strip(newRoot.textContent);
+    var before = without('.sdiff-ins,.sdiff-added', true), wantBefore = strip(oldRoot.textContent);
+    return {
+      afterOk: after === wantAfter,
+      beforeOk: before === wantBefore,
+      afterDiff: after === wantAfter ? null : firstDifference(after, wantAfter),
+      beforeDiff: before === wantBefore ? null : firstDifference(before, wantBefore)
+    };
+  }
+
+  /* ------------------------------------------------------------------- UI */
+
+  var bar, countEl, countSlot, countLong, countShort, reserved = 0;
+  var modeButtons = {}, navButtons = [], tip;
+  var mode = 'changes';
+  var jump = { index: -1, y: -1 };
+
+  /* The choice lasts for the tab, so moving between staging pages keeps it,
+     and a link opened from a pull request always starts on "Changes". */
+  try {
+    var saved = sessionStorage.getItem(MODE_KEY);
+    if (MODES.indexOf(saved) >= 0) mode = saved;
+  } catch (e) { /* storage is blocked: keep the default */ }
+
+  /* ----------------------------------------------------- keeping the place --
+     A mode adds and removes content above the reader, so on its own the page
+     would jump to another part of the text. One block is held where it is on
+     screen instead. */
+
+  var MODE_ATTR = 'data-sdiff-mode';
+  /* What each mode hides. */
+  var HIDES = {
+    changes: '',
+    before: '.sdiff-ins,.sdiff-added,.sdiff-note',
+    after: '.sdiff-ghost,.sdiff-del,.sdiff-note'
+  };
+  /* A block with less than this much of it in view doesn't count as in view. */
+  var SLIVER = 4;
+
+  /* The browser's scroll anchoring moves the page when content above the
+     reader changes height. Where the script places the page itself, that
+     would move it a second time, so it is switched off for as long. It has
+     to be off on the root and on body: the chat widget on redis.io makes
+     body the element that scrolls. Calls nest. */
+  var unanchored = 0;
+  function anchor(on) {
+    unanchored += on ? -1 : 1;
+    [document.documentElement, document.body].forEach(function (el) {
+      el.style.overflowAnchor = unanchored > 0 ? 'none' : '';
+    });
+  }
+
+  /* The lower edge of the site header when it stays on screen, else 0. */
+  function headerBottom() {
+    var header = document.querySelector('body > header');
+    if (!header || getComputedStyle(header).position === 'static') return 0;
+    return Math.max(0, header.getBoundingClientRect().bottom);
+  }
+
+  /* A block that its row centers or pushes down, such as the icon of a note.
+     It moves when its neighbors change height, so it can't be held. */
+  function floats(el) {
+    var p = el.parentElement, ps = p && getComputedStyle(p);
+    if (!ps || !/flex|grid/.test(ps.display) || /^column/.test(ps.flexDirection)) return false;
+    var align = getComputedStyle(el).alignSelf;
+    if (align === 'auto' || align === 'normal') align = ps.alignItems;
+    return /center|end/.test(align);
+  }
+
+  /* Inside a block that crosses the top of the window: the first element that
+     starts in view, such as a line of code or a link. Holding that one is more
+     exact when words or lines above it come and go. */
+  function refine(block, hides, top, bottom) {
+    var all = block.getElementsByTagName('*');
+    for (var i = 0; i < all.length && i < 5000; i++) {
+      var r = all[i].getClientRects()[0];
+      if (!r || r.top < top) continue;
+      if (r.top >= bottom) break;
+      if (!hides || !all[i].closest(hides)) return all[i];
+    }
+    return block;
+  }
+
+  /* Picks what to hold still while the mode changes from `from` to `next`.
+     It has to be something that `next` shows too. A block here is one that
+     holds text and no other block: a paragraph, a list item, a table cell.
+     - The first block that starts in view.
+     - If a block between the top of the window and that one is about to
+       appear or go, the block that crosses the top of the window instead.
+       What the reader sees above a change then stays, and the change swaps
+       in place below it.
+     - If nothing in view will stay, the place where it would be: the first
+       block that takes its place, else the nearest block after or before
+       it. That one is brought to where the arrows put a change.
+     Returns which edge of which element goes at which height. */
+  function findPlace(from, next) {
+    var hides = HIDES[next], hidden = HIDES[from];
+    var top = headerBottom(), bottom = window.innerHeight;
+    var first = null, cross = null, after = null, before = null, comes = null;
+    var inView = false, between = false;
+
+    /* Goes through the blocks in reading order. Returns whether `parent`
+       has any. */
+    function walk(parent) {
+      var blocks = false;
+      for (var c = parent.firstElementChild; c; c = c.nextElementSibling) {
+        if (!isBlockEl(c)) continue;
+        blocks = true;
+        if (first || after) break;
+        var stays = !hides || !c.matches(hides);
+        var r = c.getBoundingClientRect();
+        if (r.height < 1) {
+          /* Not showing now. If `next` shows it, this is where it appears. */
+          if (stays && hidden && c.matches(hidden)) {
+            if (inView) between = true;
+            if (!comes) comes = c;
+          }
+        } else if (r.bottom <= top + SLIVER) {
+          if (stays) { before = c; comes = null; }
+        } else if (r.top >= bottom) {
+          if (stays) after = c;
+        } else {
+          inView = true;
+          if (!stays) between = true;
+          else if (!walk(c) && !floats(c)) {
+            if (r.top >= top) first = c;
+            else cross = c;
+          }
+        }
+      }
+      return blocks;
+    }
+    walk(liveRoot);
+
+    var el = first && !between ? first : cross ? refine(cross, hides, top, bottom) : first;
+    if (el) return { el: el, edge: 'top', at: el.getClientRects()[0].top };
+
+    var at = topOffset(), place = null;
+    if (before) place = { el: before, edge: 'bottom', at: at };
+    if (after) place = { el: after, edge: 'top', at: at, or: place };
+    if (comes) place = { el: comes, edge: 'top', at: at, or: place };
+    return place;
+  }
+
+  /* Scrolls so that the place is where it should be. Returns the one used. */
+  function settle(place) {
+    for (; place; place = place.or) {
+      var r = place.el.getClientRects()[0];
+      if (!r) continue;
+      if (place.edge === 'bottom') r = place.el.getBoundingClientRect();
+      window.scrollBy({ top: r[place.edge] - place.at, behavior: 'instant' });
+      return place;
+    }
+    return null;
+  }
+
+  /* Where the page was in each mode, for as long as the reader doesn't scroll.
+     Going back to a mode returns to the same spot, so switching back and
+     forth never drifts. A third mode is worked out from where the reader
+     started, not from where the second mode ended up. */
+  var trail = null;
+  if (DEBUG) api.forget = function () { trail = null; jump.index = -1; };
+
+  function show(next) {
+    var root = document.documentElement, from = root.getAttribute(MODE_ATTR);
+    /* The first mode is set while the page is loading, and it must not scroll:
+       the browser puts a reloaded page back where it was only if nothing else
+       has moved it. */
+    if (!from || from === next) {
+      root.setAttribute(MODE_ATTR, next);
+      return;
+    }
+    var y = window.pageYOffset, h = root.scrollHeight;
+    if (!trail || trail.h[from] !== h || !(Math.abs(trail.y[from] - y) <= 1)) {
+      trail = { start: from, y: {}, h: {} };
+      trail.h[from] = h;
+    }
+    trail.y[from] = y;
+    anchor(false);
+
+    var known = trail.y[next] !== undefined;
+    if (known) {
+      root.setAttribute(MODE_ATTR, next);
+      known = root.scrollHeight === trail.h[next];
+      if (known) window.scrollTo({ top: trail.y[next], behavior: 'instant' });
+    }
+    if (!known) {
+      if (root.getAttribute(MODE_ATTR) !== trail.start) {
+        root.setAttribute(MODE_ATTR, trail.start);
+        window.scrollTo({ top: trail.y[trail.start], behavior: 'instant' });
+      }
+      var place = findPlace(trail.start, next);
+      root.setAttribute(MODE_ATTR, next);
+      place = settle(place);
+      if (DEBUG) api.place = place;
+      trail.y[next] = window.pageYOffset;
+      trail.h[next] = root.scrollHeight;
+    }
+    anchor(true);
+  }
+
+  function setMode(next, remember) {
+    /* On a change, and not scrolled away from it since. */
+    var there = jump.index >= 0 && Math.abs(window.pageYOffset - jump.y) < 3;
+    mode = next;
+    show(next);
+    MODES.forEach(function (m) {
+      if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === next ? 'true' : 'false');
+    });
+    if (remember) {
+      try { sessionStorage.setItem(MODE_KEY, next); } catch (e) { /* nothing to do */ }
+    }
+    if (tip) tip.hidden = true;
+    /* The reader is still on the same change, so the arrows go on from it. */
+    if (there) jump.y = window.pageYOffset;
+    else jump.index = -1;
+    refreshCount();
+  }
+
+  function icon(d) {
+    return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="' + d +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function button(cls, label, html) {
+    var b = make('button', cls);
+    b.type = 'button';
+    if (html) { b.innerHTML = html; b.setAttribute('aria-label', label); b.title = label; }
+    else b.textContent = label;
+    return b;
+  }
+
+  function buildBar() {
+    bar = make('div', 'sdiff-ui sdiff-bar sdiff-bar-quiet');
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Changes on this page');
+
+    countEl = make('span', 'sdiff-count');
+    countEl.setAttribute('aria-live', 'polite');
+    countEl.textContent = 'Checking for changes…';
+    bar.appendChild(countEl);
+    document.body.appendChild(bar);
+    trackDock();
+  }
+
+  /* The workbench docks a console to the bottom of the window and can grow
+     tall. Keep the bar just above it, whatever its height. */
+  function trackDock() {
+    var dock = null;
+    function place() {
+      bar.style.setProperty('--sdiff-bottom', (dock ? dock.getBoundingClientRect().height : 0) + 'px');
+    }
+    function find() {
+      dock = document.querySelector('.rwb');
+      if (!dock) return false;
+      if (window.ResizeObserver) new ResizeObserver(place).observe(dock);
+      place();
+      return true;
+    }
+    if (find() || !window.MutationObserver) return;
+    var watch = new MutationObserver(function () {
+      if (find()) watch.disconnect();
+    });
+    watch.observe(document.body, { childList: true });
+  }
+
+  function liveLink() {
+    var a = make('a', 'sdiff-live');
+    a.href = OLD_URL;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'Live page';
+    a.title = 'Open this page on the live site, which is what the changes are compared with';
+    a.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
+    return a;
+  }
+
+  function showMessage(text, withLink) {
+    countEl.textContent = text;
+    if (withLink) bar.appendChild(liveLink());
+  }
+
+  /* CI tells the page when the branch last took changes from main (see
+     layouts/partials/staging-diff.html). If the live page changed after that,
+     it has edits the branch doesn't have, and the comparison can't tell them
+     from the branch's own. Returns the date of that change, or null. */
+  function liveChangeDate(doc) {
+    var meta = doc.querySelector('meta[property="article:modified_time"]');
+    var live = meta ? Date.parse(meta.getAttribute('content')) : NaN;
+    var base = Date.parse(opts.base || '');
+    return live > base ? new Date(live) : null;
+  }
+
+  function behindWarning(date) {
+    var wrap = make('span', 'sdiff-warn');
+    var b = button('sdiff-warn-btn', 'Branch is behind main');
+    b.setAttribute('aria-expanded', 'false');
+    var pop = make('span', 'sdiff-pop');
+    pop.setAttribute('role', 'status');
+    pop.hidden = true;
+    var day = date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    pop.textContent = 'The live page changed on ' + day + ', after this branch last took changes from main. ' +
+      'The branch doesn\u2019t have those changes, so they show up here as if the branch had undone them. ' +
+      'To see only what this branch changes, update it from main.';
+    b.addEventListener('click', function () {
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+    wrap.appendChild(b);
+    wrap.appendChild(pop);
+    return wrap;
+  }
+
+  /* The label changes with every step. The bar must not change size with it,
+     or its buttons would move from under the pointer. So the label shares one
+     grid cell with hidden copies of the longest texts it can show, and the
+     cell is as wide as the widest of them. There are never more changes than
+     marks, and every digit is the same width (tabular figures), so zeros
+     stand in for the numbers. */
+  function reserve(marks) {
+    var digits = String(marks).length;
+    if (digits === reserved) return;
+    reserved = digits;
+    var old = countSlot.querySelectorAll('.sdiff-count-size'), zeros = '0'.repeat(digits), i;
+    for (i = 0; i < old.length; i++) old[i].remove();
+    function copy(form, text) {
+      var el = make('span', 'sdiff-count-size sdiff-count-' + form);
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = text;
+      countSlot.appendChild(el);
+    }
+    copy('long', zeros + ' of ' + zeros);
+    copy('short', zeros + '/' + zeros);
+  }
+
+  function showControls() {
+    bar.classList.remove('sdiff-bar-quiet');
+    countEl.textContent = '';
+    countSlot = make('span', 'sdiff-count-slot');
+    countLong = make('span', 'sdiff-count-long');
+    /* The short form is what a phone shows; a screen reader gets the long one. */
+    countShort = make('span', 'sdiff-count-short');
+    countShort.setAttribute('aria-hidden', 'true');
+    countSlot.appendChild(countLong);
+    countSlot.appendChild(countShort);
+    countEl.appendChild(countSlot);
+
+    var nav = make('span', 'sdiff-nav');
+    var prev = button('sdiff-btn', 'Previous change', icon('M4 10l4-4 4 4'));
+    var next = button('sdiff-btn', 'Next change', icon('M4 6l4 4 4-4'));
+    prev.addEventListener('click', function () { step(-1); });
+    next.addEventListener('click', function () { step(1); });
+    navButtons = [prev, next];
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    bar.appendChild(nav);
+
+    if (api.behind) bar.appendChild(behindWarning(api.behind));
+
+    var key = make('span', 'sdiff-key');
+    key.innerHTML = '<span class="sdiff-key-add">Added</span><span class="sdiff-key-del">Removed</span>';
+    bar.appendChild(key);
+
+    var group = make('span', 'sdiff-modes');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'What to show');
+    var titles = {
+      changes: 'Show what this branch adds and removes',
+      before: 'Show the page as it is on the live site',
+      after: 'Show the page as this branch builds it'
+    };
+    MODES.forEach(function (m) {
+      var b = button('sdiff-mode', m.charAt(0).toUpperCase() + m.slice(1));
+      b.title = titles[m];
+      b.addEventListener('click', function () { setMode(m, true); });
+      modeButtons[m] = b;
+      group.appendChild(b);
+    });
+    bar.appendChild(group);
+  }
+
+  /* Where a mark is on screen, or null when it is hidden. An inline wrapper
+     around a diagram has no size of its own, so its content is measured. */
+  function extent(el) {
+    var rects = el.getClientRects(), a = Infinity, b = -Infinity, i;
+    for (i = 0; i < rects.length; i++) {
+      if (rects[i].top < a) a = rects[i].top;
+      if (rects[i].bottom > b) b = rects[i].bottom;
+    }
+    if (rects.length && b - a < 1) {
+      for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+        var r = c.getBoundingClientRect();
+        if (r.height < 1) continue;
+        if (r.top < a) a = r.top;
+        if (r.bottom > b) b = r.bottom;
+      }
+    }
+    return rects.length && b - a >= 1 ? { top: a, bottom: b } : null;
+  }
+
+  /* Marks that sit close together read as one change, so they count as one
+     and the arrows stop there once. Worked out from where the marks are on
+     screen, which also keeps hidden tabs out of it. */
+  function clusters() {
+    var marks = liveRoot.querySelectorAll('.sdiff-m'), items = [], i;
+    var top = window.pageYOffset;
+    for (i = 0; i < marks.length; i++) {
+      var box = extent(marks[i]);
+      if (box) items.push({ el: marks[i], top: box.top + top, bottom: box.bottom + top });
+    }
+    items.sort(function (x, y) { return x.top - y.top; });
+    var out = [], cur = null;
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (cur && it.top - cur.bottom <= 32) {
+        cur.els.push(it.el);
+        if (it.bottom > cur.bottom) cur.bottom = it.bottom;
+      } else {
+        cur = { top: it.top, bottom: it.bottom, els: [it.el] };
+        out.push(cur);
+      }
+    }
+    return out;
+  }
+
+  /* The changes on a page are the same whatever the mode, so their count and
+     their numbers don't depend on it. The list is made the way "Changes"
+     shows the page, because that mode shows every mark. In another mode each
+     change is then placed where that mode shows it, and `shows` says whether
+     the mode shows anything of it at all. */
+  function changes() {
+    var list, y = window.pageYOffset;
+    if (mode === 'changes') {
+      list = clusters();
+      list.forEach(function (c) { c.shows = true; });
+      return list;
+    }
+    var root = document.documentElement;
+    anchor(false);
+    root.setAttribute(MODE_ATTR, 'changes');
+    list = clusters();
+    root.setAttribute(MODE_ATTR, mode);
+    if (window.pageYOffset !== y) window.scrollTo({ top: y, behavior: 'instant' });
+    anchor(true);
+
+    list.forEach(function (c) {
+      c.top = Infinity;
+      c.bottom = -Infinity;
+      c.els.forEach(function (el) {
+        var box = extent(el);
+        if (!box) return;
+        c.top = Math.min(c.top, box.top + y);
+        c.bottom = Math.max(c.bottom, box.bottom + y);
+      });
+      c.shows = c.top < Infinity;
+    });
+    return list;
+  }
+  if (DEBUG) api.changes = changes;
+
+  /* The change the label names: "1 of 16". It starts on the first one, and
+     it stays through a change of mode: the reader is still on that change. */
+  var shown = 0;
+
+  /* Call it with a number to name that change, and with nothing to keep what
+     the label says. */
+  function refreshCount(current, list) {
+    if (!countSlot || api.state !== 'changed') return;
+    list = list || changes();
+    var n = list.length;
+    if (current !== undefined) shown = current;
+    shown = Math.max(0, Math.min(shown, n - 1));
+    var at = n ? shown + 1 : 0, text = at + ' of ' + n, short = at + '/' + n;
+    reserve(liveRoot.querySelectorAll('.sdiff-m').length);
+    /* Only when it differs, so a screen reader isn't told the same thing twice. */
+    if (countLong.textContent !== text) countLong.textContent = text;
+    if (countShort.textContent !== short) countShort.textContent = short;
+    /* A mode can show nothing of any change: "Before", when a branch only adds. */
+    var any = list.some(function (c) { return c.shows; });
+    navButtons.forEach(function (b) {
+      b.disabled = !any;
+      b.title = any ? b.getAttribute('aria-label') :
+        'None of the changes show in “' + mode.charAt(0).toUpperCase() + mode.slice(1) + '”';
+    });
+    api.count = n;
+    return list;
+  }
+
+  /* Where the arrows put a change: clear of the header, a little way down. */
+  function topOffset() {
+    return Math.max(headerBottom() + 32, window.innerHeight * 0.22);
+  }
+
+  /* Not smooth: the next press needs to know where the page stopped. */
+  function scrollToY(y) {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var target = Math.max(0, Math.min(max, Math.round(y - topOffset())));
+    window.scrollTo({ top: target, behavior: 'instant' });
+    return target;
+  }
+
+  function flash(els) {
+    /* A page opened in a tab that isn't showing: wait until the reader looks. */
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', function seen() {
+        document.removeEventListener('visibilitychange', seen);
+        flash(els);
+      });
+      return;
+    }
+    var old = liveRoot.querySelectorAll('.sdiff-focus'), i;
+    for (i = 0; i < old.length; i++) old[i].classList.remove('sdiff-focus');
+    els.forEach(function (el) {
+      el.classList.add('sdiff-focus');
+      setTimeout(function () { el.classList.remove('sdiff-focus'); }, 1400);
+    });
+  }
+
+  /* The arrows pass over a change that the mode shows nothing of. */
+  function step(dir) {
+    var list = changes(), n = list.length, index = -1, i, k;
+    var offset = topOffset(), y = window.pageYOffset;
+    if (jump.index >= 0 && Math.abs(y - jump.y) < 3 && jump.index < n) {
+      for (i = 1; i <= n && index < 0; i++) {
+        k = ((jump.index + dir * i) % n + n) % n;
+        if (list[k].shows) index = k;
+      }
+    } else if (dir > 0) {
+      for (i = 0; i < n && index < 0; i++) if (list[i].shows && list[i].top > y + offset + 4) index = i;
+      for (i = 0; i < n && index < 0; i++) if (list[i].shows) index = i;
+    } else {
+      for (i = n - 1; i >= 0 && index < 0; i--) if (list[i].shows && list[i].top < y + offset - 4) index = i;
+      for (i = n - 1; i >= 0 && index < 0; i--) if (list[i].shows) index = i;
+    }
+    if (index >= 0) goTo(index, list);
+  }
+
+  function goTo(index, list) {
+    jump.index = index;
+    jump.y = scrollToY(list[index].top);
+    refreshCount(index, list);
+    flash(list[index].els);
+  }
+
+  /* ---------------------------------------------------- opening the page --
+     A page opens on its first change: the arrows have put the reader there,
+     the label says "1 of 16", and the next press goes to the second.
+
+     Not when the page has somewhere else to be.
+     - A reloaded page goes back to where it was (see `back`), with the label
+       and the arrows as they were. If that is above its first change, it
+       goes to that change after all.
+     - An address with a # goes to a heading, and a reloaded page whose place
+       wasn't kept is put back by the browser. The browser does both once the
+       page has loaded, and on this site it scrolls there smoothly, so this
+       waits for the page to stop moving. The label then names the change
+       the reader is on, or the last one above. */
+
+  function whenStill(fn) {
+    var timer = setTimeout(done, 300);
+    function moved() {
+      clearTimeout(timer);
+      timer = setTimeout(done, 150);
+    }
+    function done() {
+      window.removeEventListener('scroll', moved);
+      fn();
+    }
+    window.addEventListener('scroll', moved, { passive: true });
+  }
+
+  /* Calls back once the page's height has stayed the same for a while. A
+     diagram, for one, is drawn some time after the page has loaded. */
+  function whenCalm(fn) {
+    var root = document.documentElement, height = root.scrollHeight;
+    var start = Date.now(), since = start;
+    var timer = setInterval(function () {
+      var now = Date.now();
+      if (root.scrollHeight !== height) {
+        height = root.scrollHeight;
+        since = now;
+      }
+      if (now - since >= 1500 || now - start >= 10000) {
+        clearInterval(timer);
+        fn();
+      }
+    }, 250);
+  }
+
+  function begin() {
+    var place = back && back.mode === mode ? back.y : -1, went = -1;
+    /* The browser is about to move the page. */
+    var moves = location.hash.length > 1 || (revisit && !back);
+
+    function arrive() {
+      if (place < 0) { land(); return; }
+      window.scrollTo({ top: place, behavior: 'instant' });
+      went = window.pageYOffset;
+      var list = changes(), line = went + topOffset(), stop = back.stop;
+      refreshCount(back.shown, list);
+      if (stop >= 0 && stop < list.length && list[stop].shows) {
+        jump.index = stop;
+        jump.y = went;
+        refreshCount(stop, list);
+        flash(list[stop].els);
+      } else if (!list.some(function (c) { return c.shows && c.top <= line + 4; })) {
+        land();
+      }
+    }
+    /* Once more, now that more of the page is there. */
+    function again() {
+      if (place >= 0 && went < place - 1 && Math.abs(window.pageYOffset - went) < 3) {
+        /* The page was too short to go all the way. */
+        jump.index = -1;
+        arrive();
+      } else {
+        hold();
+      }
+    }
+    function settled() {
+      if (moves) {
+        land();
+        return;
+      }
+      again();
+      whenCalm(function () {
+        again();
+        anchor(true);
+      });
+    }
+    if (!moves) {
+      /* Until the page is finished, content that arrives above the reader
+         must push the text down and leave the scroll position alone: the
+         position is the one the finished page had. */
+      anchor(false);
+      arrive();
+    }
+    if (document.readyState === 'complete') whenStill(settled);
+    else window.addEventListener('load', function () { whenStill(settled); });
+  }
+
+  function land() {
+    if (jump.index >= 0) return;
+    var list = changes(), i;
+    if (window.pageYOffset > 2 && (locate(list) || location.hash.length > 1)) return;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].shows) { goTo(i, list); return; }
+    }
+  }
+
+  /* Names the change the reader is on, or the last one above. Returns false
+     when the page is above all of them. */
+  function locate(list, quiet) {
+    var line = window.pageYOffset + topOffset(), k = -1, i;
+    for (i = 0; i < list.length; i++) if (list[i].shows && list[i].top <= line + 4) k = i;
+    if (k < 0) return false;
+    if (list[k].top >= line - 4) {
+      /* Right where the arrows leave a change. */
+      jump.index = k;
+      jump.y = window.pageYOffset;
+      if (!quiet) flash(list[k].els);
+    }
+    refreshCount(k, list);
+    return true;
+  }
+
+  /* A new width lays the page out again: marks group into other changes, so
+     the count can differ and the numbers move. The label is set again from
+     where the page is. On redis.io this also happens a moment after a page
+     opens, when the chat widget takes over the page's scrollbar. A new height
+     alone changes nothing (a phone's address bar comes and goes). */
+  function watchWidth() {
+    var width = document.documentElement.clientWidth, timer;
+    window.addEventListener('resize', function () {
+      var now = document.documentElement.clientWidth;
+      if (now === width) return;
+      width = now;
+      jump.index = -1;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var list = changes();
+        if (!locate(list, true)) refreshCount(undefined, list);
+      }, 200);
+    });
+  }
+
+  /* Images that arrive late push the text down. If the reader is still where
+     opening the page put them, the change goes back in its place. */
+  function hold() {
+    if (jump.index < 0 || Math.abs(window.pageYOffset - jump.y) >= 3) return;
+    var c = changes()[jump.index];
+    if (c && c.shows) jump.y = scrollToY(c.top);
+  }
+  if (DEBUG) api.where = function () { return { index: jump.index, y: jump.y, shown: shown }; };
+
+  /* One shared tooltip for the notes on changed links and formatting. */
+  function setUpTip() {
+    tip = make('div', 'sdiff-ui sdiff-tip');
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    function show(el) {
+      tip.textContent = el.getAttribute('data-sdiff-note');
+      tip.hidden = false;
+      var r = el.getClientRects()[0] || el.getBoundingClientRect();
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
+      var topPx = r.top - h - 8;
+      if (topPx < 78) topPx = r.bottom + 8;
+      tip.style.left = left + 'px';
+      tip.style.top = topPx + 'px';
+    }
+    liveRoot.addEventListener('mouseover', function (ev) {
+      var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
+      if (el && mode === 'changes') show(el);
+    });
+    liveRoot.addEventListener('mouseout', function (ev) {
+      var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
+      if (el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) tip.hidden = true;
+    });
+    window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+  }
+
+  /* ----------------------------------------------- changes you can't see */
+
+  /* Says what `el` is when it can hide its content: one tab of a set, or a
+     collapsed section. Returns how to name it and how to open it. */
+  function hiderOf(el) {
+    var box, i, label;
+    if (el.localName === 'details') {
+      if (el.open) return null;
+      return { box: el, key: 'details', kind: 'details', order: 0, panel: el, open: function () { el.open = true; } };
+    }
+    if (el.classList.contains('panel') && el.hasAttribute('data-lang') &&
+        el.parentElement && el.parentElement.classList.contains('codetabs')) {
+      box = el.parentElement;
+      var select = box.querySelector('select.lang-selector'), lang = el.getAttribute('data-lang');
+      label = lang;
+      for (i = 0; select && i < select.options.length; i++) {
+        if (select.options[i].value === lang) label = collapse(select.options[i].textContent);
+      }
+      return {
+        box: box, key: lang, kind: 'tabs', label: label, panel: el,
+        order: Array.prototype.indexOf.call(box.children, el),
+        open: function () {
+          if (!select || select.value === lang) return;
+          select.value = lang;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      };
+    }
+    if (el.classList.contains('tab-content') && (box = el.closest('.generic-tabs'))) {
+      var index = Number(el.getAttribute('data-tab-index')) || 0;
+      var labels = box.querySelectorAll('.tab-label'), chooser = box.querySelector('.content-selector');
+      if (labels[index]) label = collapse(labels[index].textContent);
+      else if (chooser && chooser.options[index]) label = collapse(chooser.options[index].textContent);
+      else label = 'Tab ' + (index + 1);
+      return {
+        box: box, key: String(index), kind: 'tabs', label: label, panel: el, order: index,
+        open: function () {
+          var radio = box.querySelectorAll('.tab-radio')[index];
+          if (box.genericTabs) box.genericTabs.switchToTab(index);
+          else if (radio) radio.click();
+        }
+      };
+    }
+    return null;
+  }
+
+  /* A change in a tab that isn't showing, or in a collapsed section, would go
+     unseen. Each set of tabs and each collapsed section that holds a change
+     gets a short note above it that says so and opens the right place. */
+  function addNotes() {
+    var old = liveRoot.querySelectorAll('.sdiff-note:not(.sdiff-flag)'), i;
+    for (i = 0; i < old.length; i++) old[i].remove();
+
+    var found = new Map(), marks = liveRoot.querySelectorAll('.sdiff-m');
+    for (i = 0; i < marks.length; i++) {
+      for (var p = marks[i].parentElement; p && p !== liveRoot; p = p.parentElement) {
+        var h = hiderOf(p);
+        if (!h) continue;
+        var places = found.get(h.box);
+        if (!places) found.set(h.box, (places = new Map()));
+        if (!places.has(h.key)) places.set(h.key, h);
+      }
+    }
+
+    found.forEach(function (places, box) {
+      var list = Array.from(places.values()).sort(function (a, b) { return a.order - b.order; });
+      var note = make('div', 'sdiff-ui sdiff-note sdiff-m');
+      note.setAttribute('role', 'note');
+      var text = make('span');
+      text.textContent = list[0].kind === 'details' ? 'Changes inside this collapsed section' : 'Tabs with changes:';
+      note.appendChild(text);
+      list.forEach(function (h) {
+        var b = button('sdiff-note-btn', h.kind === 'details' ? 'Show' : h.label);
+        b.addEventListener('click', function () {
+          h.open();
+          var first = h.panel.querySelector('.sdiff-m');
+          var at = first && extent(first);
+          if (!at) return;
+          /* The label names the change that this mark is part of, and the
+             arrows go on from it. */
+          var all = changes(), k = -1;
+          all.forEach(function (c, i) { if (c.els.indexOf(first) >= 0) k = i; });
+          jump.index = k;
+          jump.y = scrollToY(at.top + window.pageYOffset);
+          flash([first]);
+          refreshCount(k < 0 ? undefined : k, all);
+        });
+        note.appendChild(b);
+      });
+      box.parentNode.insertBefore(note, box);
+    });
+  }
+
+  /* A dot in "On this page" next to each section that has a change. */
+  function markToc() {
+    var toc = document.getElementById('TableOfContents');
+    if (!toc) return;
+    var nodes = liveRoot.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id],.sdiff-m'), link = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (HEADING[n.localName] && n.id) {
+        var a = toc.querySelector('a[href="#' + n.id.replace(/["\\]/g, '\\$&') + '"]');
+        if (a) link = a;
+      }
+      if (link && n.classList.contains('sdiff-m')) link.classList.add('sdiff-toc');
+    }
+  }
+
+  /* ------------------------------------------------------ changed images */
+
+  var IMAGE_LIMIT = 40;
+
+  /* Enough of a file's headers to tell whether two files are the same,
+     without downloading them. The bucket sends an MD5 for every object. */
+  function fingerprint(url) {
+    return fetch(url, { method: 'HEAD', credentials: 'same-origin' }).then(function (res) {
+      if (!res.ok) return null;
+      return { hash: res.headers.get('x-goog-hash'), size: res.headers.get('content-length') };
+    }).catch(function () { return null; });
+  }
+
+  function sameFile(a, b) {
+    if (!a || !b) return true;
+    if (a.hash && b.hash) return a.hash === b.hash;
+    if (a.size && b.size) return a.size === b.size;
+    return true;
+  }
+
+  function markImage(img, oldUrl) {
+    if (!img.isConnected || img.closest('.sdiff-m')) return 0;
+    var copy = scrub(img.cloneNode(false));
+    copy.setAttribute('src', oldUrl);
+    copy.removeAttribute('srcset');
+    copy.classList.add('sdiff-atom');
+    var del = make('del', 'sdiff-del sdiff-m');
+    del.appendChild(copy);
+    img.parentNode.insertBefore(del, img);
+    img.classList.add('sdiff-ins', 'sdiff-m');
+    return 1;
+  }
+
+  /* A pull request can replace an image and keep its file name. The page's
+     HTML is then the same on both sides, so each image that the comparison
+     left alone is checked against the live copy of the same file. Resolves
+     to the number of images that changed. */
+  function checkImages() {
+    var byPath = new Map(), imgs = liveRoot.querySelectorAll('img[src]'), i;
+    for (i = 0; i < imgs.length; i++) {
+      var img = imgs[i], url;
+      if (img.closest('.sdiff-m')) continue;
+      try { url = new URL(img.getAttribute('src'), location.href); } catch (e) { continue; }
+      if (url.origin !== location.origin || url.pathname.indexOf(NEW_ROOT) !== 0) continue;
+      var list = byPath.get(url.pathname);
+      if (!list) {
+        if (byPath.size >= IMAGE_LIMIT) continue;
+        byPath.set(url.pathname, (list = []));
+      }
+      list.push(img);
+    }
+
+    var jobs = [], total = 0;
+    byPath.forEach(function (list, path) {
+      var oldUrl = OLD_ROOT + path.slice(NEW_ROOT.length);
+      jobs.push(function () {
+        return Promise.all([fingerprint(path), fingerprint(oldUrl)]).then(function (r) {
+          if (sameFile(r[0], r[1])) return;
+          list.forEach(function (img) { total += markImage(img, oldUrl); });
+        });
+      });
+    });
+    function worker() {
+      var job = jobs.shift();
+      return job ? job().then(worker) : Promise.resolve();
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return total; });
+  }
+
+  /* --------------------------------------------------------------- start */
+
+  var ready = new Promise(function (resolve) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { setTimeout(resolve, 0); });
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+
+  function fail(err) {
+    api.state = 'error';
+    api.error = String(err && err.stack || err);
+    if (bar) showMessage('Couldn\u2019t compare this page with the live site', true);
+    if (window.console) console.warn('[staging-diff]', err);
+  }
+
+  /* Called once the first marks are on the page, and again if a changed
+     image turns up afterwards. */
+  function showChanges() {
+    var first = api.state !== 'changed';
+    if (first) {
+      api.state = 'changed';
+      showControls();
+      setUpTip();
+      watchWidth();
+    }
+    addNotes();
+    markToc();
+    setMode(mode, false);
+    if (first) begin();
+  }
+
+  function run(html) {
+    var t0 = performance.now();
+    if (html === null) {
+      api.state = 'new';
+      showMessage('New page. It isn\u2019t on the live site yet.', false);
+      return;
+    }
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var oldRoot = pickRoot(doc);
+    if (!oldRoot || (oldRoot.localName === 'section') !== usesProse) {
+      api.state = 'new';
+      showMessage('This page has a different layout on the live site, so it can\u2019t be compared.', true);
+      return;
+    }
+    clean(oldRoot);
+    api.behind = liveChangeDate(doc);
+
+    if (elKey(oldRoot) !== elKey(newRoot)) diffEl(oldRoot, newRoot);
+    var t1 = performance.now();
+    var liveText = DEBUG ? liveRoot.textContent : '';
+    if (DEBUG) api.verify = verify(oldRoot);
+
+    var applied = applyAll(function (n) {
+      var live = toLive.get(n);
+      return live && live.isConnected ? live : null;
+    }, true);
+    if (DEBUG) {
+      /* The marks must leave the page's own text exactly as it was. */
+      var copy = liveRoot.cloneNode(true), extra = copy.querySelectorAll('.sdiff-ghost,.sdiff-del,.sdiff-ui');
+      for (var x = 0; x < extra.length; x++) extra[x].remove();
+      api.verify.liveOk = copy.textContent === liveText;
+      /* And nothing may land where HTML doesn't allow it. */
+      var odd = liveRoot.querySelectorAll(':is(ul,ol,table,thead,tbody,tfoot,tr,dl,select) > :is(del,ins,span).sdiff-m');
+      api.verify.misplaced = Array.prototype.map.call(odd, function (n) {
+        return n.parentNode.localName + ' > ' + n.localName + '.' + n.className;
+      });
+    }
+    api.timing = { copy: Math.round(copied - started), diff: Math.round(t1 - t0), apply: Math.round(performance.now() - t1) };
+    api.edits = {
+      removed: edits.removed.length, added: edits.added.length, inline: edits.inline.length,
+      opaque: edits.opaque.length, notes: edits.notes.length
+    };
+
+    if (applied) showChanges();
+    return checkImages().then(function (images) {
+      api.edits.images = images;
+      if (images) {
+        showChanges();
+      } else if (!applied) {
+        api.state = 'same';
+        api.count = 0;
+        showMessage('No changes on this page', true);
+      }
+    });
+  }
+
+  ready.then(function () {
+    buildBar();
+    return request;
+  }).then(run).catch(fail).then(function () {
+    if (back && api.state !== 'changed') {
+      /* Nothing is marked on this page, so nothing else has put it back. */
+      window.scrollTo({ top: back.y, behavior: 'instant' });
+    }
+    api.done = true;
+    document.documentElement.setAttribute('data-sdiff-state', api.state);
+  });
+})();

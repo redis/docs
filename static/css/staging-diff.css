@@ -1,0 +1,545 @@
+/* =========================================================================
+   Staging diff  —  static/css/staging-diff.css
+
+   Styles for the marks and the bar that static/js/staging-diff.js adds to
+   staging builds. Loaded on staging builds only.
+
+   Plain CSS rather than Tailwind classes: the script builds the markup, and
+   Tailwind's content scan doesn't read static/js.
+
+   The colors are see-through on purpose, so one set works on the white
+   pages, on the dark Iris pages and inside the dark code blocks.
+
+   No vw units anywhere in here: on redis.io the Qualified widget rewrites
+   every viewport-width unit in page stylesheets (see assets/css/index.css).
+   ========================================================================= */
+
+:root {
+  --sdiff-add: 46, 160, 67;
+  --sdiff-del: 229, 83, 75;
+  --sdiff-chg: 187, 128, 9;
+  --sdiff-ink: #091A23;
+}
+
+/* ------------------------------------------------------------- the modes --
+   html[data-sdiff-mode] is "changes", "before" or "after".
+
+   Until the script sets a mode, and in "After", nothing of the old page
+   shows. In "Before", nothing the branch added shows. */
+
+html:not([data-sdiff-mode="changes"]):not([data-sdiff-mode="before"]) .sdiff-ghost,
+html:not([data-sdiff-mode="changes"]):not([data-sdiff-mode="before"]) .sdiff-del,
+html:not([data-sdiff-mode="changes"]) .sdiff-note {
+  display: none !important;
+}
+
+html[data-sdiff-mode="before"] .sdiff-ins,
+html[data-sdiff-mode="before"] .sdiff-added {
+  display: none !important;
+}
+
+/* ----------------------------------------------------------- inline marks */
+
+.sdiff-ins,
+.sdiff-del,
+.sdiff-ghost-inline {
+  text-decoration: none;
+}
+
+/* Removed inline text is drawn from the attribute, so it never becomes part
+   of the page's own text (see the script's header). */
+.sdiff-del [data-sdiff-t]::before {
+  content: attr(data-sdiff-t);
+}
+
+/* !important: an inline code element that was added carries the mark itself,
+   and the site's own background for code would otherwise win. */
+html[data-sdiff-mode="changes"] .sdiff-ins {
+  background-color: rgba(var(--sdiff-add), .26) !important;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+html[data-sdiff-mode="changes"] .sdiff-del,
+html[data-sdiff-mode="changes"] .sdiff-ghost-inline {
+  background-color: rgba(var(--sdiff-del), .2) !important;
+  border-radius: 2px;
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--sdiff-del), .9);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A strike-through stops at an inline-block, which is what inline code is
+   here, so removed content passes it on by hand and shows the red through. */
+html[data-sdiff-mode="changes"] :is(.sdiff-del, .sdiff-ghost) * {
+  text-decoration: inherit;
+}
+
+html[data-sdiff-mode="changes"] :is(.sdiff-del, .sdiff-ghost-inline) :not(.sdiff-atom) {
+  background-color: transparent !important;
+}
+
+/* A paragraph that was rewritten: the old text on its own lines, then the new. */
+.sdiff-del-block {
+  display: block;
+  margin-bottom: .4em;
+}
+
+/* Same words, different link target or formatting. */
+html[data-sdiff-mode="changes"] .sdiff-fmt {
+  background-color: rgba(var(--sdiff-chg), .2);
+  border-bottom: 2px dotted rgb(var(--sdiff-chg));
+  cursor: help;
+}
+
+/* Images and other media: a frame instead of a tint. */
+html[data-sdiff-mode="changes"] :is(img, svg, picture, video, audio, iframe, canvas, object, embed, select, input, textarea, button).sdiff-ins {
+  background-color: transparent;
+  outline: 3px solid rgb(var(--sdiff-add));
+  outline-offset: 2px;
+}
+
+html[data-sdiff-mode="changes"] ins.sdiff-ins :is(img, svg, picture, video, iframe, canvas, object, embed) {
+  outline: 3px solid rgb(var(--sdiff-add));
+  outline-offset: 2px;
+}
+
+html[data-sdiff-mode="changes"] .sdiff-del > .sdiff-atom,
+html[data-sdiff-mode="changes"] .sdiff-ghost-inline :is(img, svg, picture, video, iframe, canvas, object, embed) {
+  outline: 3px solid rgb(var(--sdiff-del));
+  outline-offset: 2px;
+  opacity: .7;
+}
+
+html[data-sdiff-mode="changes"] .sdiff-del:has(> .sdiff-atom) {
+  background-color: transparent !important;
+  text-decoration: none;
+}
+
+/* ------------------------------------------------------------ block marks --
+   The tint is an inset shadow, not a background, so a block keeps its own
+   background (the grey of a note, the dark of a code block) underneath. */
+
+html[data-sdiff-mode="changes"] .sdiff-added {
+  box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-add), .13), 0 0 0 4px rgba(var(--sdiff-add), .13);
+  outline: 1px solid rgba(var(--sdiff-add), .7);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+html[data-sdiff-mode="changes"] .sdiff-ghost:not(.sdiff-ghost-inline) {
+  box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-del), .11), 0 0 0 4px rgba(var(--sdiff-del), .11);
+  outline: 1px solid rgba(var(--sdiff-del), .7);
+  outline-offset: 4px;
+  border-radius: 2px;
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--sdiff-del), .6);
+}
+
+/* The old drawing of a diagram: the red is enough, its labels stay readable. */
+html[data-sdiff-mode="changes"] .sdiff-ghost.mermaid,
+html[data-sdiff-mode="changes"] .sdiff-ghost.mermaid * {
+  text-decoration: none;
+}
+
+/* A list item's number or bullet sits just outside its box. */
+html[data-sdiff-mode="changes"] li:is(.sdiff-added, .sdiff-ghost) {
+  outline-offset: 1px;
+}
+
+/* An old box right above the box that replaced it (a note, a banner): these
+   have no margin of their own, so keep the two frames apart. */
+html[data-sdiff-mode="changes"] div.sdiff-ghost + div.sdiff-added {
+  margin-top: 14px;
+}
+
+/* A table row paints nothing itself, so its cells carry the tint. */
+html[data-sdiff-mode="changes"] tr.sdiff-added,
+html[data-sdiff-mode="changes"] tr.sdiff-ghost {
+  box-shadow: none;
+}
+
+html[data-sdiff-mode="changes"] tr.sdiff-added > * {
+  box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-add), .13);
+}
+
+html[data-sdiff-mode="changes"] tr.sdiff-ghost > * {
+  box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-del), .11);
+}
+
+html[data-sdiff-mode="changes"] :is(td, th).sdiff-added,
+html[data-sdiff-mode="changes"] :is(td, th).sdiff-ghost {
+  outline-offset: -1px;
+}
+
+/* Changed, with no finer detail to show: a diagram's source, or a part of the
+   page that a script has redrawn. */
+html[data-sdiff-mode="changes"] .sdiff-changed {
+  outline: 2px dashed rgb(var(--sdiff-chg));
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* The change the arrows have just moved to. */
+@keyframes sdiff-flash {
+  from { outline: 3px solid #FF4438; outline-offset: 5px; }
+  to { outline: 3px solid rgba(255, 68, 56, 0); outline-offset: 5px; }
+}
+
+html[data-sdiff-mode] .sdiff-focus {
+  animation: sdiff-flash 1.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sdiff-mode] .sdiff-focus {
+    animation: none;
+    outline: 3px solid #FF4438;
+    outline-offset: 5px;
+  }
+}
+
+/* ---------------------------------------------------------------- the bar */
+
+.sdiff-bar {
+  position: fixed;
+  /* Centered in the window, or in what the docked AI pane leaves of it. */
+  left: 0;
+  right: var(--sdiff-right, 0px);
+  bottom: calc(var(--sdiff-bottom, 0px) + 16px);
+  width: fit-content;
+  margin: 0 auto;
+  /* Over the page and the footer (50); under the workbench dock (55), the AI
+     pane (60) and the search modal (200). */
+  z-index: 54;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: calc(100% - var(--sdiff-right, 0px) - 16px);
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: var(--sdiff-ink);
+  color: #fff;
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
+  box-shadow: 0 8px 28px rgba(9, 26, 35, .32), 0 0 0 1px rgba(255, 255, 255, .14);
+}
+
+.sdiff-bar *,
+.sdiff-bar *::before {
+  box-sizing: border-box;
+}
+
+/* Beside the docked AI pane, and clear of the workbench's bar. */
+html.ai-pane-docked .sdiff-bar { --sdiff-right: var(--ai-pane-w, 0px); }
+body.rwb-docked .sdiff-bar { --sdiff-bottom: 2.25rem; }
+
+.sdiff-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sdiff-count::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #DCFF1E;
+}
+
+/* The label and hidden copies of the longest texts it can show share one grid
+   cell, so the bar keeps its size when the label changes (see reserve() in
+   the script). */
+.sdiff-count-slot {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.sdiff-count-slot > * { grid-area: 1 / 1; }
+.sdiff-count-size { visibility: hidden; }
+.sdiff-count-short { display: none; }
+
+.sdiff-bar-quiet {
+  padding: 9px 16px;
+  color: #cbd5e1;
+}
+
+.sdiff-bar-quiet .sdiff-count::before {
+  background: #8A99A0;
+}
+
+.sdiff-nav {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: -4px;
+}
+
+.sdiff-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.sdiff-btn:hover { background: rgba(255, 255, 255, .14); }
+.sdiff-btn:disabled { opacity: .35; cursor: default; }
+
+/* Shown when the live page has changes that the branch doesn't have yet. */
+.sdiff-warn {
+  position: relative;
+  display: inline-flex;
+}
+
+.sdiff-warn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--sdiff-chg));
+  border-radius: 999px;
+  background: rgba(var(--sdiff-chg), .25);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sdiff-warn-btn::before {
+  content: '!';
+  font-weight: 700;
+}
+
+.sdiff-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 340px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sdiff-ink);
+  color: #fff;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  box-shadow: 0 8px 28px rgba(9, 26, 35, .32), 0 0 0 1px rgb(var(--sdiff-chg));
+}
+
+.sdiff-pop[hidden] { display: none; }
+
+.sdiff-key {
+  display: inline-flex;
+  gap: 10px;
+  color: #cbd5e1;
+  font-weight: 400;
+}
+
+.sdiff-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sdiff-key span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.sdiff-key-add::before { background: rgb(var(--sdiff-add)); }
+.sdiff-key-del::before { background: rgb(var(--sdiff-del)); }
+
+/* "Before" and "After" show no colors. The key keeps its place, so the bar
+   is the same size in every mode. */
+html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
+
+.sdiff-modes {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+}
+
+.sdiff-mode {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sdiff-mode:hover { color: #fff; }
+
+.sdiff-mode[aria-pressed="true"] {
+  background: #fff;
+  color: var(--sdiff-ink);
+}
+
+.sdiff-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: #cbd5e1;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.sdiff-live:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.sdiff-bar :is(button, a):focus-visible {
+  outline: 2px solid #DCFF1E;
+  outline-offset: 2px;
+}
+
+/* The bar gives something up at each of these widths. They are set for the
+   bar at its widest: with the "behind main" warning and a count in the
+   hundreds. Beside the docked AI pane the page keeps at least 760px, which
+   is enough for the whole bar. */
+@media (max-width: 780px) {
+  .sdiff-key { display: none; }
+}
+
+@media (max-width: 640px) {
+  .sdiff-bar { gap: 8px; }
+  .sdiff-bar:not(.sdiff-bar-quiet) { padding: 5px 5px 5px 12px; }
+  .sdiff-mode { padding: 0 9px; }
+  /* The warning shrinks to its "!". Its explanation spans the bar instead of
+     hanging off the button. */
+  .sdiff-warn { position: static; }
+  .sdiff-warn-btn { gap: 0; padding: 0 9px; font-size: 0; }
+  .sdiff-warn-btn::before { font-size: 13px; }
+  .sdiff-pop { left: 0; right: 0; width: auto; transform: none; }
+}
+
+@media (max-width: 480px) {
+  .sdiff-bar { gap: 6px; }
+  .sdiff-count-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sdiff-count-long.sdiff-count-size { display: none; }
+  .sdiff-count-short { display: inline; }
+  .sdiff-bar-quiet { white-space: normal; border-radius: 16px; line-height: 1.3; }
+}
+
+@media (max-width: 400px) {
+  .sdiff-bar:not(.sdiff-bar-quiet) .sdiff-count::before { display: none; }
+  .sdiff-mode { padding: 0 7px; }
+}
+
+/* No room for the number. A screen reader still gets it. */
+@media (max-width: 359px) {
+  .sdiff-bar:not(.sdiff-bar-quiet) .sdiff-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ---------------------------------------------- notes on hidden changes --
+   Above a set of tabs or a collapsed section that holds a change. */
+
+.sdiff-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  box-sizing: border-box;
+  margin: 12px 0 8px;
+  padding: 6px 10px;
+  border: 1px dashed rgb(var(--sdiff-chg));
+  border-radius: 6px;
+  background: rgba(var(--sdiff-chg), .1);
+  color: inherit;
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: normal;
+}
+
+/* The same strip above a block that is only flagged as changed. */
+.sdiff-flag {
+  margin-bottom: 12px;
+}
+
+.sdiff-note-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sdiff-note-btn:hover,
+.sdiff-note-btn:focus-visible {
+  background: rgba(var(--sdiff-chg), .35);
+}
+
+/* A dot in "On this page" next to each section that has a change. */
+html[data-sdiff-mode="changes"] #TableOfContents a.sdiff-toc::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: rgb(var(--sdiff-chg));
+  vertical-align: middle;
+}
+
+/* ------------------------------------------------------------ the tooltip */
+
+.sdiff-tip {
+  position: fixed;
+  z-index: 61;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100% - 16px));
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--sdiff-ink);
+  color: #fff;
+  font: 400 12px/1.4 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(9, 26, 35, .3);
+}
+
+@media print {
+  .sdiff-ui { display: none !important; }
+}
