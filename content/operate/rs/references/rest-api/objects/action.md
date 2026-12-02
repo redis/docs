@@ -10,6 +10,9 @@ linkTitle: action
 weight: $weight
 ---
 
+> [!WARNING] Demo page
+> The changes on this page are made up. They show how the staging pages of a branch that changes several pages work, and they aren't changes to the Redis docs. Here, one arrow is added to the diagram. Use the bar at the bottom of the window. The arrows beside **Page 4 of 5** go to the previous and the next page that the branch changes, and **Page 4 of 5** opens the list of those pages. The up and down arrows go from one change to the next on this page.
+
 The cluster allows you to invoke general maintenance actions such as rebalancing or taking a node offline by moving all of its entities to other nodes.
 
 Actions are implemented as tasks in the cluster. Every task has a unique `task_id` assigned by the cluster, a task name which describes the task, a status, and additional task-specific parameters.
@@ -27,6 +30,7 @@ stateDiagram-v2
     running --> completed
     running --> cancelling
     running --> failed
+    failed --> queued
     running --> aborted
     cancelling --> cancelled
 ```
