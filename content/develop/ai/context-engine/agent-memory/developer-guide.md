@@ -24,7 +24,7 @@ Every client needs the service endpoint, Store ID, and application programming i
 1. In the Redis Cloud console, open your Agent Memory service and select **Configuration**.
 1. Copy the **Endpoint** and **Store ID** into your application's configuration.
 1. Load the API key you saved during service creation from a secret store or environment variable. Keep it out of source control and browser code.
-1. Set `IRIS_AGENT_MEMORY_URL`, `IRIS_AGENT_MEMORY_STORE_ID`, and `IRIS_AGENT_MEMORY_API_KEY`, then create the client as shown in [Connect to the service]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#connect-to-the-service" >}}). Python applications use `AgentMemory.from_env()` from the `redis-iris` package. Other languages call the REST API.
+1. Set `IRIS_AGENT_MEMORY_URL`, `IRIS_AGENT_MEMORY_STORE_ID`, and `IRIS_AGENT_MEMORY_API_KEY`, then create the client as shown in [Connect to the service]({{< relref "/develop/ai/context-engine/agent-memory/quickstart#connect-to-the-service" >}}). Python applications use `AgentMemory.from_env()` from the `redis-iris` package. The [Sessions guide](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#read-part-of-a-transcript) includes TypeScript SDK examples. You can also call the REST API directly.
 
 ### Manage a service with the Control Plane SDK
 

@@ -61,17 +61,17 @@ Your application must check that the current user can access this session before
 
 ### Read part of a transcript
 
-Use [`ListSessionEvents`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/ListSessionEvents) to fetch the events you need for the next agent turn. The Python examples use `redis-iris` 1.4.0 or later.
+Use [`ListSessionEvents`](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/ListSessionEvents) to fetch the events you need for the next agent turn. The Python examples use `redis-iris` 1.4.0 or later. For TypeScript, install `@redis-iris/agent-memory` 1.5.0 or later. Expand the TypeScript example, save the full program as `sessions.mts`, and run `npx tsx sessions.mts` with the same connection values as the quickstart.
 
 Request the last 20 retained events in transcript order:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-last-events" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-last-events" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Use `afterEventId` or `beforeEventId` to set exclusive bounds. Use `limit` and `order` for a page in either direction, or use `last` on its own to page backwards while each page stays in transcript order. Pass `nextCursor` as `cursor` with the same bounds and ordering to continue.
 
-If a [long-term recap](#store-searchable-session-recaps) includes `summarizedUpToEventId`, set `checkpoint_event_id` in Python or `CHECKPOINT_EVENT_ID` in cURL to that value. Request the retained events after the checkpoint:
+If a [long-term recap](#store-searchable-session-recaps) includes `summarizedUpToEventId`, use that event ID as the lower bound. Request the retained events after the checkpoint:
 
-{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-after-checkpoint" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-after-checkpoint" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 If the recap has no checkpoint or the request returns `404 Event Not Found` for the checkpoint, restart without `afterEventId` or a cursor. If the event your cursor points to was deleted, the service returns `400 Invalid Cursor`. Restart the same range without the cursor.
 
