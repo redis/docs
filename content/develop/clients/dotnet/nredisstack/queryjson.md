@@ -113,6 +113,30 @@ to count all users in each city, with the results sorted by city.
 {{< clients-example set="cs_home_json" step="query3" description="Aggregation queries: Use GROUP BY and COUNT operations to summarize and analyze indexed data" difficulty="advanced" >}}
 {{< /clients-example >}}
 
+### Skip the total count
+
+A sorted query can finish sooner if Redis stops as soon as it has collected
+the results you asked for. From `NRedisStack` 1.9.0, call `SetWithCount(false)`
+on a `Query`, or `WithCount(false)` on an `AggregationRequest`, to request this
+(`WITHOUTCOUNT`). Redis then caps the total that it reports at the size of your
+`Limit()` window, so `TotalResults` isn't the number of matching documents.
+Pass `true` to request an accurate count (`WITHCOUNT`), which makes Redis
+process every match. See [`FT.SEARCH`](/content/commands/ft.search.md) and
+[`FT.AGGREGATE`](/content/commands/ft.aggregate.md) for when each option
+applies.
+
+For example, on an index with a sortable numeric `age` field:
+
+```cs
+var query = new Query("@age:[0 +inf]")
+    .SetSortBy("age")
+    .Limit(0, 3)
+    .SetWithCount(false);
+
+SearchResult result = db.FT().Search("idx:users", query);
+Console.WriteLine(result.TotalResults);    // >>> 3, even if more documents match
+```
+
 ## Differences with hash documents
 
 Indexing for hash documents is very similar to JSON indexing but you

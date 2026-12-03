@@ -56,6 +56,22 @@ IJsonCommands json = db.JSON(); // JSON commands
 ITimeSeriesCommands ts = db.TS(); // Time series commands
 ```
 
+From `NRedisStack` 1.9.0, the same prefixes also work on a database that is
+async-only: the wrapper that `WithRetry()` returns, a batch, or a transaction.
+They return the async command classes, such as `JsonCommandsAsync` and
+`SearchCommandsAsync`. Before 1.9.0, you had to construct these classes
+yourself, for example `new JsonCommandsAsync(db)`.
+
+```cs
+// WithRetry() is in the StackExchange.Redis.Availability namespace.
+IDatabaseAsync retrying = db.WithRetry(RetryPolicy.Default);
+var json = retrying.JSON();    // JsonCommandsAsync
+
+IBatch batch = db.CreateBatch();
+Task<bool> set = batch.JSON().SetAsync("user:1", "$", new { name = "Paul" });
+batch.Execute();
+```
+
 ## More information
 
 See the other pages in this section for more information and examples.
