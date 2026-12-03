@@ -36,7 +36,7 @@ Each item in the response has:
 | `description` | The intent's description, when it has one. |
 | `target` | The intent's target, when it has one. |
 | `metadata` | The intent's metadata, when it has any. |
-| `matchedExample` | The intent's example closest to the query, with its `exampleId` and `text`. With the default scoring, the intent's score is this example's score. Older self-managed deployments don't return it. |
+| `matchedExample` | The intent's example closest to the query, with its `exampleId` and `text`. With the default scoring, the intent's score is this example's score. |
 
 A query with no close intent returns `200` with an empty list.
 
