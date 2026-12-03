@@ -125,17 +125,11 @@ process every match. See [`FT.SEARCH`](/content/commands/ft.search.md) and
 [`FT.AGGREGATE`](/content/commands/ft.aggregate.md) for when each option
 applies.
 
-For example, on an index with a sortable numeric `age` field:
+The example below creates an index of 20 items and runs the same sorted
+query twice, once with each option:
 
-```cs
-var query = new Query("@age:[0 +inf]")
-    .SetSortBy("age")
-    .Limit(0, 3)
-    .SetWithCount(false);
-
-SearchResult result = db.FT().Search("idx:users", query);
-Console.WriteLine(result.TotalResults);    // >>> 3, even if more documents match
-```
+{{< clients-example set="with_count" step="with_count" lang_filter="C#-Sync (NRedisStack)" description="Total counts: Request WITHOUTCOUNT or WITHCOUNT on a sorted query and compare the TotalResults values" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 ## Differences with hash documents
 
