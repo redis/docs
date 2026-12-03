@@ -82,7 +82,7 @@ The set members to remove the expiration from. `nummembers` is the number of mem
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="spersist" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Remove expiration: Make set members permanent using SPERSIST, including the codes for members with no expiration and missing members" difficulty="intermediate" >}}
+{{< clients-example set="cmds_set_expiration" step="spersist" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Remove expiration: Make set members permanent using SPERSIST, including the codes for members with no expiration and missing members" difficulty="intermediate" >}}
 > SADD myset member1 member2
 (integer) 2
 > SEXPIRE myset 300 MEMBERS 2 member1 member2

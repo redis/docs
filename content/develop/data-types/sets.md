@@ -223,9 +223,12 @@ Sorted set commands that accept sets as input, such as [`ZUNION`](/content/comma
 The following examples use a set of reserved bikes, where each reservation expires after a period of time.
 Because the members expire, each example recreates the `bikes:reserved` set first so that it runs on its own.
 
+> [!NOTE]
+> The C# examples use the set member expiration methods in `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. These methods are experimental (diagnostic `SER011`) and might change. `SetMemberGetTimeToLive` and `SetMemberGetExpireDateTime` return milliseconds, so their values differ from the seconds that `STTL` and `SEXPIRETIME` return.
+
 Add two members with a TTL of 15 minutes, add a third member with no expiration, and then retrieve the remaining TTL of each member:
 
-{{< clients-example set="sets_tutorial" step="member_expiration" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Member expiration: Add set members with a TTL using SADDEX, then read each member's remaining TTL with STTL" difficulty="intermediate" buildsUpon="sadd" >}}
+{{< clients-example set="sets_tutorial" step="member_expiration" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Member expiration: Add set members with a TTL using SADDEX, then read each member's remaining TTL with STTL" difficulty="intermediate" buildsUpon="sadd" >}}
 > DEL bikes:reserved
 (integer) 0
 > SADDEX bikes:reserved EX 900 MEMBERS 2 bike:1 bike:2
@@ -240,7 +243,7 @@ Add two members with a TTL of 15 minutes, add a third member with no expiration,
 
 Set a member's TTL in milliseconds, retrieve the remaining TTL in milliseconds, and then remove the expiration:
 
-{{< clients-example set="sets_tutorial" step="member_expiration_ms" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Member expiration in milliseconds: Set a member's TTL with SPEXPIRE, read it with SPTTL, then remove it with SPERSIST" difficulty="intermediate" buildsUpon="member_expiration" >}}
+{{< clients-example set="sets_tutorial" step="member_expiration_ms" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Member expiration in milliseconds: Set a member's TTL with SPEXPIRE, read it with SPTTL, then remove it with SPERSIST" difficulty="intermediate" buildsUpon="member_expiration" >}}
 > DEL bikes:reserved
 (integer) 1
 > SADD bikes:reserved bike:1 bike:2
@@ -258,7 +261,7 @@ Set a member's TTL in milliseconds, retrieve the remaining TTL in milliseconds, 
 
 Set a member's expiration to a specific timestamp and then retrieve that expiration time (both as a Unix time in seconds):
 
-{{< clients-example set="sets_tutorial" step="member_expiration_at" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Member expiration at a timestamp: Set an exact expiration time with SEXPIREAT, then read it back with SEXPIRETIME" difficulty="intermediate" buildsUpon="member_expiration" >}}
+{{< clients-example set="sets_tutorial" step="member_expiration_at" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Member expiration at a timestamp: Set an exact expiration time with SEXPIREAT, then read it back with SEXPIRETIME" difficulty="intermediate" buildsUpon="member_expiration" >}}
 > DEL bikes:reserved
 (integer) 1
 > SADD bikes:reserved bike:1 bike:2

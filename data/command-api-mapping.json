@@ -15646,6 +15646,98 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "StringBitPositions(RedisKey key, bool bit, long start = 0, long end = -1, StringIndexType indexType = StringIndexType.Byte, long? limit = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the string or bitmap."
+            },
+            {
+              "name": "bit",
+              "type": "bool",
+              "description": "True to return the positions of set bits, false to return the positions of clear bits."
+            },
+            {
+              "name": "start",
+              "type": "long",
+              "description": "The start of the range (defaults to 0)."
+            },
+            {
+              "name": "end",
+              "type": "long",
+              "description": "The end of the range, inclusive (defaults to -1, the last byte or bit). Negative values index from the end of the value."
+            },
+            {
+              "name": "indexType",
+              "type": "StringIndexType",
+              "description": "Whether start and end are byte or bit offsets (defaults to Byte)."
+            },
+            {
+              "name": "limit",
+              "type": "long?",
+              "description": "The maximum number of positions to return, lowest first; null returns every match in the range. See the remarks for paging."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "long[]",
+            "description": "The matching bit positions in ascending order; empty when the key does not exist, the range is empty, or nothing matches."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "StringBitPositionsAsync(RedisKey key, bool bit, long start = 0, long end = -1, StringIndexType indexType = StringIndexType.Byte, long? limit = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the string or bitmap."
+            },
+            {
+              "name": "bit",
+              "type": "bool",
+              "description": "True to return the positions of set bits, false to return the positions of clear bits."
+            },
+            {
+              "name": "start",
+              "type": "long",
+              "description": "The start of the range (defaults to 0)."
+            },
+            {
+              "name": "end",
+              "type": "long",
+              "description": "The end of the range, inclusive (defaults to -1, the last byte or bit). Negative values index from the end of the value."
+            },
+            {
+              "name": "indexType",
+              "type": "StringIndexType",
+              "description": "Whether start and end are byte or bit offsets (defaults to Byte)."
+            },
+            {
+              "name": "limit",
+              "type": "long?",
+              "description": "The maximum number of positions to return, lowest first; null returns every match in the range. See the remarks for paging."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<long[]>",
+            "description": "The matching bit positions in ascending order; empty when the key does not exist, the range is empty, or nothing matches."
+          }
+        }
       ]
     }
   },
@@ -15760,6 +15852,58 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "KeyUnbless(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to unprotect; the key must exist."
+            },
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flags to turn off."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "true if the key's flags changed; false if they were already clear."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "KeyUnblessAsync(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to unprotect; the key must exist."
+            },
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flags to turn off."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "true if the key's flags changed; false if they were already clear."
+          }
+        }
       ]
     }
   },
@@ -15847,6 +15991,48 @@
           "returns": {
             "type": "List<BlessFlag>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "KeyBlessFlags(RedisKey key, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to query; the key must exist."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "BlessFlags",
+            "description": "The active flags; None for an unblessed key. A missing key is a server error."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "KeyBlessFlagsAsync(RedisKey key, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to query; the key must exist."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<BlessFlags>",
+            "description": "The active flags; None for an unblessed key. A missing key is a server error."
           }
         }
       ]
@@ -16012,6 +16198,88 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "BlessedKeys(BlessFlags bless, int database = -1, int pageSize = 250, long cursor = 0, int pageOffset = 0, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flag to filter by."
+            },
+            {
+              "name": "database",
+              "type": "int",
+              "description": "The database ID."
+            },
+            {
+              "name": "pageSize",
+              "type": "int",
+              "description": "The page size to iterate by."
+            },
+            {
+              "name": "cursor",
+              "type": "long",
+              "description": "The cursor position to resume at."
+            },
+            {
+              "name": "pageOffset",
+              "type": "int",
+              "description": "The page offset to start at."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The command flags to use."
+            }
+          ],
+          "returns": {
+            "type": "IEnumerable<RedisKey>",
+            "description": "An enumeration of blessed redis keys; the order is unspecified, and a key may be reported more than once."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "BlessedKeysAsync(BlessFlags bless, int database = -1, int pageSize = 250, long cursor = 0, int pageOffset = 0, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flag to filter by."
+            },
+            {
+              "name": "database",
+              "type": "int",
+              "description": "The database ID."
+            },
+            {
+              "name": "pageSize",
+              "type": "int",
+              "description": "The page size to iterate by."
+            },
+            {
+              "name": "cursor",
+              "type": "long",
+              "description": "The cursor position to resume at."
+            },
+            {
+              "name": "pageOffset",
+              "type": "int",
+              "description": "The page offset to start at."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The command flags to use."
+            }
+          ],
+          "returns": {
+            "type": "IAsyncEnumerable<RedisKey>",
+            "description": "An enumeration of blessed redis keys; the order is unspecified, and a key may be reported more than once."
+          }
+        }
       ]
     }
   },
@@ -16124,6 +16392,58 @@
           "returns": {
             "type": "long",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "KeyBless(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to protect; the key must exist."
+            },
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flags to turn on."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "true if the key's flags changed; false if they were already set."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "KeyBlessAsync(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key to protect; the key must exist."
+            },
+            {
+              "name": "bless",
+              "type": "BlessFlags",
+              "description": "The flags to turn on."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "true if the key's flags changed; false if they were already set."
           }
         }
       ]
@@ -112916,6 +113236,146 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetAdd(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "value",
+              "type": "RedisValue",
+              "description": "The value to add to the set and/or set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "Expiration",
+              "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "Which condition to apply the operation under; see the remarks."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+          }
+        },
+        {
+          "signature": "SetAdd(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "values",
+              "type": "RedisValue[]",
+              "description": "The values to add to the set and/or set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "Expiration",
+              "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "Which condition to apply the operation under; see the remarks."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetAddAsync(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "value",
+              "type": "RedisValue",
+              "description": "The value to add to the set and/or set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "Expiration",
+              "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "Which condition to apply the operation under; see the remarks."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+          }
+        },
+        {
+          "signature": "SetAddAsync(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "values",
+              "type": "RedisValue[]",
+              "description": "The values to add to the set and/or set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "Expiration",
+              "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "Which condition to apply the operation under; see the remarks."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+          }
+        }
       ]
     }
   },
@@ -119350,6 +119810,78 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberExpire(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "TimeSpan",
+              "description": "The timeout to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "ExpireResult[]",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberExpireAsync(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "TimeSpan",
+              "description": "The timeout to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<ExpireResult[]>",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
       ]
     }
   },
@@ -119679,6 +120211,78 @@
           "returns": {
             "type": "List<Long>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberExpire(RedisKey key, RedisValue[] members, DateTime expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "DateTime",
+              "description": "The exact expiry time to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "ExpireResult[]",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberExpireAsync(RedisKey key, RedisValue[] members, DateTime expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "DateTime",
+              "description": "The exact expiry time to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<ExpireResult[]>",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
           }
         }
       ]
@@ -125484,6 +126088,58 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberPersist(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to remove the expiration of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "PersistResult[]",
+            "description": "An array with, per member and in order, the result of the operation: 1: Expiration time was removed; -1: Member has no associated expiration time; -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberPersistAsync(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to remove the expiration of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<PersistResult[]>",
+            "description": "An array with, per member and in order, the result of the operation: 1: Expiration time was removed; -1: Member has no associated expiration time; -2: No such member exists."
+          }
+        }
       ]
     }
   },
@@ -125813,6 +126469,78 @@
           "returns": {
             "type": "List<Long>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberExpire(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "TimeSpan",
+              "description": "The timeout to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "ExpireResult[]",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberExpireAsync(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "TimeSpan",
+              "description": "The timeout to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<ExpireResult[]>",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
           }
         }
       ]
@@ -126146,6 +126874,78 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberExpire(RedisKey key, RedisValue[] members, DateTime expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "DateTime",
+              "description": "The exact expiry time to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "ExpireResult[]",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberExpireAsync(RedisKey key, RedisValue[] members, DateTime expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to set the expiration of."
+            },
+            {
+              "name": "expiry",
+              "type": "DateTime",
+              "description": "The exact expiry time to set."
+            },
+            {
+              "name": "when",
+              "type": "ExpireWhen",
+              "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<ExpireResult[]>",
+            "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+          }
+        }
       ]
     }
   },
@@ -126298,6 +127098,58 @@
           "returns": {
             "type": "List<Long>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberGetExpireDateTime(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to get the expiration time of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "long[]",
+            "description": "An array with, per member and in order, the result of the operation: &gt; 0: Expiration time, as a Unix timestamp in milliseconds; -1: Member has no associated expiration time; -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberGetExpireDateTimeAsync(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to get the expiration time of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<long[]>",
+            "description": "An array with, per member and in order, the result of the operation: &gt; 0: Expiration time, as a Unix timestamp in milliseconds; -1: Member has no associated expiration time; -2: No such member exists."
           }
         }
       ]
@@ -126863,6 +127715,58 @@
           "returns": {
             "type": "List<Long>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SetMemberGetTimeToLive(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to get the time to live of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "long[]",
+            "description": "An array with, per member and in order, the result of the operation: &gt; 0: Time to live, in milliseconds; -1: Member has no associated expiration time; -2: No such member exists."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SetMemberGetTimeToLiveAsync(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey",
+              "description": "The key of the set."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to get the time to live of."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<long[]>",
+            "description": "An array with, per member and in order, the result of the operation: &gt; 0: Time to live, in milliseconds; -1: Member has no associated expiration time; -2: No such member exists."
           }
         }
       ]
@@ -168206,6 +169110,166 @@
             "description": ""
           }
         }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SortedSetMove(RedisKey sourceKey, RedisKey destinationKey, Order order = Order.Ascending, long? count = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+            },
+            {
+              "name": "order",
+              "type": "Order",
+              "description": "Ascending moves the lowest scores first (MIN); Descending moves the highest scores first (MAX)."
+            },
+            {
+              "name": "count",
+              "type": "long?",
+              "description": "The maximum number of entries to move; when omitted no COUNT is sent, and the server moves one entry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "SortedSetEntry[]?",
+            "description": "The entries moved, in the order they were taken, or null if nothing was moved."
+          }
+        },
+        {
+          "signature": "SortedSetMoveByScore(RedisKey sourceKey, RedisKey destinationKey, double start, double stop, Exclude exclude = Exclude.None, long? count = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+            },
+            {
+              "name": "start",
+              "type": "double",
+              "description": "The minimum score to move."
+            },
+            {
+              "name": "stop",
+              "type": "double",
+              "description": "The maximum score to move."
+            },
+            {
+              "name": "exclude",
+              "type": "Exclude",
+              "description": "Which of start and stop to exclude (defaults to both inclusive)."
+            },
+            {
+              "name": "count",
+              "type": "long?",
+              "description": "The maximum number of entries to move. When omitted no COUNT is sent, and the server moves every entry in the range in a single command; on a large range that occupies the server for the duration."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "SortedSetEntry[]?",
+            "description": "The entries moved, lowest score first, or null if nothing was moved."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SortedSetMoveAsync(RedisKey sourceKey, RedisKey destinationKey, Order order = Order.Ascending, long? count = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+            },
+            {
+              "name": "order",
+              "type": "Order",
+              "description": "Ascending moves the lowest scores first (MIN); Descending moves the highest scores first (MAX)."
+            },
+            {
+              "name": "count",
+              "type": "long?",
+              "description": "The maximum number of entries to move; when omitted no COUNT is sent, and the server moves one entry."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<SortedSetEntry[]?>",
+            "description": "The entries moved, in the order they were taken, or null if nothing was moved."
+          }
+        },
+        {
+          "signature": "SortedSetMoveByScoreAsync(RedisKey sourceKey, RedisKey destinationKey, double start, double stop, Exclude exclude = Exclude.None, long? count = null, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+            },
+            {
+              "name": "start",
+              "type": "double",
+              "description": "The minimum score to move."
+            },
+            {
+              "name": "stop",
+              "type": "double",
+              "description": "The maximum score to move."
+            },
+            {
+              "name": "exclude",
+              "type": "Exclude",
+              "description": "Which of start and stop to exclude (defaults to both inclusive)."
+            },
+            {
+              "name": "count",
+              "type": "long?",
+              "description": "The maximum number of entries to move. When omitted no COUNT is sent, and the server moves every entry in the range in a single command; on a large range that occupies the server for the duration."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<SortedSetEntry[]?>",
+            "description": "The entries moved, lowest score first, or null if nothing was moved."
+          }
+        }
       ]
     }
   },
@@ -168515,6 +169579,78 @@
           "returns": {
             "type": "List<Tuple>",
             "description": ""
+          }
+        }
+      ],
+      "nredisstack_sync": [
+        {
+          "signature": "SortedSetMoveMembers(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move members from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move members to; it is created if it does not exist."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "SortedSetEntry[]?",
+            "description": "The entries moved, in the order of members, or null if nothing was moved."
+          }
+        }
+      ],
+      "nredisstack_async": [
+        {
+          "signature": "SortedSetMoveMembersAsync(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+          "params": [
+            {
+              "name": "sourceKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move members from."
+            },
+            {
+              "name": "destinationKey",
+              "type": "RedisKey",
+              "description": "The key of the sorted set to move members to; it is created if it does not exist."
+            },
+            {
+              "name": "members",
+              "type": "RedisValue[]",
+              "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+            },
+            {
+              "name": "when",
+              "type": "When",
+              "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+            },
+            {
+              "name": "flags",
+              "type": "CommandFlags",
+              "description": "The flags to use for this operation."
+            }
+          ],
+          "returns": {
+            "type": "Task<SortedSetEntry[]?>",
+            "description": "The entries moved, in the order of members, or null if nothing was moved."
           }
         }
       ]

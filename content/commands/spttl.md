@@ -84,7 +84,7 @@ The set members to retrieve the remaining TTL for. `nummembers` is the number of
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="spttl" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Remaining TTL in milliseconds: Check how many milliseconds are left before set members expire using SPTTL" difficulty="beginner" >}}
+{{< clients-example set="cmds_set_expiration" step="spttl" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Remaining TTL in milliseconds: Check how many milliseconds are left before set members expire using SPTTL" difficulty="beginner" >}}
 > SADD myset member1 member2
 (integer) 2
 > SPEXPIRE myset 300000 MEMBERS 1 member1
