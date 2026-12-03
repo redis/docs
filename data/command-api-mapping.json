@@ -32691,6 +32691,32 @@
             "type": "bool",
             "description": "True if created successfully"
           }
+        },
+        {
+          "signature": "InitByDim(RedisKey key, long width, long depth, int cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey"
+            },
+            {
+              "name": "width",
+              "type": "long"
+            },
+            {
+              "name": "depth",
+              "type": "long"
+            },
+            {
+              "name": "cellSize",
+              "type": "int",
+              "description": "The number of bytes per cell (1, 2, 4, or 8)."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "True if created successfully"
+          }
         }
       ],
       "nredisstack_async": [
@@ -32708,6 +32734,32 @@
             {
               "name": "depth",
               "type": "long"
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "True if created successfully"
+          }
+        },
+        {
+          "signature": "InitByDimAsync(RedisKey key, long width, long depth, int cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey"
+            },
+            {
+              "name": "width",
+              "type": "long"
+            },
+            {
+              "name": "depth",
+              "type": "long"
+            },
+            {
+              "name": "cellSize",
+              "type": "int",
+              "description": "The number of bytes per cell (1, 2, 4, or 8)."
             }
           ],
           "returns": {
@@ -32932,6 +32984,32 @@
             "type": "bool",
             "description": "True if created successfully"
           }
+        },
+        {
+          "signature": "InitByProb(RedisKey key, double error, double probability, int cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey"
+            },
+            {
+              "name": "error",
+              "type": "double"
+            },
+            {
+              "name": "probability",
+              "type": "double"
+            },
+            {
+              "name": "cellSize",
+              "type": "int",
+              "description": "The number of bytes per cell (1, 2, 4, or 8)."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "description": "True if created successfully"
+          }
         }
       ],
       "nredisstack_async": [
@@ -32949,6 +33027,32 @@
             {
               "name": "probability",
               "type": "double"
+            }
+          ],
+          "returns": {
+            "type": "Task<bool>",
+            "description": "True if created successfully"
+          }
+        },
+        {
+          "signature": "InitByProbAsync(RedisKey key, double error, double probability, int cellSize)",
+          "params": [
+            {
+              "name": "key",
+              "type": "RedisKey"
+            },
+            {
+              "name": "error",
+              "type": "double"
+            },
+            {
+              "name": "probability",
+              "type": "double"
+            },
+            {
+              "name": "cellSize",
+              "type": "int",
+              "description": "The number of bytes per cell (1, 2, 4, or 8)."
             }
           ],
           "returns": {
