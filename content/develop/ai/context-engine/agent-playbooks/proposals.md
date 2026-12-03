@@ -4,7 +4,7 @@ categories:
 - docs
 - develop
 - ai
-description: Review and publish proposals to add or update FAQs and skills in a playbook.
+description: Add or update FAQs and skills in a playbook.
 hideListLinks: true
 linktitle: Proposals
 title: Proposals
@@ -18,7 +18,12 @@ aliases:
 - /develop/ai/context-engine/agent-playbook/proposals/
 ---
 
-Use proposals to review suggested frequently asked questions (FAQs) and skills before publishing them. An `ADD` proposal creates an entry. An [UPDATE proposal](#update-an-existing-entry) appends a version to an existing entry. Both produce an unpublished version on acceptance.
+Use *proposals* to review suggested frequently asked questions (FAQs) and skills before publishing them.
+
+- Accepting an `ADD` proposal creates a new entry.
+- Accepting an [`UPDATE` proposal](#update-an-existing-entry) appends a version to an existing entry.
+
+Both actions produce an unpublished version. Publish it when you’re ready for agents to use it.
 
 Start with the FAQ walkthrough or [review a skill proposal](#review-skill-proposals). [Automatic extraction](#automate-proposal-generation) from Redis Agent Memory creates FAQ ADD proposals.
 
@@ -173,72 +178,70 @@ The accepted skill remains published. Use its returned entry identifier with the
 
 ## Update an existing entry
 
-For TypeScript, install the Playbooks SDK in your project.
-
-```bash
-npm install @redis-iris/agent-playbook@latest
-```
-
 ### Submit a complete candidate
 
-Choose an FAQ or skill in a test playbook. Set the entry ID and the version you edited.
+1. Choose one client for the walkthrough. If you use TypeScript, install the Playbooks SDK in your project.
 
-```bash
-export PLAYBOOK_ENTRY_ID='<entry-id>'
-export PLAYBOOK_BASED_ON_VERSION=1
-```
+    ```bash
+    npm install @redis-iris/agent-playbook@latest
+    ```
 
-The basis version records what you edited. You can still accept the proposal if a newer draft exists. The entry keeps its ID, key, and version history.
+1. Choose an FAQ or skill in a test playbook. Set its ID and the version you edited.
 
-For Python, TypeScript, and cURL, save the full authored content as `proposal-content.json`. For an FAQ, include the question, answer, and any intents, attributes, and metadata you want to retain.
+    ```bash
+    export PLAYBOOK_ENTRY_ID='<entry-id>'
+    export PLAYBOOK_BASED_ON_VERSION=1
+    ```
 
-```json
-{
-  "intents": ["Check when to contact support about a refund"],
-  "attributes": {"topic": "refund"},
-  "payload": {
-    "faq": {
-      "question": "What should I send support about a missing refund?",
-      "answer": "Send your order number and the date you requested the refund."
+    This basis version records where you started. You can accept the proposal even if the entry has a newer draft.
+
+1. Prepare the complete replacement. Include the intents, attributes, metadata, and skill files you want to retain. Omitted content is removed from the new version.
+
+    **CLI:** Set `PLAYBOOK_ENTRY_TYPE` to `faq` or `skill`. Point `PLAYBOOK_UPDATE_CANDIDATE` to an FAQ JSON file from `iris agent-playbooks faqs export` or to a complete skill directory.
+
+    **Python, TypeScript, or cURL:** Save the candidate as `proposal-content.json`. For an FAQ, include the question and answer. In Python, use a JSON object if you include `metadata`.
+
+    ```json
+    {
+      "intents": ["Check when to contact support about a refund"],
+      "attributes": {"topic": "refund"},
+      "payload": {
+        "faq": {
+          "question": "What should I send support about a missing refund?",
+          "answer": "Send your order number and the date you requested the refund."
+        }
+      }
     }
-  }
-}
-```
+    ```
 
-For a skill, [prepare the sample ZIP](/content/develop/ai/context-engine/agent-playbooks/manage-skills.md#prepare-a-skill-package), which includes the reply template you’ll review. Save the archive and its attributes in the candidate file.
+    For a skill, [prepare the sample ZIP](/content/develop/ai/context-engine/agent-playbooks/manage-skills.md#prepare-a-skill-package) and save it with its attributes. The sample includes the reply template you’ll inspect during review.
 
-```bash
-jq -n --rawfile package <(base64 < refund-support-reply.zip | tr -d '\n') '{
-  attributes: {topic: "refund"},
-  payload: {skillPackage: {packageBase64: $package}}
-}' > proposal-content.json
-```
+    ```bash
+    jq -n --rawfile package <(base64 < refund-support-reply.zip | tr -d '\n') '{
+      attributes: {topic: "refund"},
+      payload: {skillPackage: {packageBase64: $package}}
+    }' > proposal-content.json
+    ```
 
-The candidate is a full replacement. Omitted intents, attributes, metadata, and skill files are removed from the new version.
-
-In Python, pass `entry_id` and `based_on_version` to `propose_faq` or `propose_skill`. Use a JSON object if you include `metadata`. Use `playbook.client` to review, accept, and publish.
-
-For the CLI, set `PLAYBOOK_ENTRY_TYPE` to `faq` or `skill`. Set `PLAYBOOK_UPDATE_CANDIDATE` to a FAQ JSON file from `iris agent-playbooks faqs export` or a complete skill directory. `--update ENTRY` accepts a key or ID. If you omit `--based-on`, the CLI reads the latest version. Supply the entry ID and `--based-on` to submit without a lookup.
+1. Submit the proposal and save its ID and revision. In Python, pass `entry_id` and `based_on_version` to `propose_faq` or `propose_skill`. In the CLI, `--update` accepts an entry key or ID. If you omit `--based-on`, the CLI reads the latest version. Supply both the ID and `--based-on` to skip that lookup.
 
 {{< clients-example set="iris_playbook_proposals_update" step="playbook-update-submit" description="" lang_filter="Python (Iris),TypeScript (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
 
 ### Review and replace the candidate
 
-Compare the candidate with the basis version, the latest draft, and the published version. Save the complete corrected content as `proposal-content-reviewed.json`. For the CLI, set `PLAYBOOK_UPDATE_REVISED` to the revised FAQ file or skill directory.
-
-Replace the candidate with a key that has `write` permission. Keep the action, entry ID, basis version, and entry kind. The CLI reads the target from the stored proposal. Pass the proposal revision you reviewed as `expectedRevision`. If the service returns HTTP 412, review the current revision before retrying.
-
-Inspect the replacement before accepting it. For skills, use Python, TypeScript, or cURL to read the revised files. The sample checks the reply template against its digest.
+1. Compare the candidate with the basis version, the latest draft, and the published version. Save the complete corrected content as `proposal-content-reviewed.json`. For the CLI, point `PLAYBOOK_UPDATE_REVISED` to the revised FAQ file or skill directory.
+1. Replace the candidate using a key with `write` permission. Keep its action, entry ID, basis version, and entry kind. The CLI reads the stored target. Pass the proposal revision you reviewed as `expectedRevision`. If you receive HTTP 412, review the current revision before retrying.
+1. Inspect the replacement before accepting it. For skills, use Python, TypeScript, or cURL to read the files for that revision. The example verifies the reply template’s digest before displaying it.
 
 {{< clients-example set="iris_playbook_proposals_update" step="playbook-update-review" description="" lang_filter="Python (Iris),TypeScript (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
 
 ### Accept and publish the new version
 
-Accept the reviewed revision to append an unpublished version. If you lose the response, repeat acceptance with the same proposal ID and revision to recover the receipt. Acceptance fails if the entry was deleted before the write. Read the version in the receipt before publishing it.
+1. Accept the reviewed revision. This appends an unpublished version to the same entry, preserving its ID, key, and history. If you lose the response, repeat acceptance with the same proposal ID and revision to recover the receipt. Acceptance fails if the entry was deleted before the write.
 
 {{< clients-example set="iris_playbook_proposals_update" step="playbook-update-accept" description="" lang_filter="Python (Iris),TypeScript (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
 
-Use the entry identifier and version from `result.versionCreated` to publish with a key that has `publish` permission. Acceptance leaves the current publication in place.
+2. Review the version identified by `result.versionCreated`. When you’re ready to make it available to agents, publish that exact entry ID and version with a key that has `publish` permission.
 
 {{< clients-example set="iris_playbook_proposals_update" step="playbook-update-publish" description="" lang_filter="Python (Iris),TypeScript (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
 
