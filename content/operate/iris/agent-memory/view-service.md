@@ -21,12 +21,10 @@ This page lists all Agent Memory services associated with your account, with eac
 Select your Agent Memory service from the list to view the service's details. The service's page has these tabs:
 
 - [**Configuration**](#configuration-tab): view and edit the service's settings, connect an agent, and flush or delete the service.
-- **MemoryETL**: extract long-term memories from documents you upload. This tab has a **Beta** badge.
+- Use [**MemoryETL**](#memoryetl-tab) to extract long-term memories from documents you upload. This tab has a **Beta** badge.
 - [**API explorer**](#api-explorer-tab): try Agent Memory API requests against the service.
-- **Memory Inspector**: browse the service's sessions and search its long-term memories.
+- Use [**Memory Inspector**](#memory-inspector-tab) to browse the service's sessions and search its long-term memories.
 - [**Metrics**](#metrics-tab): view latency and token usage.
-
-<!-- TODO: MemoryETL and Memory Inspector need their own coverage. -->
 
 Which tabs, sections, and buttons you see depends on your permissions. For example, **Edit**, **Flush**, **Delete**, **Create API key**, **Metrics**, and **Memory Inspector** each need a specific permission.
 <!-- TODO: document which Redis Cloud roles grant each Agent Memory permission. -->
@@ -82,7 +80,17 @@ The **Memory configuration** section shows the time-to-live (TTL) for memory sto
 | **Summarize after (messages)** | The number of messages a session can hold before older messages are summarized. Shown only when automatic summarization is enabled. _(Editable)_ |
 | **Keep most recent (messages)** | The number of most recent messages that are always kept in full and never summarized. Shown only when automatic summarization is enabled. _(Editable)_ |
 
-Under **Long-Term Memory**, turn off **Background extraction** to pause all automatic session extraction. Turn off **Built-in extraction** to pause only built-in extraction and keep enabled custom types running. The console preserves your extraction settings while extraction is paused. Automatic summarization, direct writes, and MemoryETL continue under their own settings.
+#### Session extraction and recaps
+
+In **Edit**, use the controls under **Long-term memory** to choose what the service saves from sessions.
+
+| Setting | What it does |
+| ------- | ------------ |
+| **Background extraction** | Runs automatic extraction from sessions. Turn it off to pause built-in extraction, custom session extraction, and updates to long-term session recaps. The service keeps the settings for each. |
+| **Built-in extraction** | Extracts built-in memory types from sessions. Turn it off to run only the custom types and session recaps you have enabled. |
+| **Store session summaries in long-term memory** | Saves an updated, searchable recap of each session. To change this setting, turn on **Background extraction**. |
+
+Automatic summarization within the session, direct writes to long-term memory, and MemoryETL continue under their own settings. See [Store searchable session recaps](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#store-searchable-session-recaps).
 
 ### AI model and credentials {#ai-model-and-credentials}
 
@@ -166,13 +174,35 @@ To delete your Agent Memory service:
 
 Deleting the Agent Memory service is permanent and cannot be undone.
 
+## MemoryETL tab
+
+Use **MemoryETL** to extract structured long-term memories from a text or Markdown document. The extractor uses a custom memory type to decide which fields to save. An operator can configure an extractor in the console, then an application can [submit documents to it through the API](/content/develop/ai/context-engine/agent-memory/memory-etl.md#submit-and-track-a-document).
+
+1. In **Configuration**, add a [custom memory type](#custom-memory-types) to define what to extract.
+1. In **MemoryETL**, under **Document Extractors**, select **New extractor**. Enter a **Name** and select the **Memory type**. To route the resulting memories to a namespace, set **Destination namespace**.
+1. Use the memory type's extraction prompt, or turn on **Customize extraction prompt for documents** and enter a prompt for this extractor. Select **Save**.
+1. Under **Documents**, select **Upload document**. Select the **Extractor** and fill in **Document ID**, **Revision**, **Owner**, and **Media type**. Select **Choose file**, then **Upload**.
+1. Select the document in **Documents** to check processing status. When results are available, select a memory in the job details to inspect it.
+
+Use the same **Document ID** and a higher **Revision** when you submit an updated document. Use the authenticated memory owner ID as **Owner** so your application can find the document's memories. See [Extract memories from documents with MemoryETL](/content/develop/ai/context-engine/agent-memory/memory-etl.md) for how revisions and partial results work.
+
+The console keeps recent jobs while the page is open. Copy the ingestion ID from the job details. To check a job again later, enter the ID under **Documents** and select **Open job**. You can also open jobs your application submitted.
+
 ## API explorer tab
 
 The **API explorer** tab lets you try Agent Memory API requests against your service from the console.
 
+## Memory Inspector tab
+
+Use **Memory Inspector** to see what your service received and what it saved. To open the tab, you need the Redis Cloud permission `agent_memory_token_update`.
+
+1. Select **Sessions** to browse conversations or **Long-term memories** to browse saved memories.
+1. To narrow the results, enter an **Owner ID**, select a **Namespace**, or both. For long-term memories, you can also filter by **Session ID** or **Memory type**, or enter **Search text**.
+1. Select **Browse**, then select a row to open its details. In a memory's details, select **Open source session** when available to inspect the conversation it came from.
+
 ## Metrics tab
 
-The **Metrics** tab shows performance and usage data for your Agent Memory service. Choose a period of an hour, a day, a week, 30 days, or 90 days.
+The **Metrics** tab shows performance and usage data for your Agent Memory service. Choose **Hour**, **Day**, or **Week**. The screenshots show sample data.
 
 The **API & reliability** view shows the following:
 
@@ -183,7 +213,11 @@ The **API & reliability** view shows the following:
 
 The view also shows **Latency by phase**, with charts for **Retrieval latency**, **Embedding latency**, and **Generation latency**. Some services don't report phase latency.
 
+![API and reliability charts for short-term memory, long-term memory, and latency by phase.](/images/rc/agent-memory-metrics-api-reliability.png)
+
 The **Token consumption** view shows how many large language model (LLM) and embedding tokens the service used, with a breakdown by feature, such as extraction and session summaries. Select **Export** to download the data as a comma-separated values (CSV) file.
+
+![Token consumption charts with the Export button, token totals, and usage by feature.](/images/rc/agent-memory-metrics-token-consumption.png)
 
 To open the **Metrics** tab, you need the Redis Cloud permission `agent_memory_metrics_get`. Self-managed deployments use their own observability stack.
 
