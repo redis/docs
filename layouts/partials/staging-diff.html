@@ -16,6 +16,10 @@
   With it, the script can warn on a page that changed on the live site after
   that date: the branch doesn't have those changes, so they would look like
   changes the branch made. It is optional; without it there is no warning.
+
+  data-pages is the address of the list of pages that the branch changes (see
+  staging-diff-pages.html). With it, the bar has buttons that go to the next
+  and the previous changed page. It is optional too.
 */ -}}
 {{- if in site.BaseURL "/docs/staging/" -}}
   {{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
@@ -24,5 +28,5 @@
     {{- $v = merge $v (dict . (substr (md5 (os.ReadFile (print "static/" .))) 0 10)) -}}
   {{- end }}
 <link rel="stylesheet" href="{{ "css/staging-diff.css" | relURL }}?v={{ index $v "css/staging-diff.css" }}">
-<script src="{{ "js/staging-diff.js" | relURL }}?v={{ index $v "js/staging-diff.js" }}"{{ with site.Params.stagingbase }} data-base="{{ . }}"{{ end }}></script>
+<script src="{{ "js/staging-diff.js" | relURL }}?v={{ index $v "js/staging-diff.js" }}"{{ with site.Params.stagingbase }} data-base="{{ . }}"{{ end }}{{ with partial "staging-diff-pages.html" . }} data-pages="{{ . }}"{{ end }}></script>
 {{- end -}}

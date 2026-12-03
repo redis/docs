@@ -147,6 +147,15 @@ jobs:
         if [[ "$hugo_root_path" == docs/staging/* ]]; then
           if merge_base=$(git merge-base HEAD origin/main); then
             export HUGO_PARAMS_STAGINGBASE="$(git show -s --format=%cI "$merge_base")"
+
+            # List the pages that this branch changes. With the list, the bar
+            # on a staging page has buttons that go to the next and the
+            # previous changed page (layouts/partials/staging-diff-pages.html
+            # reads the file). The folders of the older versions are already
+            # removed, so the list holds only pages that this build has. If
+            # the script fails there is no file, and the bar has no page
+            # buttons.
+            python3 build/staging_changed_pages.py "$merge_base" > staging-changed-pages || rm -f staging-changed-pages
           fi
         fi
 

@@ -4,7 +4,7 @@
 
 PRs are merged to the `main` branch of this repo. Merging to `main` automatically builds and publishes your changes to the live docs site (under `/latest`) — there is no separate manual publish step, so allow a little time for the build and CDN cache to refresh after your PR is merged.
 Before your PR is merged, you can preview your changes on a per-branch staging URL; the docs team's bot posts the staging links as a comment on your PR.
-Each staging page marks what your branch changes compared with the live page, and opens on the first change. Use the bar at the bottom of the page to step through the changes, or to see the page before and after them.
+Each staging page marks what your branch changes compared with the live page, and opens on the first change. Use the bar at the bottom of the page to step through the changes, or to see the page before and after them. If your branch changes more than one page, the bar also goes to the next and the previous changed page, and the bot's comment has one link that opens the first of them.
 
 ## Site template files and folders
 
