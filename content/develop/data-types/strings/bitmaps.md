@@ -415,7 +415,7 @@ OK
 {{< /clients-example >}}
 
 > [!NOTE]
-> The C# example uses `StringBitPositions` from `StackExchange.Redis` v3.5.0 and later. This method is experimental (diagnostic `SER011`) and might change. Pass `false` for the `bit` argument to list clear bits, as `ZEROS` does.
+> The C# example uses `StringBitPositions` from `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. This method is experimental (diagnostic `SER011`) and might change. Pass `false` for the `bit` argument to list clear bits, as `ZEROS` does.
 
 Both set-bit and clear-bit enumeration stay within the value's logical length.
 Missing keys, empty values, and empty ranges return empty arrays.

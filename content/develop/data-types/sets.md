@@ -224,7 +224,7 @@ The following examples use a set of reserved bikes, where each reservation expir
 Because the members expire, each example recreates the `bikes:reserved` set first so that it runs on its own.
 
 > [!NOTE]
-> The C# examples use the set member expiration methods in `StackExchange.Redis` v3.5.0 and later. These methods are experimental (diagnostic `SER011`) and might change. `SetMemberGetTimeToLive` and `SetMemberGetExpireDateTime` return milliseconds, so their values differ from the seconds that `STTL` and `SEXPIRETIME` return.
+> The C# examples use the set member expiration methods in `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. These methods are experimental (diagnostic `SER011`) and might change. `SetMemberGetTimeToLive` and `SetMemberGetExpireDateTime` return milliseconds, so their values differ from the seconds that `STTL` and `SEXPIRETIME` return.
 
 Add two members with a TTL of 15 minutes, add a third member with no expiration, and then retrieve the remaining TTL of each member:
 

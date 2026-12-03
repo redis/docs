@@ -207,7 +207,7 @@ while writers continue updating the source:
 {{< /clients-example >}}
 
 > [!NOTE]
-> The C# example uses `SortedSetMoveByScore` from `StackExchange.Redis` v3.5.0 and later. This method is experimental (diagnostic `SER011`) and might change. It uses `Exclude.Stop` where the command uses `(`.
+> The C# example uses `SortedSetMoveByScore` from `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. This method is experimental (diagnostic `SER011`) and might change. It uses `Exclude.Stop` where the command uses `(`.
 
 The `(` makes the cutoff exclusive. Members are selected in ascending score
 order, with lexicographical ordering for ties. All three move commands return
