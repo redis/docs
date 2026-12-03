@@ -119,7 +119,7 @@ Each intent is a name and the example phrases that should match it. The Router m
 
 1. Select **Create intent**.
 
-To check how the Router classifies a request, enter it under **Try a query** on the **Intents** tab and select **Match**. The console lists the matching intents with their scores, best first.
+To check how the Router classifies a request, enter it under **Try a query** on the **Intents** tab and select **Match**. The console lists the matching intents, best first, with each one's score and the example closest to the request.
 
 ## Next steps
 
