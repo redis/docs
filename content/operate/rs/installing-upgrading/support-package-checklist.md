@@ -10,7 +10,7 @@ linkTitle: Support package checklist
 weight: 75
 ---
 > [!WARNING] Demo page
-> This page is made up. It shows what a staging page looks like when a branch adds a page, and it isn't part of the Redis docs. The bar at the bottom of the window says that the page is new. The arrows beside **Page 2 of 5** go to the previous and the next page that the branch changes.
+> This page is made up. It shows what a staging page looks like when a branch adds a page, and it isn't part of the Redis docs. The bar at the bottom of the window says that the page is new. The yellow arrows beside the page number go to the previous and the next page that the branch changes.
 
 Check the following before you create a support package:
 
