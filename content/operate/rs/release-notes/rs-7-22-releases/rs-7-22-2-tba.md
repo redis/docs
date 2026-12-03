@@ -6,7 +6,7 @@ categories:
 - operate
 - rs
 compatibleOSSVersion: Redis 7.4.3, 7.2.7, 6.2.13
-description: Security fix for CVE-2026-39821. Bug fix for Active-Active database resharding. Internal fixes and improvements.
+description: Security fix for CVE-2026-39821. Bug fixes for Active-Active database resharding and for the discovery service after node restarts. Internal fixes and improvements.
 linkTitle: 7.22.2-TBA (December 2026)
 weight: 73
 ---
@@ -19,7 +19,7 @@ This version offers:
 
 - Security fix for CVE-2026-39821
 
-- Bug fix for Active-Active database resharding
+- Bug fixes for Active-Active database resharding and for the discovery service after node restarts
 
 - Internal fixes and improvements
 
@@ -48,6 +48,8 @@ The following table shows which Redis modules are compatible with each Redis dat
 ### Resolved issues
 
 - RS167349: Fixed an issue where a replica shard of an Active-Active database could crash during resharding.
+
+- RS176407: Fixed an issue where the discovery service on a node could stop returning database endpoints after the node's services restarted.
 
 ## Version changes
 
