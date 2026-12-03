@@ -201,6 +201,45 @@ public class SortedSetExample
         Assert.Equal(200, res20);
         //REMOVE_END
         //STEP_END
+
+        //STEP_START zmove
+        db.KeyDelete(["bookmarks:{user:42}", "batch:{user:42}:001"]);
+
+        long res21 = db.SortedSetAdd("bookmarks:{user:42}", [
+            new("page:1", 1699990000),
+            new("page:2", 1699995000),
+            new("page:3", 1700000500)
+        ]);
+        Console.WriteLine(res21); // >>> 3
+
+#pragma warning disable SER011 // Experimental in StackExchange.Redis 3.5.0
+        // Exclude.Stop makes the upper bound exclusive, like "(1700000000" in redis-cli.
+        SortedSetEntry[] res22 = db.SortedSetMoveByScore(
+            "bookmarks:{user:42}",
+            "batch:{user:42}:001",
+            double.NegativeInfinity,
+            1700000000,
+            Exclude.Stop,
+            count: 500);
+        Console.WriteLine(string.Join(", ", res22)); // >>> page:1: 1699990000, page:2: 1699995000
+
+        SortedSetEntry[] res23 = db.SortedSetRangeByRankWithScores("bookmarks:{user:42}", 0, -1);
+        Console.WriteLine(string.Join(", ", res23)); // >>> page:3: 1700000500
+
+        SortedSetEntry[] res24 = db.SortedSetRangeByRankWithScores("batch:{user:42}:001", 0, -1);
+        Console.WriteLine(string.Join(", ", res24)); // >>> page:1: 1699990000, page:2: 1699995000
+        //REMOVE_START
+        Assert.Equal(3, res21);
+        Assert.NotNull(res22);
+        Assert.Equal(2, res22.Length);
+        Assert.Equal("page:1", (string)res22[0].Element);
+        Assert.Equal("page:2", (string)res22[1].Element);
+        Assert.Single(res23);
+        Assert.Equal("page:3", (string)res23[0].Element);
+        Assert.Equal(2, res24.Length);
+        db.KeyDelete(["bookmarks:{user:42}", "batch:{user:42}:001"]);
+        //REMOVE_END
+        //STEP_END
         //HIDE_START
     }
 }

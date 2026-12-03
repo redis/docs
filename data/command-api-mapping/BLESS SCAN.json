@@ -158,6 +158,88 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "BlessedKeys(BlessFlags bless, int database = -1, int pageSize = 250, long cursor = 0, int pageOffset = 0, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "bless",
+            "type": "BlessFlags",
+            "description": "The flag to filter by."
+          },
+          {
+            "name": "database",
+            "type": "int",
+            "description": "The database ID."
+          },
+          {
+            "name": "pageSize",
+            "type": "int",
+            "description": "The page size to iterate by."
+          },
+          {
+            "name": "cursor",
+            "type": "long",
+            "description": "The cursor position to resume at."
+          },
+          {
+            "name": "pageOffset",
+            "type": "int",
+            "description": "The page offset to start at."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The command flags to use."
+          }
+        ],
+        "returns": {
+          "type": "IEnumerable<RedisKey>",
+          "description": "An enumeration of blessed redis keys; the order is unspecified, and a key may be reported more than once."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "BlessedKeysAsync(BlessFlags bless, int database = -1, int pageSize = 250, long cursor = 0, int pageOffset = 0, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "bless",
+            "type": "BlessFlags",
+            "description": "The flag to filter by."
+          },
+          {
+            "name": "database",
+            "type": "int",
+            "description": "The database ID."
+          },
+          {
+            "name": "pageSize",
+            "type": "int",
+            "description": "The page size to iterate by."
+          },
+          {
+            "name": "cursor",
+            "type": "long",
+            "description": "The cursor position to resume at."
+          },
+          {
+            "name": "pageOffset",
+            "type": "int",
+            "description": "The page offset to start at."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The command flags to use."
+          }
+        ],
+        "returns": {
+          "type": "IAsyncEnumerable<RedisKey>",
+          "description": "An enumeration of blessed redis keys; the order is unspecified, and a key may be reported more than once."
+        }
+      }
     ]
   }
 }

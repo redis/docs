@@ -186,7 +186,7 @@ highest-scoring members to become available.
 For example, a consumer can claim up to 500 bookmarks updated before a cutoff
 while writers continue updating the source:
 
-{{< clients-example set="ss_tutorial" step="zmove" lang_filter="PHP,Java-Sync" description="Move a score range: Use ZMOVE with BYSCORE to atomically claim a batch of members from one sorted set into another when you need to process them without losing concurrent updates" difficulty="intermediate" buildsUpon="zadd" >}}
+{{< clients-example set="ss_tutorial" step="zmove" lang_filter="PHP,Java-Sync,C#-Sync (SE.Redis)" description="Move a score range: Use ZMOVE with BYSCORE to atomically claim a batch of members from one sorted set into another when you need to process them without losing concurrent updates" difficulty="intermediate" buildsUpon="zadd" >}}
 > DEL bookmarks:{user:42} batch:{user:42}:001
 (integer) 0
 > ZADD bookmarks:{user:42} 1699990000 page:1 1699995000 page:2 1700000500 page:3
@@ -205,6 +205,9 @@ while writers continue updating the source:
 3) "page:2"
 4) "1699995000"
 {{< /clients-example >}}
+
+> [!NOTE]
+> The C# example uses `SortedSetMoveByScore` from `StackExchange.Redis` v3.5.0 and later. This method is experimental (diagnostic `SER011`) and might change. It uses `Exclude.Stop` where the command uses `(`.
 
 The `(` makes the cutoff exclusive. Members are selected in ascending score
 order, with lexicographical ordering for ties. All three move commands return

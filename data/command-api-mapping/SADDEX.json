@@ -273,6 +273,146 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SetAdd(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "value",
+            "type": "RedisValue",
+            "description": "The value to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "bool",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+        }
+      },
+      {
+        "signature": "SetAdd(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "values",
+            "type": "RedisValue[]",
+            "description": "The values to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "bool",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SetAddAsync(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "value",
+            "type": "RedisValue",
+            "description": "The value to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<bool>",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+        }
+      },
+      {
+        "signature": "SetAddAsync(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "values",
+            "type": "RedisValue[]",
+            "description": "The values to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<bool>",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+        }
+      }
     ]
   }
 }

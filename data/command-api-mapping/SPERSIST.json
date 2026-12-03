@@ -149,6 +149,58 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SetMemberPersist(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to remove the expiration of."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "PersistResult[]",
+          "description": "An array with, per member and in order, the result of the operation: 1: Expiration time was removed; -1: Member has no associated expiration time; -2: No such member exists."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SetMemberPersistAsync(RedisKey key, RedisValue[] members, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to remove the expiration of."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<PersistResult[]>",
+          "description": "An array with, per member and in order, the result of the operation: 1: Expiration time was removed; -1: Member has no associated expiration time; -2: No such member exists."
+        }
+      }
     ]
   }
 }

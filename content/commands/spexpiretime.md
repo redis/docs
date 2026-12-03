@@ -82,7 +82,7 @@ The set members to retrieve the expiration time for. `nummembers` is the number 
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="spexpiretime" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Expiration timestamp in milliseconds: Read the Unix time in milliseconds at which set members expire using SPEXPIRETIME" difficulty="beginner" >}}
+{{< clients-example set="cmds_set_expiration" step="spexpiretime" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Expiration timestamp in milliseconds: Read the Unix time in milliseconds at which set members expire using SPEXPIRETIME" difficulty="beginner" >}}
 > SADD myset member1 member2
 (integer) 2
 > SPEXPIRE myset 300000 MEMBERS 1 member1
