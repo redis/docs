@@ -171,17 +171,17 @@ positive integer. Zero and negative counts return
 
 Move the available members without waiting for a full batch:
 
-{{% redis-cli %}}
-redis> ZADD ready:{example} 1 first 2 second
+{{< clients-example set="cmds_zmove" step="bzmove" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Blocking move: Use BZMOVE to move available members between sorted sets, waiting up to a timeout when the source is empty" difficulty="intermediate" >}}
+> ZADD ready:{example} 1 first 2 second
 (integer) 2
-redis> BZMOVE ready:{example} processing:{example} MIN 1 COUNT 3
+> BZMOVE ready:{example} processing:{example} MIN 1 COUNT 3
 1) 1) "first"
    2) "1"
 2) 1) "second"
    2) "2"
-redis> BZMOVE ready:{example} processing:{example} MIN 0 COUNT 0
+> BZMOVE ready:{example} processing:{example} MIN 0 COUNT 0
 (error) ERR count should be greater than 0
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 To wait for a producer, run the following command when `ready:{queue}` does
 not exist:

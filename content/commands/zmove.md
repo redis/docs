@@ -174,47 +174,47 @@ any members are moved. There is no offset argument.
 
 Move one member while preserving unrelated destination members:
 
-{{% redis-cli %}}
-redis> ZADD scores:{example} 1 one 2 two 3 three
+{{< clients-example set="cmds_zmove" step="zmove" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Move members between sorted sets: Use ZMOVE with MIN or MAX to atomically move the lowest- or highest-scoring members to another sorted set, keeping their scores" difficulty="intermediate" >}}
+> ZADD scores:{example} 1 one 2 two 3 three
 (integer) 3
-redis> ZADD moved:{example} 99 one 100 retained
+> ZADD moved:{example} 99 one 100 retained
 (integer) 2
-redis> ZMOVE scores:{example} moved:{example} MIN
+> ZMOVE scores:{example} moved:{example} MIN
 1) 1) "one"
    2) "1"
-redis> ZMOVE scores:{example} moved:{example} MAX
+> ZMOVE scores:{example} moved:{example} MAX
 1) 1) "three"
    2) "3"
-redis> ZRANGE moved:{example} 0 -1 WITHSCORES
+> ZRANGE moved:{example} 0 -1 WITHSCORES
 1) "one"
 2) "1"
 3) "three"
 4) "3"
 5) "retained"
 6) "100"
-redis> ZMOVE scores:{example} moved:{example} MIN COUNT 0
+> ZMOVE scores:{example} moved:{example} MIN COUNT 0
 (error) ERR count should be greater than 0
-redis> ZRANGE scores:{example} 0 -1 WITHSCORES
+> ZRANGE scores:{example} 0 -1 WITHSCORES
 1) "two"
 2) "2"
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 Claim a bounded batch with scores strictly less than a cutoff:
 
-{{% redis-cli %}}
-redis> ZADD bookmarks:{user:42} 1699999998 bookmark:a 1699999999 bookmark:b 1700000000 bookmark:c
+{{< clients-example set="cmds_zmove" step="zmove_byscore" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Claim a batch: Use ZMOVE with BYSCORE and COUNT to move members below a score cutoff, returning null when nothing matches" difficulty="intermediate" >}}
+> ZADD bookmarks:{user:42} 1699999998 bookmark:a 1699999999 bookmark:b 1700000000 bookmark:c
 (integer) 3
-redis> ZMOVE bookmarks:{user:42} batch:{user:42}:001 BYSCORE -inf (1700000000 COUNT 500
+> ZMOVE bookmarks:{user:42} batch:{user:42}:001 BYSCORE -inf (1700000000 COUNT 500
 1) 1) "bookmark:a"
    2) "1699999998"
 2) 1) "bookmark:b"
    2) "1699999999"
-redis> ZRANGE bookmarks:{user:42} 0 -1 WITHSCORES
+> ZRANGE bookmarks:{user:42} 0 -1 WITHSCORES
 1) "bookmark:c"
 2) "1700000000"
-redis> ZMOVE bookmarks:{user:42} batch:{user:42}:002 BYSCORE -inf (1700000000 COUNT 500
+> ZMOVE bookmarks:{user:42} batch:{user:42}:002 BYSCORE -inf (1700000000 COUNT 500
 (nil)
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 ## Claim a batch for processing
 

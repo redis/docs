@@ -168,47 +168,47 @@ in `source` can move, whether or not it exists in `destination`.
 
 Move a named member, skipping missing names and duplicates:
 
-{{% redis-cli %}}
-redis> ZADD source:{example} 1 one 2 two
+{{< clients-example set="cmds_zmove" step="zmovemember" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Move named members: Use ZMOVEMEMBER to move specific members between sorted sets, skipping missing and duplicate names" difficulty="intermediate" >}}
+> ZADD source:{example} 1 one 2 two
 (integer) 2
-redis> ZADD destination:{example} 99 two 100 retained
+> ZADD destination:{example} 99 two 100 retained
 (integer) 2
-redis> ZMOVEMEMBER source:{example} destination:{example} MEMBERS 3 missing two two
+> ZMOVEMEMBER source:{example} destination:{example} MEMBERS 3 missing two two
 1) 1) "two"
    2) "2"
-redis> ZRANGE source:{example} 0 -1 WITHSCORES
+> ZRANGE source:{example} 0 -1 WITHSCORES
 1) "one"
 2) "1"
-redis> ZRANGE destination:{example} 0 -1 WITHSCORES
+> ZRANGE destination:{example} 0 -1 WITHSCORES
 1) "two"
 2) "2"
 3) "retained"
 4) "100"
-redis> ZMOVEMEMBER source:{example} destination:{example} MEMBERS 1 missing
+> ZMOVEMEMBER source:{example} destination:{example} MEMBERS 1 missing
 (nil)
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 Condition moves on destination membership:
 
-{{% redis-cli %}}
-redis> ZADD source:{conditional} 1 existing 2 new
+{{< clients-example set="cmds_zmove" step="zmovemember_cond" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Conditional move: Use ZMOVEMEMBER with NX or XX to move members only when they are missing from, or already in, the destination" difficulty="intermediate" >}}
+> ZADD source:{conditional} 1 existing 2 new
 (integer) 2
-redis> ZADD destination:{conditional} 99 existing
+> ZADD destination:{conditional} 99 existing
 (integer) 1
-redis> ZMOVEMEMBER source:{conditional} destination:{conditional} NX MEMBERS 2 existing new
+> ZMOVEMEMBER source:{conditional} destination:{conditional} NX MEMBERS 2 existing new
 1) 1) "new"
    2) "2"
-redis> ZSCORE source:{conditional} existing
+> ZSCORE source:{conditional} existing
 "1"
-redis> ZMOVEMEMBER source:{conditional} destination:{conditional} MEMBERS 1 existing XX
+> ZMOVEMEMBER source:{conditional} destination:{conditional} MEMBERS 1 existing XX
 1) 1) "existing"
    2) "1"
-redis> ZRANGE destination:{conditional} 0 -1 WITHSCORES
+> ZRANGE destination:{conditional} 0 -1 WITHSCORES
 1) "existing"
 2) "1"
 3) "new"
 4) "2"
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 Use option names as literal members by including them in the counted list:
 
