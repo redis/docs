@@ -77,11 +77,22 @@ def calls(page):
     return [dict(ATTRS.findall(body)) for body in CALLS.findall(source)]
 
 
+def walkthrough_calls(page):
+    steps = calls(page)
+    if page == "proposals":
+        # Exercise the optional dismiss/restore path while the reviewed FAQ is open.
+        trash = next(item for item in steps if item["step"] == "playbook-proposal-trash")
+        steps.remove(trash)
+        review = next(i for i, item in enumerate(steps) if item["step"] == "playbook-proposal-final-review")
+        steps.insert(review, trash)
+    return steps
+
+
 def blocks(page):
     """Collect the Python and cURL steps published in each walkthrough."""
     result = []
     seen = set()
-    for attrs in calls(page):
+    for attrs in walkthrough_calls(page):
         if attrs["set"] == UPDATE_SET:
             continue
         if not {CLIENTS["py"], CLIENTS["sh"]}.issubset(attrs.get("lang_filter", "").split(",")):
@@ -117,7 +128,7 @@ def full_examples():
 
 
 def cli_script(page):
-    selected = [attrs for attrs in calls(page)
+    selected = [attrs for attrs in walkthrough_calls(page)
                 if "CLI (Iris)" in attrs.get("lang_filter", "").split(",")
                 and attrs["set"] != UPDATE_SET
                 and not attrs["set"].endswith(("_delete", "_withdraw"))]
