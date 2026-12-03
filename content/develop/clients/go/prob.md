@@ -174,6 +174,22 @@ large numbers of items. Use CMS objects to keep daily counts of
 items sold, accesses to individual web pages on your site, and
 other similar statistics.
 
+#### Choose a cell size and decrement counts
+
+From Redis 8.12 and go-redis 9.24.0, you can choose the size of each counter
+in a Count-min sketch. A smaller cell uses less memory but overflows at a
+lower count. To choose a size, pass the number of bytes (`1`, `2`, `4`, or `8`)
+to [`CMSInitByDimCellSize()`](/content/commands/cms.initbydim.md) or
+[`CMSInitByProbCellSize()`](/content/commands/cms.initbyprob.md). The default
+is `4`.
+[`CMSInfo()`](/content/commands/cms.info.md) returns the size in `CellSize`.
+
+[`CMSIncrBy()`](/content/commands/cms.incrby.md) also accepts negative
+increments, which lower a count:
+
+{{< clients-example set="cms_cell_size" step="cms_cell_size" lang_filter="Go" description="Cell size and negative increments: Create a Count-min sketch with 1-byte counters, read the size with CMSInfo(), and lower a count with a negative increment" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ### Quantiles
 
 A [quantile](https://en.wikipedia.org/wiki/Quantile) is the value
