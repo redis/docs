@@ -45,7 +45,7 @@ Get the RPM from the [Redis Download Center](https://redis.io/downloads/#Modules
 Before you install:
 
 - Set up an external, managed PostgreSQL database for production (evaluation can use a bundled container instead). See [PostgreSQL](#postgresql).
-- Generate a 32-byte credential encryption key. See [The credential encryption key](#the-credential-encryption-key).
+- Prepare the credential encryption keys. For the RPM, that's a 32-character `CREDENTIAL_ENCRYPTION_KEY`, and Radar creates the KEK. For Helm, create a 32-byte KEK file. See [Credential encryption keys](#credential-encryption-keys).
 - Decide if you need FIPS, since it's a separate build, not a setting you can change later. See [FIPS mode](#fips-mode).
 
 ### PostgreSQL
@@ -66,12 +66,21 @@ Reconnect the migration login after you change this setting, so its new session 
 
 Use `sslmode=require` or stricter to encrypt the connection. Radar passes your connection string through unchanged.
 
-### The credential encryption key
+### Credential encryption keys
 
-Radar encrypts the cluster credentials you supply. Each tenant gets its own data key, and all of those keys are wrapped by one key-encryption key (KEK) that you supply. The key must be **32 raw bytes**, not base64 or hex.
+Radar encrypts the cluster credentials you supply. Each tenant gets its own data key, and one key-encryption key (KEK) wraps all of those keys. The KEK is a file of exactly **32 raw bytes**, not base64 or hex, at the path set by `CREDENTIAL_KEK_PATH`.
+
+How the KEK is created depends on the install method:
+
+- **RPM**: Radar creates the KEK at `/var/lib/mcm/kek` the first time the services start. The API server and the worker share that file.
+- **Helm**: You create the KEK and store it in a Kubernetes secret. See [Install on Kubernetes with Helm](#install-on-kubernetes-with-helm).
+
+The RPM also requires `CREDENTIAL_ENCRYPTION_KEY` in `/etc/mcm/mcm.env`. This is a separate, older key, not the KEK: 32 characters of text that Radar uses as-is. The two settings are independent, and neither one overrides the other. A Helm install doesn't need `CREDENTIAL_ENCRYPTION_KEY`.
 
 > [!WARNING]
-> Back up the KEK alongside the database and store the two backups separately. Neither is usable without the other. Radar cannot decrypt stored credentials if the API server and the worker read different keys, or if a restored database is paired with the wrong key. It fails closed rather than losing them silently.
+> Back up the KEK alongside the database and store the two backups separately. Neither is usable without the other. On an RPM install, also back up `/etc/mcm/mcm.env`, which holds `CREDENTIAL_ENCRYPTION_KEY`. Radar cannot decrypt stored credentials if the API server and the worker read different keys, or if a restored database is paired with the wrong key. It fails closed rather than losing them silently.
+>
+> To restore an RPM install, put the original KEK file back at `CREDENTIAL_KEK_PATH`, owned by the `mcm` user with mode `0400`, before you start the services.
 
 ### FIPS mode
 
@@ -128,9 +137,11 @@ The RPM installs native binaries and needs no container runtime. It also install
    | Setting | Description |
    |---|---|
    | `DATABASE_URL` | Connection string for your PostgreSQL database, with runtime and migration privileges. |
-   | `CREDENTIAL_ENCRYPTION_KEY` | The credential encryption key. |
+   | `CREDENTIAL_ENCRYPTION_KEY` | Exactly 32 characters, used as-is. This is not the KEK. |
 
-   Radar refuses to start while the placeholder values are still in place. The file is owned by `root:mcm`, redacted from logs and diagnostics, and kept across upgrades and removal. Include it in your backup plan.
+   To generate a value, run `openssl rand -hex 16`. It prints 32 hexadecimal characters. Use those characters as the value, without decoding them.
+
+   Radar refuses to start while the placeholder values are still in place. The file is owned by `root:mcm`, redacted from logs and diagnostics, and kept across upgrades and removal. Include it and the KEK file in your backup plan.
 
    You may want to change these defaults.
 
@@ -220,7 +231,7 @@ The RPM installs native binaries and needs no container runtime. It also install
 
 ## Install on Kubernetes with Helm
 
-A production install has four parts you supply: the PostgreSQL connection, the credential encryption key, image pull access, and an external access path.
+A production install has four parts you supply: the PostgreSQL connection, the KEK, image pull access, and an external access path.
 
 Add the Redis Helm repository first. The commands below install from it.
 
@@ -253,7 +264,7 @@ To install from a chart package file instead, such as on a cluster with no inter
 
    <br>
 
-3. Create the credentials secret. Generate the credential encryption key as a file and load it with `--from-file`.
+3. Create the credentials secret. Generate the KEK as a file and load it with `--from-file`.
 
    ```bash
    head -c 32 /dev/urandom > kek.bin
