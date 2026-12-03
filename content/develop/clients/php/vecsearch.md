@@ -67,22 +67,8 @@ composer require codewithkyrian/transformers
 
 Import the following classes and function in your source file:
 
-```php
-<?php
-
-require 'vendor/autoload.php';
-
-// TransformersPHP
-use function Codewithkyrian\Transformers\Pipelines\pipeline;
-
-// Redis client and Redis Search classes.
-use Predis\Client;
-use Predis\Command\Argument\Search\CreateArguments;
-use Predis\Command\Argument\Search\SearchArguments;
-use Predis\Command\Argument\Search\SchemaFields\TextField;
-use Predis\Command\Argument\Search\SchemaFields\TagField;
-use Predis\Command\Argument\Search\SchemaFields\VectorField;
-```
+{{< clients-example set="home_query_vec" step="import" lang_filter="PHP" description="Foundational: Import required libraries for vector embeddings, Redis operations, and search functionality" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 ## Create a tokenizer instance
 
@@ -100,16 +86,8 @@ page for more information). In TransformersPHP v0.6.2, the `normalize: true`
 option has no effect. The `$embed()` function below calls `$extractor()` with
 mean pooling and then normalizes the vector itself:
 
-```php
-$extractor = pipeline('embeddings', 'Xenova/all-MiniLM-L6-v2');
-
-$embed = function (string $text) use ($extractor): array {
-    $emb = $extractor($text, pooling: 'mean')[0];
-    $norm = sqrt(array_sum(array_map(fn($x) => $x * $x, $emb)));
-
-    return array_map(fn($x) => $x / $norm, $emb);
-};
-```
+{{< clients-example set="home_query_vec" step="model" lang_filter="PHP" description="Foundational: Initialize a TransformersPHP pipeline and an embed function that generates normalized vector embeddings from text" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 ## Create the index
 
@@ -119,16 +97,8 @@ name `vector_idx`. (The
 call throws an exception if the index doesn't already exist, which is
 why you need the `try...catch` block.)
 
-```php
- $client = new Predis\Client([
-    'host' => 'localhost',
-    'port' => 6379,
-]);
-
-try {
-    $client->ftdropindex("vector_idx");
-} catch (Exception $e){}
-```
+{{< clients-example set="home_query_vec" step="connect" lang_filter="PHP" description="Foundational: Connect to a Redis server and clean up existing vector indexes" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 Next, create the index.
 The schema in the example below includes three fields: the text content to index, a
@@ -145,27 +115,8 @@ The `CreateArguments` parameter to [`ftcreate()`](/content/commands/ft.create.md
 specifies hash objects for storage and a prefix `doc:` that identifies the hash objects
 to index.
 
-```php
-$schema = [
-    new TextField("content"),
-    new TagField("genre"),
-    new VectorField(
-        "embedding",
-        "HNSW",
-        [
-            "TYPE", "FLOAT32",
-            "DIM", 384,
-            "DISTANCE_METRIC", "L2"
-        ]
-    )   
-];
-
-$client->ftcreate("vector_idx", $schema,
-    (new CreateArguments())
-        ->on('HASH')
-        ->prefix(["doc:"])
-);
-```
+{{< clients-example set="home_query_vec" step="create_index" lang_filter="PHP" description="Foundational: Create a vector search index for hash documents with HNSW algorithm and L2 distance metric" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 ### Compress vectors with SQ8
 
@@ -177,35 +128,8 @@ The training threshold is the number of vectors that the field
 keeps at full precision before Redis learns the quantization parameters.
 SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check this, so the server rejects other types when you create the index.
 
-```php
-$schema = [
-    new VectorField(
-        "embedding",
-        "HNSW",
-        [
-            "TYPE", "FLOAT32",
-            "DIM", 4,
-            "DISTANCE_METRIC", "COSINE",
-            "COMPRESSION", "SQ8",
-            "TRAINING_THRESHOLD", 1024
-        ]
-    )
-];
-
-$client->ftcreate("sq8_idx", $schema,
-    (new CreateArguments())
-        ->on('HASH')
-        ->prefix(["sq8:"])
-);
-
-// FT.INFO returns a flat list of names and values.
-$info = $client->ftinfo("sq8_idx");
-$field = $info[array_search("attributes", $info) + 1][0];
-echo $field[array_search("compression", $field) + 1], PHP_EOL;
-// >>> SQ8
-echo $field[array_search("training_threshold", $field) + 1], PHP_EOL;
-// >>> 1024
-```
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="PHP" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 ## Add data
 
@@ -227,34 +151,8 @@ the `float` array directly without first converting it to a binary
 string (see [Differences with JSON documents](#differences-with-json-documents)
 below).
 
-```php
-$content = "That is a very happy person";
-$emb = $embed($content);
-
-$client->hmset("doc:0",[
-    "content" => $content,
-    "genre" => "persons",
-    "embedding" => pack('g*', ...$emb)
-]);
-
-$content = "That is a happy dog";
-$emb = $embed($content);
-
-$client->hmset("doc:1",[
-    "content" => $content,
-    "genre" => "pets",
-    "embedding" => pack('g*', ...$emb)
-]);
-
-$content = "Today is a sunny day";
-$emb = $embed($content);
-
-$client->hmset("doc:2",[
-    "content" => $content,
-    "genre" => "weather",
-    "embedding" => pack('g*', ...$emb)
-]);
-```
+{{< clients-example set="home_query_vec" step="add_data" lang_filter="PHP" description="Foundational: Store hash documents with vector embeddings generated from text content" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 ### Bulk import with HIMPORT
 
@@ -272,27 +170,8 @@ its values, in the same order as the field names. Use a
 [pipeline](/content/develop/clients/php/transpipe.md) to send all the
 imports in one round trip:
 
-```php
-$docs = [
-    ["doc:0", "That is a very happy person", "persons"],
-    ["doc:1", "That is a happy dog", "pets"],
-    ["doc:2", "Today is a sunny day", "weather"],
-];
-
-$client->pipeline(function ($pipe) use ($docs, $embed) {
-    $pipe->himport('PREPARE', "doc", ["content", "genre", "embedding"]);
-
-    foreach ($docs as [$key, $content, $genre]) {
-        $emb = $embed($content);
-
-        $pipe->himport('SET', $key, "doc", [
-            $content,
-            $genre,
-            pack('g*', ...$emb)
-        ]);
-    }
-});
-```
+{{< clients-example set="home_query_vec" step="himport_data" lang_filter="PHP" description="Bulk ingestion: Import hash documents with vector embeddings as compact hashes using HIMPORT PREPARE and a pipeline of HIMPORT SET calls" difficulty="intermediate" buildsUpon="add_data" >}}
+{{< /clients-example >}}
 
 `HIMPORT SET` replaces any existing key, so running this code after the
 `hmset()` calls leaves you with the same three documents.
@@ -323,39 +202,8 @@ first element. The remaining elements are alternating pairs with the
 key of the returned document (for example, `doc:0`) first, followed by an array containing
 the fields you requested (again as alternating key-value pairs).
 
-```php
-$queryText = "That is a happy person";
-$queryEmb = $embed($queryText);
-
-$result = $client->ftsearch(
-    "vector_idx",
-    '*=>[KNN 3 @embedding $vec AS vector_distance]',
-    (new SearchArguments())
-        ->addReturn(1, "vector_distance")
-        ->dialect("2")
-        ->params([
-            "vec", pack('g*', ...$queryEmb)
-        ])
-        ->sortBy("vector_distance")
-);
-
-$numResults = $result[0];
-echo "Number of results: $numResults" . PHP_EOL;
-// >>> Number of results: 3
-
-for ($i = 1; $i < ($numResults * 2 + 1); $i += 2) {
-    $key = $result[$i];
-    echo "Key: $key" . PHP_EOL;
-    $fields = $result[$i + 1];
-    echo "Field: {$fields[0]}, Value: {$fields[1]}" . PHP_EOL; 
-}        
-// >>> Key: doc:0
-// >>> Field: vector_distance, Value: 0.133717402816
-// >>> Key: doc:1
-// >>> Field: vector_distance, Value: 0.621603608131
-// >>> Key: doc:2
-// >>> Field: vector_distance, Value: 1.46157670021
-```
+{{< clients-example set="home_query_vec" step="query" lang_filter="PHP" description="Vector similarity search: Find semantically similar documents by comparing query embeddings with indexed vectors using L2 distance" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 Assuming you have added the code from the steps above to your source file,
 it is now ready to run, but note that it may take a while to complete when
@@ -394,32 +242,8 @@ every query. Also, you must specify `JSON` with the `on()` option when you creat
 The code below shows these differences, but the index is otherwise very similar to
 the one created previously for hashes:
 
-```php
-try {
-    $client->ftdropindex("vector_json_idx");
-} catch (Exception $e){}
-
-$jsonSchema = [
-    new TextField("$.content", "content"),
-    new TagField("$.genre", "genre"),
-    new VectorField(
-        "$.embedding",
-        "HNSW",
-        [
-            "TYPE", "FLOAT32",
-            "DIM", 384,
-            "DISTANCE_METRIC", "L2"
-        ],
-        "embedding",
-    )   
-];
-
-$client->ftcreate("vector_json_idx", $jsonSchema,
-    (new CreateArguments())
-        ->on('JSON')
-        ->prefix(["jdoc:"])
-);
-```
+{{< clients-example set="home_query_vec" step="json_index" lang_filter="PHP" description="Foundational: Create a vector search index for JSON documents with JSON paths and field aliases" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 Use [`jsonset()`](/content/commands/json.set.md) to add the data
 instead of [`hmset()`](/content/commands/hset.md). The arrays
@@ -433,49 +257,8 @@ specified using arrays instead of binary strings. Add the
 embedding as an array field without using the `pack()` function as you
 would with a hash.
 
-```php
-$content = "That is a very happy person";
-$emb = $embed($content);
-
-$client->jsonset("jdoc:0", "$",
-    json_encode(
-        [
-            "content" => $content,
-            "genre" => "persons",
-            "embedding" => $emb
-        ],
-        JSON_THROW_ON_ERROR
-    )
-);
-
-$content = "That is a happy dog";
-$emb = $embed($content);
-
-$client->jsonset("jdoc:1","$", 
-    json_encode(
-        [
-            "content" => $content,
-            "genre" => "pets",
-            "embedding" => $emb
-        ],
-        JSON_THROW_ON_ERROR
-    )
-);
-
-$content = "Today is a sunny day";
-$emb = $embed($content);
-
-$client->jsonset("jdoc:2", "$",
-    json_encode(
-        [
-            "content" => $content,
-            "genre" => "weather",
-            "embedding" => $emb
-        ],
-        JSON_THROW_ON_ERROR
-    )
-);
-```
+{{< clients-example set="home_query_vec" step="json_data" lang_filter="PHP" description="Foundational: Store JSON documents with vector embeddings as lists (different from hash binary format)" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 The query is almost identical to the one for the hash documents. This
 demonstrates how the right choice of aliases for the JSON paths can
@@ -484,22 +267,8 @@ is that the vector parameter for the query is still specified as a
 binary string (using the `pack()` function), even though the data for
 the `embedding` field of the JSON was specified as an array.
 
-```php
-$queryText = "That is a happy person";
-$queryEmb = $embed($queryText);
-
-$result = $client->ftsearch(
-    "vector_json_idx",
-    '*=>[KNN 3 @embedding $vec AS vector_distance]',
-    (new SearchArguments())
-        ->addReturn(1, "vector_distance")
-        ->dialect("2")
-        ->params([
-            "vec", pack('g*', ...$queryEmb)
-        ])
-        ->sortBy("vector_distance")
-);
-```
+{{< clients-example set="home_query_vec" step="json_query" lang_filter="PHP" description="Vector similarity search: Query JSON documents using vector embeddings with field aliases for simplified syntax" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 Apart from the `jdoc:` prefixes for the keys, the result from the JSON
 query is the same as for hash:
