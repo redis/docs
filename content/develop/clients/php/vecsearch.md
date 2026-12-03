@@ -167,6 +167,46 @@ $client->ftcreate("vector_idx", $schema,
 );
 ```
 
+### Compress vectors with SQ8
+
+From Redis 8.12, an `HNSW` field can store its vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, add `'COMPRESSION', 'SQ8'` to the attributes of the `VectorField`. You can also add `'TRAINING_THRESHOLD'` and a value.
+The training threshold is the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check this, so the server rejects other types when you create the index.
+
+```php
+$schema = [
+    new VectorField(
+        "embedding",
+        "HNSW",
+        [
+            "TYPE", "FLOAT32",
+            "DIM", 4,
+            "DISTANCE_METRIC", "COSINE",
+            "COMPRESSION", "SQ8",
+            "TRAINING_THRESHOLD", 1024
+        ]
+    )
+];
+
+$client->ftcreate("sq8_idx", $schema,
+    (new CreateArguments())
+        ->on('HASH')
+        ->prefix(["sq8:"])
+);
+
+// FT.INFO returns a flat list of names and values.
+$info = $client->ftinfo("sq8_idx");
+$field = $info[array_search("attributes", $info) + 1][0];
+echo $field[array_search("compression", $field) + 1], PHP_EOL;
+// >>> SQ8
+echo $field[array_search("training_threshold", $field) + 1], PHP_EOL;
+// >>> 1024
+```
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically
