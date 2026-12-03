@@ -201,20 +201,20 @@ Move one member while preserving unrelated destination members:
 
 Claim a bounded batch with scores strictly less than a cutoff:
 
-{{% redis-cli %}}
-redis> ZADD bookmarks:{user:42} 1699999998 bookmark:a 1699999999 bookmark:b 1700000000 bookmark:c
+{{< clients-example set="cmds_zmove" step="zmove_byscore" lang_filter="Python,Node.js,Go,PHP,Java-Sync" description="Claim a batch: Use ZMOVE with BYSCORE and COUNT to move members below a score cutoff, returning null when nothing matches" difficulty="intermediate" >}}
+> ZADD bookmarks:{user:42} 1699999998 bookmark:a 1699999999 bookmark:b 1700000000 bookmark:c
 (integer) 3
-redis> ZMOVE bookmarks:{user:42} batch:{user:42}:001 BYSCORE -inf (1700000000 COUNT 500
+> ZMOVE bookmarks:{user:42} batch:{user:42}:001 BYSCORE -inf (1700000000 COUNT 500
 1) 1) "bookmark:a"
    2) "1699999998"
 2) 1) "bookmark:b"
    2) "1699999999"
-redis> ZRANGE bookmarks:{user:42} 0 -1 WITHSCORES
+> ZRANGE bookmarks:{user:42} 0 -1 WITHSCORES
 1) "bookmark:c"
 2) "1700000000"
-redis> ZMOVE bookmarks:{user:42} batch:{user:42}:002 BYSCORE -inf (1700000000 COUNT 500
+> ZMOVE bookmarks:{user:42} batch:{user:42}:002 BYSCORE -inf (1700000000 COUNT 500
 (nil)
-{{% /redis-cli %}}
+{{< /clients-example >}}
 
 ## Claim a batch for processing
 
