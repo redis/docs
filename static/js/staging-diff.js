@@ -1417,8 +1417,8 @@
        to, and a box that reaches past the end of a page that has just become
        shorter makes the page as long as the box. The page's height and how
        far it scrolls are read here right after a change of mode, so the box
-       is fitted again with each change, before the browser would do it. (With
-       a pointer on the bar the box is held to the window and doesn't count.) */
+       is fitted again with each change, before the browser would do it. (A
+       bar that is held has the window for its box, which doesn't count.) */
     function turnTo(m) {
       root.setAttribute(MODE_ATTR, m);
       if (fitBox) fitBox();
@@ -1519,28 +1519,33 @@
      A bar that follows the footer could move from under the pointer that is
      pressing one of its buttons: a change of mode at the end of a page can
      move the footer, and an arrow pressed there scrolls the footer away. So
-     the bar is held where it is for as long as the pointer is on it, and
-     goes to its place when the pointer leaves. The arrows themselves never
-     bring the footer into view (see scrollToY()). */
+     the bar is held where it is from the moment a button on it is pressed,
+     and goes to its place when the pointer leaves it. It also goes to its
+     place when the reader scrolls the page, pointer still on the bar: a held
+     bar would then be left over the footer, or in the middle of the window.
+     For the same reason a pointer that only rests on the bar doesn't hold
+     it. The arrows themselves never bring the footer into view (see
+     scrollToY()). */
   function keepOffFooter() {
     var foot = document.querySelector('body > footer');
     if (!foot || !window.ResizeObserver) {
       barBox.classList.add('sdiff-above-none');
       return;
     }
-    var held = false;
+    /* heldAt is where the page was when the bar was held, or after the last
+       press since. */
+    var held = false, heldAt = 0;
     function size() {
       if (!held) barBox.style.height = foot.offsetTop + 'px';
     }
-    /* How far up from the window's bottom edge the footer reaches. */
-    function reach() {
-      return Math.max(0, window.innerHeight - foot.getBoundingClientRect().top);
-    }
     /* The box becomes the window, less `lift` at its bottom, so the bar stays
-       where it is in the window whatever the page does. reach() is the lift
-       that leaves the bar exactly where the footer has it now. */
-    function hold(lift) {
+       where it is in the window whatever the page does. The lift is taken
+       from where the bar is now, 16px above the end of its box, so that
+       holding it doesn't move it by a fraction of a pixel. */
+    function hold() {
+      var lift = Math.max(0, window.innerHeight - bar.getBoundingClientRect().bottom - 16);
       held = true;
+      heldAt = window.pageYOffset;
       barBox.style.position = 'fixed';
       barBox.style.height = 'auto';
       barBox.style.bottom = lift + 'px';
@@ -1562,10 +1567,17 @@
     for (var el = foot.previousElementSibling; el; el = el.previousElementSibling) watch.observe(el);
 
     /* A finger isn't on the bar between taps, so only a mouse or a pen holds it. */
-    bar.addEventListener('pointerenter', function (ev) {
-      if (ev.pointerType !== 'touch' && !held) hold(reach());
+    bar.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType !== 'touch' && !held) hold();
     });
     bar.addEventListener('pointerleave', release);
+    /* A press scrolls the page itself (an arrow, a change of mode), and that
+       is done by the time its click gets here. Any other scroll is the
+       reader's. */
+    bar.addEventListener('click', function () { heldAt = window.pageYOffset; });
+    window.addEventListener('scroll', function () {
+      if (held && Math.abs(window.pageYOffset - heldAt) > 1) release();
+    }, { passive: true });
   }
 
   /* The workbench docks a console to the bottom of the window and can grow
