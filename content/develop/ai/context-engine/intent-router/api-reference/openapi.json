@@ -2891,11 +2891,33 @@
                     },
                     "metadata": {
                         "$ref": "#/components/schemas/IntentMetadata"
+                    },
+                    "matchedExample": {
+                        "$ref": "#/components/schemas/MatchedExample"
                     }
                 },
                 "required": [
                     "name",
                     "score"
+                ]
+            },
+            "MatchedExample": {
+                "type": "object",
+                "description": "The example of a matched intent that is closest to the query. With the default scoring, the intent's score is this example's score. When the data plane averages scores (match.aggregation: avg), this is still the closest example, but the score is an average over several of the intent's examples.",
+                "properties": {
+                    "exampleId": {
+                        "type": "string",
+                        "description": "Identifier of the example, as the examples of the intent list it."
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "exampleId",
+                    "text"
                 ]
             },
             "NotFoundErrorResponseContent": {

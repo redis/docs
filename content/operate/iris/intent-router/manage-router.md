@@ -106,4 +106,4 @@ This action can't be undone.
 
 ### Try a query
 
-Under **Try a query**, enter a request such as `Where is my order?` and select **Match**. The console lists the intents that match, best first, with each one's score. If no intent scores at least the Router's minimum score, the console shows **No intent matched**.
+Under **Try a query**, enter a request such as `Where is my order?` and select **Match**. The console lists the intents that match, best first, with each one's score and the example closest to the request. If no intent scores at least the Router's minimum score, the console shows **No intent matched**.
