@@ -1249,7 +1249,7 @@
 
   /* ------------------------------------------------------------------- UI */
 
-  var bar, barMain, countEl, countSlot, countLong, countShort, reserved = 0;
+  var bar, barBox, barMain, countEl, countSlot, countLong, countShort, reserved = 0;
   var modeButtons = {}, navButtons = [], tip;
   var mode = 'changes';
   var jump = { index: -1, y: -1 };
@@ -1482,9 +1482,73 @@
     countEl.textContent = 'Checking for changes…';
     barMain.appendChild(countEl);
     bar.appendChild(barMain);
-    document.body.appendChild(bar);
+    /* The box that the bar moves in (see keepOffFooter()). */
+    barBox = make('div', 'sdiff-ui sdiff-above-footer');
+    barBox.appendChild(bar);
+    document.body.appendChild(barBox);
     trackDock();
+    keepOffFooter();
     addPages();
+  }
+
+  /* The site's footer is as dark as the bar, so the bar is hard to see on it.
+     The bar therefore keeps to the bottom of the window only until the footer
+     comes into view, and from there on it stays above the footer.
+
+     The browser does the placing. The bar is `position: sticky` at the end
+     of a box that covers the page from its top down to the top of the
+     footer, so it follows the page smoothly while the page scrolls, and no
+     script runs on a scroll. The script only keeps the box as tall as the
+     page is above the footer. A page with no footer gets a box the size of
+     the window, which leaves the bar at the bottom of the window.
+
+     A bar that follows the footer could move from under the pointer that is
+     pressing one of its buttons: a change of mode at the end of a page can
+     move the footer, and an arrow pressed there scrolls the footer away. So
+     the bar is held where it is for as long as the pointer is on it, and
+     goes to its place when the pointer leaves. The arrows themselves never
+     bring the footer into view (see scrollToY()). */
+  function keepOffFooter() {
+    var foot = document.querySelector('body > footer');
+    if (!foot || !window.ResizeObserver) {
+      barBox.classList.add('sdiff-above-none');
+      return;
+    }
+    var held = false;
+    function size() {
+      if (!held) barBox.style.height = foot.offsetTop + 'px';
+    }
+    /* How far up from the window's bottom edge the footer reaches. */
+    function reach() {
+      return Math.max(0, window.innerHeight - foot.getBoundingClientRect().top);
+    }
+    /* The box becomes the window, less `lift` at its bottom, so the bar stays
+       where it is in the window whatever the page does. reach() is the lift
+       that leaves the bar exactly where the footer has it now. */
+    function hold(lift) {
+      held = true;
+      barBox.style.position = 'fixed';
+      barBox.style.height = 'auto';
+      barBox.style.bottom = lift + 'px';
+    }
+    function release() {
+      if (!held) return;
+      held = false;
+      barBox.style.position = barBox.style.bottom = '';
+      size();
+    }
+    size();
+    /* Whatever makes the page above the footer taller or shorter changes the
+       size of body or of one of the elements before the footer. */
+    var watch = new ResizeObserver(size);
+    watch.observe(document.body);
+    for (var el = foot.previousElementSibling; el; el = el.previousElementSibling) watch.observe(el);
+
+    /* A finger isn't on the bar between taps, so only a mouse or a pen holds it. */
+    bar.addEventListener('pointerenter', function (ev) {
+      if (ev.pointerType !== 'touch' && !held) hold(reach());
+    });
+    bar.addEventListener('pointerleave', release);
   }
 
   /* The workbench docks a console to the bottom of the window and can grow
@@ -1740,9 +1804,15 @@
     return Math.max(headerBottom() + 32, window.innerHeight * 0.22);
   }
 
-  /* Not smooth: the next press needs to know where the page stopped. */
+  /* Not smooth: the next press needs to know where the page stopped. And not
+     so far that the site's footer comes into view: the bar would leave the
+     bottom of the window to stay above the footer (see keepOffFooter()), from
+     under the pointer that pressed the arrow. A change near the end of the
+     page is then lower in the window than the others, and still in view. */
   function scrollToY(y) {
     var max = document.documentElement.scrollHeight - window.innerHeight;
+    var foot = document.querySelector('body > footer');
+    if (foot) max = Math.min(max, Math.floor(foot.getBoundingClientRect().top + window.pageYOffset - window.innerHeight));
     var target = Math.max(0, Math.min(max, Math.round(y - topOffset())));
     window.scrollTo({ top: target, behavior: 'instant' });
     return target;
@@ -2208,14 +2278,19 @@
     return a;
   }
 
+  /* Whether the list gives this page any page buttons: there is nowhere to
+     go from the only page of a list. */
+  function hasPageButtons() {
+    return !!pages && pages.length > 0 && !(pages.length === 1 && placeOf() === 0);
+  }
+
   /* Called when the bar is built and when the list arrives, whichever is
      later. */
   function addPages() {
     if (pagesEl || !bar || !pages) return;
     var n = pages.length;
     pageAt = placeOf();
-    /* Nowhere to go from the only page. */
-    if (!n || (n === 1 && pageAt === 0)) return;
+    if (!hasPageButtons()) return;
 
     pagesEl = make('span', 'sdiff-pages');
     pagesEl.setAttribute('role', 'group');
@@ -2374,6 +2449,40 @@
      up without it after 400 ms. */
   var listSoon = Promise.race([pagesRequest, new Promise(function (resolve) { setTimeout(resolve, 400); })]);
 
+  /* A bar with page buttons doesn't wait for the page to be ready. A reviewer
+     who goes from page to page wants the buttons at once, and "ready" can be
+     most of a second away, after every deferred script has run. Such a bar
+     goes up as soon as two things are there. One is the site's footer, which
+     the bar is placed against (see keepOffFooter()), and which comes after
+     this script in the page. The other is the bar's font: with the stand-in
+     font the label is another width, and the buttons would shift when the
+     real one arrives. The bar says "Checking for changes" until the page is
+     ready and the comparison has run. */
+  var footerRead = new Promise(function (resolve) {
+    function read() {
+      return document.readyState !== 'loading' || !!document.querySelector('body > footer');
+    }
+    if (read()) { resolve(); return; }
+    var watch = window.MutationObserver ? new MutationObserver(function () { if (read()) done(); }) : null;
+    function done() {
+      if (watch) watch.disconnect();
+      document.removeEventListener('DOMContentLoaded', done);
+      resolve();
+    }
+    if (watch) watch.observe(document.body, { childList: true });
+    document.addEventListener('DOMContentLoaded', done);
+  });
+  var fontRead = Promise.race([
+    ready,
+    document.fonts && document.fonts.load ? document.fonts.load('500 13px "Space Grotesk"').catch(function () {}) : ready
+  ]);
+
+  function build() {
+    if (bar) return;
+    buildBar();
+    pagesRequest.then(addPages);
+  }
+
   function fail(err) {
     api.state = 'error';
     api.error = String(err && err.stack || err);
@@ -2460,9 +2569,12 @@
     });
   }
 
+  Promise.all([footerRead, fontRead, listSoon]).then(function () {
+    if (hasPageButtons()) build();
+  }).catch(function () { /* the bar then goes up when the page is ready */ });
+
   Promise.all([ready, listSoon]).then(function () {
-    buildBar();
-    pagesRequest.then(addPages);
+    build();
     return request;
   }).then(run).catch(fail).then(function () {
     if (back && api.state !== 'changed') {
