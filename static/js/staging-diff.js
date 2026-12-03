@@ -1250,6 +1250,10 @@
   /* ------------------------------------------------------------------- UI */
 
   var bar, barBox, barMain, countEl, countSlot, countLong, countShort, reserved = 0;
+  /* Makes the bar's box as tall as the page is above the footer, now (see
+     keepOffFooter()). Null until the bar is built, and on a page with no
+     footer. */
+  var fitBox = null;
   var modeButtons = {}, navButtons = [], tip;
   var mode = 'changes';
   var jump = { index: -1, y: -1 };
@@ -1409,6 +1413,16 @@
       root.setAttribute(MODE_ATTR, next);
       return;
     }
+    /* The bar's box is as tall as the page was in the mode it was last fitted
+       to, and a box that reaches past the end of a page that has just become
+       shorter makes the page as long as the box. The page's height and how
+       far it scrolls are read here right after a change of mode, so the box
+       is fitted again with each change, before the browser would do it. (With
+       a pointer on the bar the box is held to the window and doesn't count.) */
+    function turnTo(m) {
+      root.setAttribute(MODE_ATTR, m);
+      if (fitBox) fitBox();
+    }
     var y = window.pageYOffset, h = root.scrollHeight;
     if (!trail || trail.h[from] !== h || !(Math.abs(trail.y[from] - y) <= 1)) {
       trail = { start: from, y: {}, h: {} };
@@ -1419,17 +1433,17 @@
 
     var known = trail.y[next] !== undefined;
     if (known) {
-      root.setAttribute(MODE_ATTR, next);
+      turnTo(next);
       known = root.scrollHeight === trail.h[next];
       if (known) window.scrollTo({ top: trail.y[next], behavior: 'instant' });
     }
     if (!known) {
       if (root.getAttribute(MODE_ATTR) !== trail.start) {
-        root.setAttribute(MODE_ATTR, trail.start);
+        turnTo(trail.start);
         window.scrollTo({ top: trail.y[trail.start], behavior: 'instant' });
       }
       var place = findPlace(trail.start, next);
-      root.setAttribute(MODE_ATTR, next);
+      turnTo(next);
       place = settle(place);
       if (DEBUG) api.place = place;
       trail.y[next] = window.pageYOffset;
@@ -1538,8 +1552,11 @@
       size();
     }
     size();
+    fitBox = size;
     /* Whatever makes the page above the footer taller or shorter changes the
-       size of body or of one of the elements before the footer. */
+       size of body or of one of the elements before the footer. The observer
+       is told a moment later, before the next frame. A change of mode fits
+       the box itself, at once (see show()). */
     var watch = new ResizeObserver(size);
     watch.observe(document.body);
     for (var el = foot.previousElementSibling; el; el = el.previousElementSibling) watch.observe(el);
