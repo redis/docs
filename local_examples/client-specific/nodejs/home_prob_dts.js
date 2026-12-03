@@ -72,13 +72,13 @@ await client.del(['group:1', 'group:2', 'both_groups']);
 
 // STEP_START hyperloglog
 const res10 = await client.pfAdd("group:1", ["andy", "cameron", "david"]);
-console.log(res10);  // >>> true
+console.log(res10);  // >>> 1
 
 const res11 = await client.pfCount("group:1");
 console.log(res11);  // >>> 3
 
 const res12 = await client.pfAdd("group:2", ["kaitlyn", "michelle", "paolo", "rachel"]);
-console.log(res12);  // >>> true
+console.log(res12);  // >>> 1
 
 const res13 = await client.pfCount("group:2");
 console.log(res13);  // >>> 4
@@ -91,7 +91,9 @@ console.log(res15);  // >>> 7
 // STEP_END
 
 // REMOVE_START
+assert.equal(res10, 1);
 assert.equal(res11, 3);
+assert.equal(res12, 1);
 assert.equal(res13, 4);
 assert.equal(res14, 'OK');
 assert.equal(res15, 7);
