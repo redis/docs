@@ -260,6 +260,35 @@ large numbers of items. Use CMS objects to keep daily counts of
 items sold, accesses to individual web pages on your site, and
 other similar statistics.
 
+#### Choose a cell size and decrement counts
+
+From Redis 8.12 and node-redis 6.3.0, you can choose the size of each counter
+in a Count-min sketch. A smaller cell uses less memory but overflows at a
+lower count. To choose a size, pass the number of bytes (`1`, `2`, `4`, or `8`)
+as the `CELL_SIZE` option of
+[`cms.initByDim()`](/content/commands/cms.initbydim.md) or
+[`cms.initByProb()`](/content/commands/cms.initbyprob.md). The default is `4`.
+[`cms.info()`](/content/commands/cms.info.md) returns the size in `cell_size`.
+(Earlier versions ignore the option and create a sketch with 4-byte counters.)
+
+[`cms.incrBy()`](/content/commands/cms.incrby.md) also accepts negative
+increments, which lower a count:
+
+```js
+const sizeRes = await client.cms.initByDim("items", 2000, 5, { CELL_SIZE: 1 });
+console.log(sizeRes);  // >>> OK
+
+const infoRes = await client.cms.info("items");
+console.log(infoRes.cell_size);  // >>> 1
+
+const incrRes1 = await client.cms.incrBy("items", [{ item: "bike:1", incrementBy: 5 }]);
+console.log(incrRes1);  // >>> [5]
+
+// A negative increment lowers the count.
+const incrRes2 = await client.cms.incrBy("items", [{ item: "bike:1", incrementBy: -3 }]);
+console.log(incrRes2);  // >>> [2]
+```
+
 ### Quantiles
 
 A [quantile](https://en.wikipedia.org/wiki/Quantile) is the value
