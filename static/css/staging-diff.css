@@ -7,8 +7,10 @@
    Plain CSS rather than Tailwind classes: the script builds the markup, and
    Tailwind's content scan doesn't read static/js.
 
-   The colors are see-through on purpose, so one set works on the white
-   pages, on the dark Iris pages and inside the dark code blocks.
+   The colors of the marks are see-through on purpose, so one set works on
+   the white pages, on the dark Iris pages and inside the dark code blocks.
+   The bar has a second set of colors for the dark pages (see "on dark
+   pages").
 
    No vw units anywhere in here: on redis.io the Qualified widget rewrites
    every viewport-width unit in page stylesheets (see assets/css/index.css).
@@ -706,6 +708,91 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
 
 @media (max-width: 480px) {
   .sdiff-bar-rows .sdiff-main { gap: 6px; }
+}
+
+/* ------------------------------------------------------- on dark pages --
+   The Iris and Redis Ultra pages have a dark theme (body.iris-dark, see
+   layouts/partials/has-dark-theme.html), and their background is the bar's
+   own color. A dark bar shows there only as a thin outline. So on those
+   pages the bar is light with dark text: the same bar, with its colors
+   turned round. Its list, the "behind main" note and the tooltip follow. */
+
+body.iris-dark .sdiff-bar,
+body.iris-dark .sdiff-list,
+body.iris-dark .sdiff-pop,
+body.iris-dark .sdiff-tip {
+  background: #fff;
+  color: var(--sdiff-ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .55);
+}
+
+body.iris-dark .sdiff-pop { box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px rgb(var(--sdiff-chg)); }
+body.iris-dark .sdiff-tip { box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+
+body.iris-dark .sdiff-count::before { background: var(--sdiff-ink); }
+body.iris-dark .sdiff-bar-quiet { color: #46585F; }
+body.iris-dark .sdiff-bar-quiet .sdiff-count::before { background: #8A99A0; }
+
+body.iris-dark .sdiff-btn,
+body.iris-dark .sdiff-warn-btn,
+body.iris-dark .sdiff-pages,
+body.iris-dark .sdiff-pages-btn {
+  color: var(--sdiff-ink);
+}
+
+body.iris-dark .sdiff-btn:hover,
+body.iris-dark .sdiff-pages-btn:hover,
+body.iris-dark .sdiff-pages-btn[aria-expanded="true"] {
+  background: rgba(9, 26, 35, .1);
+}
+
+body.iris-dark .sdiff-key,
+body.iris-dark .sdiff-live {
+  color: #46585F;
+}
+
+body.iris-dark .sdiff-live:hover { color: var(--sdiff-ink); }
+
+body.iris-dark .sdiff-modes { background: rgba(9, 26, 35, .1); }
+body.iris-dark .sdiff-mode { color: #33474F; }
+body.iris-dark .sdiff-mode:hover { color: var(--sdiff-ink); }
+
+body.iris-dark .sdiff-mode[aria-pressed="true"] {
+  background: var(--sdiff-ink);
+  color: #fff;
+}
+
+body.iris-dark .sdiff-bar :is(button, a):focus-visible { outline-color: var(--sdiff-ink); }
+
+body.iris-dark .sdiff-pages { border-right-color: rgba(9, 26, 35, .2); }
+body.iris-dark .sdiff-bar-rows .sdiff-pages { border-top-color: rgba(9, 26, 35, .16); }
+
+/* Yellow on white needs an edge. */
+body.iris-dark .sdiff-bar a.sdiff-page-link {
+  color: var(--sdiff-ink);
+  box-shadow: inset 0 0 0 1.5px var(--sdiff-ink);
+}
+
+body.iris-dark .sdiff-bar a.sdiff-page-link:hover {
+  background: var(--sdiff-ink);
+  color: #DCFF1E;
+}
+
+body.iris-dark .sdiff-bar a.sdiff-page-link[aria-disabled="true"] {
+  background: transparent;
+  color: var(--sdiff-ink);
+  box-shadow: none;
+}
+
+body.iris-dark .sdiff-list { scrollbar-color: rgba(9, 26, 35, .3) transparent; }
+body.iris-dark .sdiff-list-head { color: #46585F; }
+body.iris-dark .sdiff-bar a.sdiff-list-link { color: var(--sdiff-ink); }
+body.iris-dark .sdiff-bar a.sdiff-list-link:hover { background: rgba(9, 26, 35, .07); }
+body.iris-dark .sdiff-bar a.sdiff-list-link[aria-current] { background: rgba(9, 26, 35, .13); }
+
+body.iris-dark .sdiff-list-n,
+body.iris-dark .sdiff-list-path {
+  color: #5C707A;
 }
 
 /* ---------------------------------------------- notes on hidden changes --
