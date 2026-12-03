@@ -196,10 +196,11 @@ module. The list below describes some of the most common exceptions.
 
 After you issue a command or a connection attempt, the client will wait
 for a response from the server. If the server doesn't respond within a
-certain time limit, the client will throw a `TimeoutError`. By default,
-the timeout happens after 5 seconds for both connections and commands, but you
-can set your own timeouts using the `socket_connect_timeout` and `socket_timeout` parameters
-when you connect:
+certain time limit, the client will throw a `TimeoutError`. From version
+8.0.0 onwards, the default timeout is 5 seconds for both connections and
+commands. In earlier versions, there is no default timeout. You can set
+your own timeouts using the `socket_connect_timeout` and `socket_timeout`
+parameters when you connect:
 
 ```py
 # Set a 15-second timeout for connections and a
