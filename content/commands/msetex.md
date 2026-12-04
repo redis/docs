@@ -170,6 +170,29 @@ Retain the time to live associated with the keys.
 
 </details>
 
+## Examples
+
+{{% redis-cli %}}
+redis> MSETEX 2 key1 "Hello" key2 "World" EX 60
+(integer) 1
+redis> MGET key1 key2
+1) "Hello"
+2) "World"
+redis> TTL key1
+(integer) 60
+redis> MSETEX 2 key1 "Hi" key3 "There" NX
+(integer) 0
+redis> EXISTS key3
+(integer) 0
+redis> MSETEX 2 key1 "Hi" key2 "There" XX KEEPTTL
+(integer) 1
+redis> MGET key1 key2
+1) "Hi"
+2) "There"
+redis> TTL key2
+(integer) 60
+{{% /redis-cli %}}
+
 ## Redis Software and Redis Cloud compatibility
 
 {{< command-compatibility >}}
