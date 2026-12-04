@@ -1479,6 +1479,7 @@
     if (there) jump.y = window.pageYOffset;
     else jump.index = -1;
     refreshCount();
+    refreshComments();
   }
 
   function icon(d) {
@@ -1626,6 +1627,7 @@
   function showMessage(text, withLink) {
     countEl.textContent = text;
     if (withLink) barMain.appendChild(liveLink());
+    addCommentsPart();
     fit();
   }
 
@@ -1707,7 +1709,12 @@
     nav.appendChild(next);
     barMain.appendChild(nav);
 
-    if (api.behind) barMain.appendChild(behindWarning(api.behind));
+    if (api.behind) {
+      barMain.appendChild(behindWarning(api.behind));
+      /* A bar with the warning is wider, and gives things up sooner in a
+         narrow window (see the style sheet). */
+      bar.classList.add('sdiff-bar-behind');
+    }
 
     var key = make('span', 'sdiff-key');
     key.innerHTML = '<span class="sdiff-key-add">Added</span><span class="sdiff-key-del">Removed</span>';
@@ -1729,6 +1736,7 @@
       group.appendChild(b);
     });
     barMain.appendChild(group);
+    addCommentsPart();
     fit();
   }
 
@@ -2129,7 +2137,7 @@
   var sourceFiles = null, linesRequest = null;
   /* The number of the branch's pull request, or 0, and the question that
      finds it (see findPull()). */
-  var pull = Number(opts.pr) || 0, pullAsked = null;
+  var pull = Number(opts.pr) || 0, pullAsked = null, pullFailed = false;
   /* Where each change was found, and what the page was like then (see
      whereOf()). */
   var places = new WeakMap(), placed = null;
@@ -2550,7 +2558,11 @@
       pull = (list && list[0] && list[0].number) || 0;
       try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
       return pull;
-    }).catch(function () { return 0; /* the comparison with main, then */ });
+    }).catch(function () {
+      /* The comparison with main, then. */
+      pullFailed = true;
+      return 0;
+    });
     return pullAsked;
   }
 
@@ -2688,10 +2700,13 @@
 
   /* ------------------------------------------------------ review comments --
      The comments that reviewers leave on lines of the branch's pull request
-     are shown on the staging page, at the text that the line makes. A small
-     marker with the number of comments sits at the end of that paragraph,
-     list item, table row or line of code, and a card shows the comments when
-     the pointer is on the marker or the marker is selected. An author then
+     are shown on the staging page, at the text that the line makes. A
+     comment here is a reviewer's comment with its replies, which GitHub
+     calls a conversation. Each one has a small numbered marker at the end of
+     its paragraph, list item, table row or line of code, and a card shows it
+     when the pointer is on the marker or the marker is selected. The bar has
+     a part for the comments: their number, and two arrows that go from one
+     comment to the next, as the arrows for the changes do. An author then
      sees on the rendered page where the feedback is, and a reviewer sees
      what the others have said.
 
@@ -2702,32 +2717,46 @@
      (see "from a change to its source"), or else at the block of the page
      that has the line's words. The second way also works on a new page,
      where nothing is marked. A comment on a line that the page doesn't show,
-     such as front matter, has no place, and the card that the bar's button
-     opens last lists it.
+     such as front matter, has no place. It has a number like the others,
+     after theirs, and its card opens at the bar.
 
      GitHub keeps a comment whose line has changed since, but no longer says
      which line it is on. Those are counted and not shown: most of them are
      suggestions that the author has taken.
 
-     The marker takes no room. It hangs from an empty inline element, so no
-     text moves when the comments arrive, which is after the page has
-     settled. A comment's text is put on the page as text, never as HTML. */
+     Nothing moves when the comments arrive, which is after the page has
+     settled. A marker takes no room: it hangs from an empty inline element.
+     The bar's part is in the bar from the start, as wide as it will ever be
+     (see addCommentsPart()). A comment's text is put on the page as text,
+     never as HTML. */
 
   var CMT_KEY = 'sdiff-comments';
   var CMT_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
     '<path d="M2.5 3h11v8h-6.2L4 13.6V11H2.5z" fill="currentColor"/></svg>';
-  /* The threads on this page's file whose line is still in the diff: the
-     ones with a place first, in the order of the page. */
+  /* The comments on this page's file whose line is still in the diff: the
+     ones with a place first, in the order of the page, and then the ones
+     with none. Each is a first comment with its replies, and `n` is its
+     number, from 1. */
   var threads = [];
   /* How many more are on lines that have changed since. */
   var staleThreads = 0;
-  /* The places that have threads: { el, threads, badge }. A last one with
-     no `el` stands for the threads that have no place on the page. */
+  /* The places that have comments: { el, threads, set }. `set` holds their
+     markers. */
   var stops = [];
   var cmtBlocks = {};
   /* How many comments each file has, for the list of the branch's pages. */
   var cmtByFile = null;
-  var card = null, cardAt = null, cardPinned = false, cardTimer = 0, chip = null, fitTimer = 0;
+  var card = null, cardAt = null, cardPinned = false, cardTimer = 0, fitTimer = 0;
+  /* The bar's part for the comments: the part, its label, the label's text,
+     the cell that the text shares with copies of the longest texts it can
+     be, and the two arrows. */
+  var cmtPart = null, cmtLabel = null, cmtText = null, cmtSlot = null, cmtNav = [];
+  /* What the part has to say: 'wait' until GitHub has answered, then 'some'
+     (which can be none), or 'off' when GitHub didn't answer. */
+  var cmtState = 'wait';
+  /* The comment that the label names ("3 of 12"), or -1 before the reader
+     has been to one, and where the page was when the arrows went to it. */
+  var cmtShown = -1, cmtY = -1;
 
   /* The comments of a pull request, as GitHub lists them. A tab keeps the
      answer for two minutes: GitHub answers a visitor who isn't signed in
@@ -2912,10 +2941,12 @@
       return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
     stops = [];
-    threads.forEach(function (t) {
+    threads.forEach(function (t, i) {
       var last = stops[stops.length - 1];
+      t.n = i + 1;
+      if (!t.el) return;
       if (last && last.el === t.el) last.threads.push(t);
-      else stops.push({ el: t.el, threads: [t], badge: null });
+      else stops.push({ el: t.el, threads: [t], set: null });
     });
   }
 
@@ -2954,14 +2985,14 @@
     else last.parentNode.insertBefore(hold, last.nextSibling);
   }
 
-  /* A marker hangs to the right of the end of the text. Where the last line
-     is full it would reach out of its block, and out of a table or a block
-     of code that scrolls sideways, which would then show a scrollbar. Such
-     a marker is moved back over the end of the line, and up, clear of the
-     words. */
+  /* A place's markers hang to the right of the end of the text. Where the
+     last line is full they would reach out of their block, and out of a
+     table or a block of code that scrolls sideways, which would then show a
+     scrollbar. Such markers are moved back over the end of the line, and up,
+     clear of the words. */
   function fitBadges() {
     stops.forEach(function (s) {
-      var b = s.badge;
+      var b = s.set;
       if (!b) return;
       b.style.left = '';
       b.classList.remove('sdiff-cmt-up');
@@ -2981,28 +3012,38 @@
   }
 
   function addMarkers() {
+    var n = threads.length;
     stops.forEach(function (s) {
-      if (!s.el) return;
-      var n = s.threads.reduce(function (sum, t) { return sum + t.comments.length; }, 0);
       var hold = make('span', 'sdiff-ui sdiff-cmt-at');
-      var b = button('sdiff-cmt', n === 1 ? '1 review comment' : n + ' review comments', CMT_ICON);
-      b.removeAttribute('title');
-      b.setAttribute('data-n', n);
-      b.setAttribute('aria-expanded', 'false');
-      hold.appendChild(b);
+      s.set = make('span', 'sdiff-cmt-set');
+      s.threads.forEach(function (t) {
+        var b = button('sdiff-cmt', 'Comment ' + t.n + ' of ' + n, CMT_ICON);
+        b.removeAttribute('title');
+        b.setAttribute('data-n', t.n);
+        b.setAttribute('aria-expanded', 'false');
+        t.badge = b;
+        b.addEventListener('mouseenter', function () {
+          clearTimeout(cardTimer);
+          if (!cardPinned) cardTimer = setTimeout(function () { openCard(t, false); }, 120);
+        });
+        b.addEventListener('mouseleave', closeSoon);
+        b.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (card && cardAt === t && cardPinned) {
+            closeCard();
+            return;
+          }
+          openCard(t, true);
+          /* The reader is on this comment now, and the arrows go on from it. */
+          cmtShown = t.n - 1;
+          cmtY = window.pageYOffset;
+          refreshComments();
+        });
+        s.set.appendChild(b);
+      });
+      hold.appendChild(s.set);
       putAtEnd(s.el, hold);
-      s.badge = b;
-      b.addEventListener('mouseenter', function () {
-        clearTimeout(cardTimer);
-        if (!cardPinned) cardTimer = setTimeout(function () { openCard(s, false); }, 120);
-      });
-      b.addEventListener('mouseleave', closeSoon);
-      b.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (card && cardAt === s && cardPinned) closeCard();
-        else openCard(s, true);
-      });
     });
     fitBadges();
   }
@@ -3066,72 +3107,64 @@
   }
 
   /* The card is part of the page and not of the window, so it stays with
-     its marker when the page scrolls. The card for the threads that have no
-     place on the page belongs to the bar's button, and stays with that. */
-  function openCard(stop, pinned) {
+     its marker when the page scrolls. The card of a comment that has no
+     place on the page belongs to the bar's part for the comments, and stays
+     with that. */
+  function openCard(t, pinned) {
     clearTimeout(cardTimer);
-    if (card && cardAt === stop) {
+    if (card && cardAt === t) {
       cardPinned = cardPinned || pinned;
       return;
     }
     closeCard();
-    cardAt = stop;
+    cardAt = t;
     cardPinned = !!pinned;
     card = make('div', 'sdiff-ui sdiff-cmt-card');
     card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-label', 'Review comments');
+    var name = 'Comment ' + t.n + ' of ' + threads.length;
+    card.setAttribute('aria-label', name);
 
     var head = make('div', 'sdiff-cmt-head'), title = make('span', 'sdiff-cmt-title'), b;
-    title.textContent = stop.el ? 'Review comments' : 'On lines that this page doesn’t show';
+    title.textContent = name;
     head.appendChild(title);
-    if (stops.length > 1) {
-      b = button('sdiff-cmt-nav', 'Previous comments', icon('M10 3 5 8l5 5'));
-      b.addEventListener('click', function () { goToStop(stops.indexOf(stop) - 1); });
-      head.appendChild(b);
-      b = button('sdiff-cmt-nav', 'Next comments', icon('M6 3l5 5-5 5'));
-      b.addEventListener('click', function () { goToStop(stops.indexOf(stop) + 1); });
-      head.appendChild(b);
-    }
     b = button('sdiff-cmt-nav', 'Close', icon('M4 4l8 8M12 4l-8 8'));
     b.addEventListener('click', closeCard);
     head.appendChild(b);
     card.appendChild(head);
 
-    stop.threads.forEach(function (t) {
-      var box = make('div', 'sdiff-cmt-thread'), where, link;
-      if (!stop.el) {
-        where = make('div', 'sdiff-cmt-where');
-        where.textContent = 'Line ' + t.line + ': ' + collapse(threadLines(t).join(' ')).slice(0, 140);
-        box.appendChild(where);
-      }
-      t.comments.forEach(function (c) {
-        var one = make('div', 'sdiff-cmt-one'), who = make('div', 'sdiff-cmt-who'), name = make('b'), when = make('span');
-        name.textContent = c.who;
-        when.textContent = dayOf(c.at);
-        who.appendChild(name);
-        who.appendChild(when);
-        one.appendChild(who);
-        one.appendChild(bodyOf(c.body));
-        box.appendChild(one);
-      });
-      if (/^https:\/\/github\.com\//.test(t.url)) {
-        link = make('a', 'sdiff-cmt-link');
-        link.href = t.url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = 'Reply on GitHub';
-        link.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
-        box.appendChild(link);
-      }
-      card.appendChild(box);
+    var box = make('div', 'sdiff-cmt-thread'), where, link;
+    if (!t.el) {
+      where = make('div', 'sdiff-cmt-where');
+      where.textContent = 'On a line that this page doesn\u2019t show. Line ' + t.line + ': ' + collapse(threadLines(t).join(' ')).slice(0, 140);
+      box.appendChild(where);
+    }
+    t.comments.forEach(function (c) {
+      var one = make('div', 'sdiff-cmt-one'), who = make('div', 'sdiff-cmt-who'), by = make('b'), when = make('span');
+      by.textContent = c.who;
+      when.textContent = dayOf(c.at);
+      who.appendChild(by);
+      who.appendChild(when);
+      one.appendChild(who);
+      one.appendChild(bodyOf(c.body));
+      box.appendChild(one);
     });
+    if (/^https:\/\/github\.com\//.test(t.url)) {
+      link = make('a', 'sdiff-cmt-link');
+      link.href = t.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Reply on GitHub';
+      link.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
+      box.appendChild(link);
+    }
+    card.appendChild(box);
     card.addEventListener('mouseenter', function () { clearTimeout(cardTimer); });
     card.addEventListener('mouseleave', closeSoon);
 
-    var from = stop.badge || chip, r, w, h, left, top, room;
-    if (stop.badge) {
+    var r, w, h, left, top, room;
+    if (t.badge) {
       document.body.appendChild(card);
-      r = from.getBoundingClientRect();
+      r = t.badge.getBoundingClientRect();
       w = card.offsetWidth;
       h = card.offsetHeight;
       left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left - 14));
@@ -3140,57 +3173,157 @@
       top = h + 8 <= room || r.top - h - 8 < headerBottom() ? r.bottom + 8 : r.top - h - 8;
       card.style.left = Math.round(left + window.pageXOffset) + 'px';
       card.style.top = Math.round(top + window.pageYOffset) + 'px';
-      stop.el.classList.add('sdiff-cmt-on');
-      stop.badge.setAttribute('aria-expanded', 'true');
+      t.el.classList.add('sdiff-cmt-on');
+      t.badge.setAttribute('aria-expanded', 'true');
     } else {
+      /* Over the bar's part, ending where the part ends, and no further
+         left than the window goes. The part is narrower than a card, so the
+         card can't take its width from it. */
       card.classList.add('sdiff-cmt-card-bar');
-      bar.appendChild(card);
+      card.style.width = Math.min(360, document.documentElement.clientWidth - 16) + 'px';
+      cmtPart.appendChild(card);
+      r = card.getBoundingClientRect();
+      if (r.left < 8) card.style.right = Math.round(r.left - 8) + 'px';
     }
   }
 
-  /* Opens what hides a place (a collapsed section, another tab), brings the
-     place into view, and shows its card. A place that the mode doesn't show
-     is passed over. */
-  function goToStop(i) {
-    var n = stops.length, tries, stop, up, opens;
-    for (tries = 0; tries < n; tries++, i++) {
-      stop = stops[(i % n + n) % n];
-      if (!stop.el) break;
-      for (up = stop.el; up && up !== liveRoot; up = up.parentElement) {
+  /* Goes to a comment: opens what hides its place (a collapsed section,
+     another tab), brings the place into view, and shows the comment's card.
+     A comment that the mode doesn't show is passed over, the way the arrow
+     points. */
+  function goToComment(i, dir) {
+    var n = threads.length, tries, t = null, up, opens;
+    for (tries = 0; tries < n; tries++, i += dir) {
+      t = threads[(i % n + n) % n];
+      if (!t.el) break;
+      for (up = t.el; up && up !== liveRoot; up = up.parentElement) {
         opens = hiderOf(up);
         if (opens) opens.open();
       }
-      if (stop.badge.getClientRects().length) break;
-      stop = null;
+      if (t.badge.getClientRects().length) break;
+      t = null;
     }
-    if (!stop) return;
+    if (!t) return;
     closeCard();
-    if (stop.el) {
+    if (t.el) {
       fitBadges();
-      scrollToY(stop.badge.getBoundingClientRect().top + window.pageYOffset);
+      cmtY = scrollToY(t.badge.getBoundingClientRect().top + window.pageYOffset);
+    } else {
+      cmtY = window.pageYOffset;
     }
-    openCard(stop, true);
+    openCard(t, true);
+    cmtShown = t.n - 1;
+    refreshComments();
   }
 
-  function addChip() {
-    if (!bar || !stops.length) return;
-    var n = threads.reduce(function (sum, t) { return sum + t.comments.length; }, 0);
-    var text = n === 1 ? '1 comment' : n + ' comments';
-    chip = button('sdiff-cmt-chip', text + ' from reviewers on this page. Go to the next.', CMT_ICON + '<span></span>');
-    chip.lastChild.textContent = text;
-    if (staleThreads) chip.title += ' Not shown: ' + staleThreads + (staleThreads === 1 ? ' thread' : ' threads') + ' on lines that have changed since.';
-    chip.addEventListener('click', function () {
-      var at = cardAt ? stops.indexOf(cardAt) + 1 : 0, y = topOffset() + 4, i, r;
-      if (!cardAt) {
-        /* The first place below where the arrows put a change, as they do. */
-        for (i = 0; i < stops.length; i++) {
-          r = stops[i].badge && stops[i].badge.getClientRects()[0];
-          if (r && r.top > y) { at = i; break; }
-        }
+  /* The arrows of the bar's part. From the comment that the reader is on,
+     they go to the one after it or before it, and round again at the end.
+     From anywhere else they go to the first comment below the place where
+     the arrows put things, or to the last one above it, as the arrows for
+     the changes do. */
+  function stepComment(dir) {
+    var n = threads.length, at = topOffset(), to = -1, i, r;
+    if (!n) return;
+    var onIt = cmtShown >= 0 && cmtShown < n &&
+      ((cardPinned && cardAt === threads[cmtShown]) || Math.abs(window.pageYOffset - cmtY) < 3);
+    if (onIt) {
+      to = cmtShown + dir;
+    } else {
+      for (i = dir > 0 ? 0 : n - 1; i >= 0 && i < n && to < 0; i += dir) {
+        r = threads[i].badge && threads[i].badge.getClientRects()[0];
+        if (r && (dir > 0 ? r.top > at + 4 : r.top < at - 4)) to = i;
       }
-      goToStop(at);
+      if (to < 0) to = dir > 0 ? 0 : n - 1;
+    }
+    goToComment(to, dir);
+  }
+
+  /* The bar's part for the comments: a small copy of the marker, a label,
+     and two arrows. It is the last thing in the bar, at its right end, so it
+     is in the same place on a page with changes and on a new page: a
+     reviewer who looks at the comments on one page after another finds the
+     arrows where they were. It goes into the bar when the bar gets its
+     controls or its message, which is before GitHub has answered. The bar
+     must not grow when the answer comes, so the part is there from the
+     start, and its label shares one grid cell with hidden copies of the
+     longest texts it can show, as the count of changes does (see reserve()).
+     With no comments the part stays, dimmed, for the same reason. */
+  function addCommentsPart() {
+    if (cmtPart || !REPO || !BRANCH || api.state === 'error') return;
+    cmtPart = make('span', 'sdiff-cmts');
+    cmtPart.setAttribute('role', 'group');
+    cmtPart.setAttribute('aria-label', 'Review comments');
+    cmtLabel = make('span', 'sdiff-cmts-label');
+    cmtLabel.innerHTML = '<span class="sdiff-cmts-icon">' + CMT_ICON + '</span>';
+    cmtSlot = make('span', 'sdiff-cmts-slot');
+    cmtText = make('span', 'sdiff-cmts-text');
+    cmtText.setAttribute('aria-live', 'polite');
+    cmtSlot.appendChild(cmtText);
+    reserveComments(2);
+    cmtLabel.appendChild(cmtSlot);
+    cmtPart.appendChild(cmtLabel);
+
+    var nav = make('span', 'sdiff-nav');
+    var prev = button('sdiff-btn', 'Previous comment', icon('M4 10l4-4 4 4'));
+    var next = button('sdiff-btn', 'Next comment', icon('M4 6l4 4 4-4'));
+    prev.addEventListener('click', function () { stepComment(-1); });
+    next.addEventListener('click', function () { stepComment(1); });
+    cmtNav = [prev, next];
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    cmtPart.appendChild(nav);
+    barMain.appendChild(cmtPart);
+    bar.classList.add('sdiff-bar-cmts');
+    refreshComments();
+  }
+
+  /* The hidden copies of the label's longest texts. Two digits are enough
+     for nearly every page. A page with a hundred comments gets more room
+     when they arrive, and its bar grows then. */
+  function reserveComments(digits) {
+    if (cmtSlot.getAttribute('data-digits') === String(digits)) return;
+    cmtSlot.setAttribute('data-digits', digits);
+    var old = cmtSlot.querySelectorAll('.sdiff-cmts-size'), zeros = '0'.repeat(digits), i;
+    for (i = 0; i < old.length; i++) old[i].remove();
+    ['Comments\u2026', 'No comments', 'Unavailable', zeros + ' comments', zeros + ' of ' + zeros].forEach(function (text) {
+      var el = make('span', 'sdiff-cmts-size');
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = text;
+      cmtSlot.appendChild(el);
     });
-    bar.appendChild(chip);
+  }
+
+  /* What the bar's part says, and whether its arrows have anywhere to go. */
+  function refreshComments() {
+    if (!cmtPart) return;
+    var n = threads.length, text, say;
+    var stale = staleThreads ? ' Not shown: ' + staleThreads + ' on lines that have changed since.' : '';
+    if (cmtState === 'wait') {
+      text = 'Comments\u2026';
+      say = 'Asking GitHub for the review comments';
+    } else if (cmtState === 'off') {
+      text = 'Unavailable';
+      say = 'GitHub didn\u2019t answer, so the review comments can\u2019t be shown. ' +
+        'It answers 60 requests an hour from one network address.';
+    } else if (!n) {
+      text = 'No comments';
+      say = pull ? 'No review comments on the lines of this page.' + stale : 'This branch has no pull request yet';
+    } else {
+      text = cmtShown >= 0 ? (Math.min(cmtShown, n - 1) + 1) + ' of ' + n : n === 1 ? '1 comment' : n + ' comments';
+      say = (n === 1 ? '1 review comment' : n + ' review comments') + ' on the lines of this page. A reply isn\u2019t counted.' + stale;
+    }
+    if (n > 99) reserveComments(String(n).length);
+    /* Only when it differs, so a screen reader isn't told the same thing twice. */
+    if (cmtText.textContent !== text) cmtText.textContent = text;
+    cmtLabel.title = say;
+    cmtPart.classList.toggle('sdiff-cmts-none', !n);
+    /* "Before" is the page without the branch's work, which is what the
+       comments are about. */
+    var can = n > 0 && mode !== 'before';
+    cmtNav.forEach(function (b) {
+      b.disabled = !can;
+      b.title = can ? b.getAttribute('aria-label') : n ? 'The comments don\u2019t show in \u201cBefore\u201d' : say;
+    });
   }
 
   /* The list of the branch's pages says which of them have comments, so a
@@ -3224,24 +3357,22 @@
       api.commentsDone = true;
       return;
     }
-    Promise.all([pagesRequest, linesRequest]).then(function () {
-      return ownFile() ? findPull() : 0;
-    }).then(function (number) {
-      return number ? fetchComments(number) : null;
+    Promise.all([pagesRequest, linesRequest]).then(findPull).then(function (number) {
+      if (!number && pullFailed) throw new Error('no answer about the pull request');
+      return number ? fetchComments(number) : [];
     }).then(function (list) {
-      if (!list) return;
       var all = threadsOf(list);
       cmtByFile = Object.create(null);
       all.forEach(function (t) {
-        if (t.line) cmtByFile[t.path] = (cmtByFile[t.path] || 0) + t.comments.length;
+        if (t.line) cmtByFile[t.path] = (cmtByFile[t.path] || 0) + 1;
       });
       markList();
       placeThreads(all);
       addMarkers();
-      addChip();
-      if (!stops.length) return;
+      cmtState = 'some';
+      if (!threads.length) return;
       document.addEventListener('click', function (ev) {
-        if (card && cardPinned && !(ev.target.closest && ev.target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmt-chip'))) closeCard();
+        if (card && cardPinned && !(ev.target.closest && ev.target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmts'))) closeCard();
       });
       document.addEventListener('keydown', function (ev) {
         if (ev.key === 'Escape') closeCard();
@@ -3253,17 +3384,22 @@
       /* Text that wraps another way (a change of mode, a tab, a font that
          arrives) can make a last line full, or free one. */
       if (window.ResizeObserver) new ResizeObserver(fitSoon).observe(liveRoot);
-    }).catch(function () { /* the page is then as it is without comments */ }).then(function () {
+    }).catch(function (err) {
+      /* The page is then as it is without comments, and the bar says so. */
+      cmtState = 'off';
+      if (DEBUG && window.console) console.warn('[staging-diff] comments', err);
+    }).then(function () {
+      refreshComments();
       api.commentsDone = true;
     });
   }
   if (DEBUG) {
     api.comments = function () {
       return {
-        pull: pull, stale: staleThreads, stops: stops.length,
+        pull: pull, stale: staleThreads, stops: stops.length, state: cmtState, shown: cmtShown,
         threads: threads.map(function (t) {
           return {
-            path: t.path, side: t.side, line: t.line, start: t.start, how: t.how, n: t.comments.length,
+            number: t.n, path: t.path, side: t.side, line: t.line, start: t.start, how: t.how, n: t.comments.length,
             text: collapse(threadLines(t).join(' / ')).slice(0, 200),
             at: t.el ? collapse(sideText(t.el, t.side, []).join(' ')).slice(0, 4000) : null, tag: t.el ? t.el.localName : null
           };
@@ -3585,8 +3721,11 @@
     if (open) listEl.hidden = true;
     bar.classList.remove('sdiff-bar-rows');
     /* Too long by less than the bar's padding, the last part reaches into the
-       padding and nothing overflows, so its edge is looked at as well. */
+       padding and nothing overflows, so its edge is looked at as well. The
+       last part that shows: the one for the comments is hidden in a narrow
+       window. */
     var last = barMain.lastElementChild;
+    while (last && !last.getClientRects().length) last = last.previousElementSibling;
     var edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
     if (bar.scrollWidth > bar.clientWidth + 1 || (last && last.getBoundingClientRect().right > edge + 0.5)) {
       bar.classList.add('sdiff-bar-rows');
