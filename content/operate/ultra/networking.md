@@ -10,9 +10,12 @@ linkTitle: Networking
 weight: 20
 ---
 
+> [!WARNING] Demo page
+> The changes on this page are made up, and so are the review comments on them. They aren't changes to the Redis docs. This page uses the dark theme, where the bar is light. Use the arrows of the comment section at the right end of the bar to go to the comments.
+
 A network is a cloud, a region, and a Classless Inter-Domain Routing (CIDR) block that your databases run in. All the projects in your account share it. To reach your databases from a virtual private cloud (VPC) in your Amazon Web Services (AWS) account, peer the network with that VPC.
 
-Your account can have up to two networks during the preview.
+Your account can have up to three networks during the preview.
 
 <!-- TODO: The Create network dialog on the Networking page still says an account can have one network. The database create flow says two. Confirm the console fix. -->
 
@@ -25,11 +28,12 @@ The console creates a network for you the first time you create a database. To c
 1. Under **Allowed availability zones**, keep **No preference**, or select **Manual selection** and select the **Zone IDs**.
 1. Optional: enter a **Network name**. Use up to 64 letters, digits, spaces, hyphens, or underscores, starting and ending with a letter or digit.
 1. Optional: enter a **Deployment CIDR**. Leave it empty to have one assigned.
+1. Optional: enter a **Description** for the network.
 1. Select **Create network**.
 
 <!-- TODO: The console doesn't appear to send the selected zones to the platform. Confirm that Manual selection takes effect before publishing it. -->
 
-A network with an assigned CIDR block is usually ready in seconds. A custom CIDR block takes 10 to 20 minutes to set up.
+A network with an assigned CIDR block is usually ready in seconds. A custom CIDR block takes longer to set up.
 
 ### Deployment CIDR rules
 
