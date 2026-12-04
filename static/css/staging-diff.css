@@ -1074,6 +1074,9 @@ html.ai-pane-docked .sdiff-bar-behind :is(.sdiff-key, .sdiff-cmts-slot) { displa
    comments are about. The markers go, and the bar's part keeps its place, so
    the bar is the same size in every mode. */
 html[data-sdiff-mode="before"] .sdiff-cmt-at { display: none; }
+/* The markers of a comment on an old drawing come after the drawing, and go
+   with it in "After". */
+html[data-sdiff-mode="after"] .sdiff-ghost + .sdiff-cmt-at { display: none; }
 html[data-sdiff-mode="before"] .sdiff-cmts-label { opacity: .4; }
 
 /* On dark pages the bar is light (see "on dark pages"). */

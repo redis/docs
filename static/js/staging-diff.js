@@ -2969,13 +2969,19 @@
 
   /* Puts a marker's holder at the end of a block's text. A table row has it
      at the end of its last cell. It doesn't go inside a link or a button,
-     where a press would be theirs. */
+     where a press would be theirs. A drawing has no text to end, and its
+     holder goes after it: a picture, and a diagram, whose element Mermaid
+     fills with what it draws and reads the diagram's source from. */
   function putAtEnd(el, hold) {
     var box = el.localName === 'tr' ? el.cells[el.cells.length - 1] || el : el;
+    var drawing = box.localName === 'img' ? box : box.closest('.mermaid');
+    if (drawing) {
+      drawing.parentNode.insertBefore(hold, drawing.nextSibling);
+      return;
+    }
     var last = ownEnd(box), at, busy;
     if (!last) {
-      if (box.localName === 'img') box.parentNode.insertBefore(hold, box.nextSibling);
-      else box.appendChild(hold);
+      box.appendChild(hold);
       return;
     }
     at = last.nodeValue.search(/\s*$/);
