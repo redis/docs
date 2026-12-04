@@ -632,12 +632,17 @@
       },
       "HighAvailability": {
         "properties": {
+          "healthy_followers": {
+            "description": "Number of follower shards of the BDB that are active and whose link to their leader is up",
+            "type": "integer"
+          },
           "status": {
             "$ref": "#/components/schemas/high_availability_status"
           }
         },
         "required": [
-          "status"
+          "status",
+          "healthy_followers"
         ],
         "type": "object"
       },
@@ -1295,8 +1300,11 @@
               "jwks_retry_backoff_ms": 100,
               "jwks_uri": "https://acme.example/tenant_example/jwks.json",
               "name": "acme",
+              "required_claims": [],
               "resource_claim": "resource",
               "scope": "bound_databases",
+              "token_max_lifetime_seconds": 3600,
+              "typ": "JWT",
               "uid": 1
             }
           ]
@@ -1465,9 +1473,12 @@
               "jwks_max_stale_seconds",
               "jwks_retry_attempts",
               "jwks_retry_backoff_ms",
+              "token_max_lifetime_seconds",
+              "typ",
               "algorithms",
               "identity_claim",
               "resource_claim",
+              "required_claims",
               "clock_skew_seconds"
             ],
             "type": "object"
@@ -1488,8 +1499,11 @@
           "jwks_retry_backoff_ms": 100,
           "jwks_uri": "https://acme.example/tenant_example/jwks.json",
           "name": "acme",
+          "required_claims": [],
           "resource_claim": "resource",
           "scope": "bound_databases",
+          "token_max_lifetime_seconds": 3600,
+          "typ": "JWT",
           "uid": 1
         }
       },
@@ -1535,7 +1549,7 @@
           },
           "clock_skew_seconds": {
             "default": 60,
-            "description": "Allowed clock skew when checking exp and nbf, in seconds",
+            "description": "Allowed clock skew when checking nbf and iat, in seconds. It does not extend exp, so a token is refused once it has expired.",
             "maximum": 300,
             "minimum": 0,
             "type": "integer"
@@ -1558,7 +1572,7 @@
           },
           "jwks_max_stale_seconds": {
             "default": 86400,
-            "description": "How long the last fetched keys stay usable when a refresh fails, in seconds. Must not be less than jwks_refresh_interval_seconds.",
+            "description": "The longest a fetched key set stays usable while refreshes fail, counted from the fetch, in seconds. Must not be less than jwks_refresh_interval_seconds.",
             "maximum": 86400,
             "minimum": 60,
             "type": "integer"
@@ -1595,6 +1609,16 @@
             "type": "string",
             "x-pattern-error-message": "may contain only letters, numbers, spaces, and the characters _ [] () @ , . ; # -"
           },
+          "required_claims": {
+            "default": [],
+            "description": "Claims a token must carry in addition to iss, aud, exp, iat and the identity claim, which are always required. Empty means no further claims are required.",
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
           "resource_claim": {
             "description": "The claim compared with the database binding's resource id. Empty means no resource check. Not allowed for all_databases providers.",
             "pattern": "^[A-Za-z0-9_.:-]{0,255}$",
@@ -1607,6 +1631,19 @@
               "bound_databases",
               "all_databases"
             ],
+            "type": "string"
+          },
+          "token_max_lifetime_seconds": {
+            "default": 3600,
+            "description": "The longest token lifetime accepted, exp minus iat, in seconds",
+            "maximum": 86400,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "typ": {
+            "default": "JWT",
+            "description": "The typ the token header must carry, for example JWT or at+jwt. Empty means it is not checked.",
+            "pattern": "^$|^[A-Za-z0-9!#$%\u0026'*+.^_|~-]{1,255}(/[A-Za-z0-9!#$%\u0026'*+.^_|~-]{1,255})?$",
             "type": "string"
           }
         },

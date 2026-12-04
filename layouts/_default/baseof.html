@@ -37,8 +37,8 @@
     {{ if .Page.Store.Get "hasOtelMetrics" }}
     <link rel="stylesheet" href="{{ "css/otel-metrics.css" | relURL }}">
     {{ end }}
-    {{ $isIris := partial "is-iris-page.html" . }}
-    {{ if $isIris }}
+    {{ $darkTheme := partial "has-dark-theme.html" . }}
+    {{ if $darkTheme }}
     <link rel="stylesheet" href="{{ "css/iris-dark.css" | relURL }}">
     {{ end }}
 
@@ -66,7 +66,7 @@
         {{ partial "mathjax.html" }}
     {{ end }}
   </head>
-  <body class="antialiased tracking-[-0.01em] bg-white w-full relative{{ if $isIris }} iris-dark{{ end }}">
+  <body class="antialiased tracking-[-0.01em] bg-white w-full relative{{ if $darkTheme }} iris-dark{{ end }}">
     <span id="page-top" class="absolute top-0"></span>
     {{ partial "ai-metadata-body.html" . }}
 
@@ -83,6 +83,9 @@
     {{ partial "header.html" }}
 
     {{ block "main" . }}{{ end }}
+
+    {{/* Staging builds only. Keep it right after the main block: see the partial. */}}
+    {{ partialCached "staging-diff.html" . }}
 
     {{/*  <footer class="bg-midnight-700 relative z-50">
       {{ partial "footer.html" . }}

@@ -1,6 +1,6 @@
 {{/* Returns true when the page is in the Redis Iris docs space: under either
      /develop/ai/context-engine or /operate/iris. Used for the Iris-only sidebar
-     (docs-nav.html) and the Iris dark theme (baseof.html). */}}
+     (docs-nav.html) and, through has-dark-theme.html, the dark theme. */}}
 {{ $inIris := false -}}
 {{ $irisDevelop := site.GetPage "/develop/ai/context-engine" -}}
 {{ $irisOperate := site.GetPage "/operate/iris" -}}

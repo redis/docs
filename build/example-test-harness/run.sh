@@ -272,6 +272,7 @@ legacy_src_path() {
     ss_tutorial:node)            echo local_examples/tmp/datatypes/sorted-sets/dt-ss.js ;;
     ss_tutorial:go)              echo local_examples/tmp/datatypes/sorted-sets/ss_tutorial_test.go ;;
     ss_tutorial:jedis)           echo local_examples/tmp/datatypes/sorted-sets/SortedSetsExample.java ;;
+    bitmap_tutorial:jedis)       echo local_examples/tmp/BitMapsExample.java ;;
     ss_tutorial:ruby)            echo local_examples/ruby/dt_sorted_sets.rb ;;
     ss_tutorial:rust-sync)       echo local_examples/rust-sync/dt-sorted-sets.rs ;;
     ss_tutorial:rust-async)      echo local_examples/rust-async/dt-sorted-sets.rs ;;
@@ -392,6 +393,7 @@ legacy_src_path() {
     home_vecsets:go)             echo local_examples/client-specific/go/home_vecsets_test.go ;;
     home_vecsets:lettuce-async)    echo local_examples/client-specific/lettuce-async/HomeVecSetsExample.java ;;
     home_vecsets:lettuce-reactive) echo local_examples/client-specific/lettuce-reactive/HomeVecSetsExample.java ;;
+    home_vecsets:ruby)           echo local_examples/client-specific/ruby/home_vecsets.rb ;;
     *) echo "" ;;
   esac
 }

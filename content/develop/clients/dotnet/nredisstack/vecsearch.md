@@ -291,6 +291,21 @@ db.FT().Create(
 );
 ```
 
+### Compress vectors with SQ8
+
+From Redis 8.12 and `NRedisStack` 1.9.0, an `HNSW` field can store its
+vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, pass `compressionAlgorithm` to `AddHnswVectorField()`.
+You can also pass `trainingThreshold`, the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check
+this, so the server rejects other types when you create the index.
+
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="C#-Sync (NRedisStack)" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically

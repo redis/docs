@@ -90,7 +90,7 @@ If you have muscle memory or notes from the pre-`clients.tsv` version:
 ## Gotchas learned
 
 - **Version pins matter.** `redis-rs` is now **1.x** (`1.3`), not `0.27` — the old pin failed
-  to compile `flushall` in a REMOVE block. Portable: Jedis 8.0.2, Lettuce 7.9.0, StackExchange.Redis 3.0.0.
+  to compile `flushall` in a REMOVE block. Portable: Jedis 8.0.2, Lettuce 7.9.0, StackExchange.Redis 3.5.0 (the Redis 8.12 APIs need it).
 - **Surefire only runs `*Test`/`*Tests` by default** — these classes are `*Example`, so the
   POMs add an explicit `<include>`. First run looked green with **zero tests** without it.
   `fidelity/pom-lettuce-async.xml` and `pom-lettuce-reactive.xml` shipped without it and were

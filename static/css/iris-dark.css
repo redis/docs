@@ -1,5 +1,5 @@
-/* Dark theme for the Redis Iris docs space.
-   Loaded by baseof.html only on Iris pages (see partials/is-iris-page.html),
+/* Dark theme for the Redis Iris docs space and the Redis Ultra section.
+   Loaded by baseof.html only on those pages (see partials/has-dark-theme.html),
    which also add the iris-dark class to <body>. Everything is scoped to <main>
    so the header, footer, and search modal keep their own styling. */
 
@@ -192,14 +192,15 @@ body.iris-dark main article img.h-4 {
 
 /* Screenshots of the light console. Matches the rounded-lg a few pages already
    set, and dims them slightly so they don't glare on the dark page. Inline UI
-   icons (img-inline), tile card icons, demo artwork, and the concept diagrams
-   (which have their own filter) are excluded. */
-body.iris-dark main .prose img:not(.img-inline):not(article img):not(.iris img):not(.rcr img):not([src*="/images/ai/context-engine/"]) {
+   icons (img-inline), tile card icons, demo artwork, the concept diagrams
+   (which have their own filter), and the Ultra diagrams (drawn for the dark page)
+   are excluded. */
+body.iris-dark main .prose img:not(.img-inline):not(article img):not(.iris img):not(.rcr img):not([src*="/images/ai/context-engine/"]):not([src*="/images/ultra/"][src$=".svg"]) {
   border-radius: 0.5rem;
   filter: brightness(0.9);
 }
 /* A border sets off full-size screenshots; small button crops go without. */
-body.iris-dark main .prose img:not(.img-inline):not(article img):not(.iris img):not(.rcr img):not([src*="/images/ai/context-engine/"]):not([width="36px"]):not([width="150px"]) {
+body.iris-dark main .prose img:not(.img-inline):not(article img):not(.iris img):not(.rcr img):not([src*="/images/ai/context-engine/"]):not([src*="/images/ultra/"][src$=".svg"]):not([width="36px"]):not([width="150px"]) {
   border: 1px solid var(--iris-border);
 }
 

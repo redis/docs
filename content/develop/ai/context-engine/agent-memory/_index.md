@@ -19,7 +19,7 @@ Redis Agent Memory is a memory service for AI applications. It stores ordered co
 
 When enabled, automatic summarization compacts session memory by summarizing older events while retaining recent events in full. Redis Agent Memory extracts long-term memories automatically from session events.
 
-Access Redis Agent Memory through the `redis-iris` Python SDK, the `iris` CLI, its REST API, or its MCP server. It works with any agent framework or LLM provider.
+Access Redis Agent Memory through the Python or TypeScript SDK, the `iris` CLI, its REST API, or its MCP server. It works with any agent framework or LLM provider.
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-8">
   {{< tile-card icon="images/icon_logo/icon-data-structures-64-midnight.png" title="Overview" description="What's the same and what's different if you already know Redis" url="/develop/ai/context-engine/agent-memory/overview" >}}
@@ -97,26 +97,24 @@ Agent: Good to know! I'll help you find some vegetarian-friendly restaurants in 
   </div>
 </div>
 
+Moving the saved dietary preference from the traveler's personal namespace to a shared namespace can let more authorized users recall it. If the traveler deletes the original conversation, the preference can still appear in later searches. The saved preference keeps its own expiry and can be deleted separately. See [Place and retrieve memories](/content/develop/ai/context-engine/agent-memory/namespaces/_index.md#place-and-retrieve-memories) and [Delete memories](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#delete-memories).
+
 ## Quick example {#get-started}
 
 1. Set up an Agent Memory store:
     - **Redis Cloud:** [Create an Agent Memory service on Redis Cloud](/content/operate/iris/agent-memory/create-service.md).
     - **Self-managed:** [Deploy Agent Memory on Kubernetes](/content/operate/iris/agent-memory/self-managed/_index.md).
-1. Install the Redis Iris Python package, which includes the `iris` CLI:
-
-    ```bash
-    pip install 'redis-iris>=1.0.0'
-    ```
+1. [Set up your client](/content/develop/ai/context-engine/agent-memory/quickstart.md#connect-to-the-service).
 
 1. With `IRIS_AGENT_MEMORY_URL`, `IRIS_AGENT_MEMORY_STORE_ID`, and `IRIS_AGENT_MEMORY_API_KEY` in your environment, record a conversation, then recall what Agent Memory extracted from it:
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-connect" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-connect" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-save" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-save" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-recall" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-recall" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
-Follow the [quickstart](/content/develop/ai/context-engine/agent-memory/quickstart.md) to explore the same travel planning scenario in Python, the Iris CLI, or cURL.
+Follow the [quickstart](/content/develop/ai/context-engine/agent-memory/quickstart.md) to explore the same travel planning scenario in Python, TypeScript, cURL, or the Iris CLI.
 
 ## Explore the documentation
 

@@ -24,6 +24,12 @@ categories:
 - oss
 - kubernetes
 - clients
+compatibility:
+  software:
+    general: supported
+  cloud:
+    pro: supported
+    essentials: supported
 complexity: O(n * k * incr) where n is the number of items, k is the depth and incr
   is the increment
 description: Increases the count of one or more items by increment
@@ -52,7 +58,7 @@ the name of the sketch.
 
 <details open><summary><code>item increment [item increment ...]</code></summary>
 
-One or more item-increment pairs. Each `item` is incremented by its corresponding `increment`. The `increment` must be greater than or equal to 1 and less than or equal to 100,000 to avoid server freeze.
+One or more item-increment pairs. Each `item` is incremented by its corresponding `increment`. The `increment` must be greater than or equal to 0 and less than or equal to 100,000 to avoid server freeze.
 
 </details>
 
@@ -67,9 +73,7 @@ redis> TOPK.INCRBY topk foo 3 bar 2 42 30
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Supported</span><br /> | <span title="Supported">&#x2705; Flexible & Annual</span><br /><span title="Supported">&#x2705; Free & Fixed</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

@@ -137,6 +137,28 @@ jobs:
         echo "$rdi_versions" | jq -r '.[]' > rdi-versions
         echo "$redisvl_versions" | jq -r '.[]' > redisvl-versions
 
+        # Staging builds only: tell the staging diff (static/js/staging-diff.js)
+        # when this branch last took changes from main, which is the commit date
+        # of the merge base. The script compares each staging page with the live
+        # one, so a page that changed on main after that date has edits the branch
+        # lacks, and they would look like changes the branch made. With this date
+        # the script can say so. Hugo reads HUGO_PARAMS_* as site params. If the
+        # merge base can't be found the variable stays unset and nothing is shown.
+        if [[ "$hugo_root_path" == docs/staging/* ]]; then
+          if merge_base=$(git merge-base HEAD origin/main); then
+            export HUGO_PARAMS_STAGINGBASE="$(git show -s --format=%cI "$merge_base")"
+
+            # List the pages that this branch changes. With the list, the bar
+            # on a staging page has buttons that go to the next and the
+            # previous changed page (layouts/partials/staging-diff-pages.html
+            # reads the file). The folders of the older versions are already
+            # removed, so the list holds only pages that this build has. If
+            # the script fails there is no file, and the bar has no page
+            # buttons.
+            python3 build/staging_changed_pages.py "$merge_base" > staging-changed-pages || rm -f staging-changed-pages
+          fi
+        fi
+
         # `make ci` skips `clean` (the CI workspace is a fresh checkout, and
         # `clean` would delete the node_modules that `make deps` just installed).
         make ci

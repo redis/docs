@@ -2,7 +2,7 @@ module redis_examples
 
 go 1.24
 
-require github.com/redis/go-redis/v9 v9.22.0
+require github.com/redis/go-redis/v9 v9.24.1
 
 // Vector examples (home_query_vec, home_vecsets; run.sh --with-models). v0.7.7 needs
 // Go 1.26.5 (HUGOT_GO_MIN in run.sh); v0.7.8 and later need Go 1.27. run.sh strips this

@@ -75,6 +75,8 @@ unacknowledged past a timeout can be reassigned to a healthy consumer with
 [`XCLAIM`](/content/commands/xclaim.md) or
 [`XAUTOCLAIM`](/content/commands/xautoclaim.md).
 
+{{< use-case-animation name="streaming" >}}
+
 Redis provides the following features that make it a good fit for streaming:
 
 -   [Streams](/content/develop/data-types/streams/_index.md)
@@ -139,3 +141,4 @@ read the same stream at their own pace.
 * [Predis (PHP)](/content/develop/use-cases/streaming/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/streaming/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/streaming/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/streaming/ioredis/_index.md)

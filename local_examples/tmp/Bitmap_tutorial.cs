@@ -122,6 +122,46 @@ public class BitmapTutorial
 
         // STEP_END
 
+        // STEP_START bitrangeintarray
+        db.KeyDelete("members");
+
+        foreach (long offset in new long[] { 1, 7, 9, 30 })
+        {
+            db.StringSetBit("members", offset, true);
+        }
+
+#pragma warning disable SER011 // Experimental in StackExchange.Redis 3.5.0
+        long[] res6 = db.StringBitPositions("members", true, 0, -1);
+        Console.WriteLine(string.Join(", ", res6));    // >>> 1, 7, 9, 30
+
+        // Passing false lists the clear bits instead of the set bits.
+        long[] res7 = db.StringBitPositions("members", false, 28, 31, StringIndexType.Bit);
+        Console.WriteLine(string.Join(", ", res7));    // >>> 28, 29, 31
+
+        long[] res8 = db.StringBitPositions("members", true, 0, -1, StringIndexType.Bit, limit: 2);
+        Console.WriteLine(string.Join(", ", res8));    // >>> 1, 7
+
+        long[] res9 = db.StringBitPositions("members", true, 8, -1, StringIndexType.Bit, limit: 2);
+        Console.WriteLine(string.Join(", ", res9));    // >>> 9, 30
+
+        long[] res10 = db.StringBitPositions("members", true, 0, -1, StringIndexType.Byte, limit: 1);
+        Console.WriteLine(string.Join(", ", res10));    // >>> 1, 7
+
+        long[] res11 = db.StringBitPositions("members", true, 1, -1, StringIndexType.Byte, limit: 1);
+        Console.WriteLine(string.Join(", ", res11));    // >>> 9
+        // STEP_END
+
+        // Tests for 'bitrangeintarray' step.
+        // REMOVE_START
+        Assert.Equal([1L, 7L, 9L, 30L], res6);
+        Assert.Equal([28L, 29L, 31L], res7);
+        Assert.Equal([1L, 7L], res8);
+        Assert.Equal([9L, 30L], res9);
+        Assert.Equal([1L, 7L], res10);
+        Assert.Equal([9L], res11);
+        db.KeyDelete("members");
+        // REMOVE_END
+
         // HIDE_START
     }
 }

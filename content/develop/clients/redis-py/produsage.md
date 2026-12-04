@@ -57,8 +57,8 @@ the operation will generally succeed after a few attempts, despite
 failing the first time.
 
 `redis-py` can retry commands automatically when
-errors occur. From version 6.0.0 onwards, the default behavior is to
-attempt a failed command three times.
+errors occur. From version 8.0.0 onwards, the default behavior is to
+retry a failed command up to 10 times.
 The timing between successive attempts is calculated using
 [exponential backoff](https://en.wikipedia.org/wiki/Exponential_backoff)
 with some random "jitter" added to avoid two or more connections retrying
@@ -112,6 +112,24 @@ r = Redis(
   retry_on_error=[BusyLoadingError],
     .
     .
+)
+```
+
+From v8.2.0, you can also pass an `is_retryable` function to `Retry`. The client
+retries an error only if its type is in `supported_errors` *and* the function returns `True`
+for it. The `redis.retry.is_retryable_connect_error` function returns `False` when a Unix
+socket path doesn't exist, so the client fails at once instead of retrying with backoff.
+It still retries other connection errors, such as a refused connection while the server starts:
+
+```py
+from redis.backoff import ExponentialBackoff
+from redis.retry import Retry, is_retryable_connect_error
+
+retry = Retry(ExponentialBackoff(), 3, is_retryable=is_retryable_connect_error)
+
+r = Redis(
+  unix_socket_path="/var/run/redis/redis.sock",
+  retry=retry,
 )
 ```
 
@@ -178,10 +196,11 @@ module. The list below describes some of the most common exceptions.
 
 After you issue a command or a connection attempt, the client will wait
 for a response from the server. If the server doesn't respond within a
-certain time limit, the client will throw a `TimeoutError`. By default,
-the timeout happens after 10 seconds for both connections and commands, but you
-can set your own timeouts using the `socket_connect_timeout` and `socket_timeout` parameters
-when you connect:
+certain time limit, the client will throw a `TimeoutError`. From version
+8.0.0 onwards, the default timeout is 5 seconds for both connections and
+commands. In earlier versions, there is no default timeout. You can set
+your own timeouts using the `socket_connect_timeout` and `socket_timeout`
+parameters when you connect:
 
 ```py
 # Set a 15-second timeout for connections and a

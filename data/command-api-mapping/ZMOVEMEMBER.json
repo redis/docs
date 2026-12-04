@@ -1,0 +1,383 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "zmovemember(source: KeyT, destination: KeyT, members: EncodableT | Iterable[EncodableT], nx: bool = False, xx: bool = False)",
+        "params": [
+          {
+            "name": "source",
+            "type": "KeyT",
+            "description": ""
+          },
+          {
+            "name": "destination",
+            "type": "KeyT",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "EncodableT | Iterable[EncodableT]",
+            "description": ""
+          },
+          {
+            "name": "nx",
+            "type": "bool",
+            "description": ""
+          },
+          {
+            "name": "xx",
+            "type": "bool",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "list[list[Any]] | None",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "zMoveMember(source: RedisArgument, destination: RedisArgument, members: RedisVariadicArgument, options?: ZMoveMemberOptions)",
+        "params": [
+          {
+            "name": "source",
+            "type": "RedisArgument",
+            "description": ""
+          },
+          {
+            "name": "destination",
+            "type": "RedisArgument",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "RedisVariadicArgument",
+            "description": ""
+          },
+          {
+            "name": "options?",
+            "type": "ZMoveMemberOptions",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "NullReply | Array<{ value: BlobStringReply; score: number }>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "zmovemember(source, destination, members, nx: nil, xx: nil)",
+        "params": [
+          {
+            "name": "source",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "destination",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "String, Array<String>",
+            "description": ""
+          },
+          {
+            "name": "nx",
+            "type": "Boolean",
+            "description": ""
+          },
+          {
+            "name": "xx",
+            "type": "Boolean",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "nil | Array<Array<String, Float>>",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "ZMoveMember(ctx context.Context, source, destination string, members ...string) *ZSliceCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "source",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "destination",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "...string",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*ZSliceCmd",
+          "description": ""
+        }
+      },
+      {
+        "signature": "ZMoveMemberWithArgs(ctx context.Context, source, destination string, condition ZMoveMemberCondition, members ...string) *ZSliceCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "source",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "destination",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "condition",
+            "type": "ZMoveMemberCondition",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "...string",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*ZSliceCmd",
+          "description": ""
+        }
+      }
+    ],
+    "php": [
+      {
+        "signature": "zmovemember(string $source, string $destination, array $members, ?string $condition = null)",
+        "params": [
+          {
+            "name": "$source",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$destination",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$members",
+            "type": "array",
+            "description": ""
+          },
+          {
+            "name": "$condition",
+            "type": "?string",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "array|null",
+          "description": ""
+        }
+      }
+    ],
+    "jedis": [
+      {
+        "signature": "Tuple zmovemember(String srcKey, String dstKey, String member)",
+        "params": [
+          {
+            "name": "srcKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "dstKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "member",
+            "type": "String",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Tuple",
+          "description": ""
+        }
+      },
+      {
+        "signature": "List<Tuple> zmovemember(String srcKey, String dstKey, String... members)",
+        "params": [
+          {
+            "name": "srcKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "dstKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "String...",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "List<Tuple>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "Tuple zmovemember(String srcKey, String dstKey, ZMoveMemberParams params, String member)",
+        "params": [
+          {
+            "name": "srcKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "dstKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "params",
+            "type": "ZMoveMemberParams",
+            "description": ""
+          },
+          {
+            "name": "member",
+            "type": "String",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Tuple",
+          "description": ""
+        }
+      },
+      {
+        "signature": "List<Tuple> zmovemember(String srcKey, String dstKey, ZMoveMemberParams params, String... members)",
+        "params": [
+          {
+            "name": "srcKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "dstKey",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "params",
+            "type": "ZMoveMemberParams",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "String...",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "List<Tuple>",
+          "description": ""
+        }
+      }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SortedSetMoveMembers(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members to; it is created if it does not exist."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "SortedSetEntry[]?",
+          "description": "The entries moved, in the order of members, or null if nothing was moved."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SortedSetMoveMembersAsync(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members to; it is created if it does not exist."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<SortedSetEntry[]?>",
+          "description": "The entries moved, in the order of members, or null if nothing was moved."
+        }
+      }
+    ]
+  }
+}

@@ -72,6 +72,8 @@ The following libraries and frameworks provide Redis-backed rate limiting:
     [Envoy](/content/integrate/envoy/_index.md)
     use Redis for distributed rate limiting, and
     [OpenResty](/content/integrate/openresty/_index.md) (NGINX with Lua) can do the same
+-   **LLM routing**: the [LiteLLM](/content/integrate/litellm/_index.md) router counts
+    requests and tokens per model deployment in Redis, so several processes share one limit
 
 ## Code examples to build your own Redis rate limiter
 
@@ -87,3 +89,4 @@ Each guide includes a runnable interactive demo for each of the following client
 * [Predis (PHP)](/content/develop/use-cases/rate-limiter/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/rate-limiter/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/rate-limiter/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/rate-limiter/ioredis/_index.md)

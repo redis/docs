@@ -26,6 +26,23 @@ curl --fail-with-body --silent --show-error \
   jq '{ownerId, summary: .summary.text, events: [.events[] | {role, actorId, content}]}'
 # STEP_END
 
+# STEP_START agent-memory-sessions-last-events
+PAGE=$(curl --fail-with-body --silent --show-error --get \
+  "$MEMORY_API/sessions/$SESSION_ID/events" -H "$AUTH" \
+  --data-urlencode 'last=20')
+jq . <<< "$PAGE"
+# STEP_END
+
+# HIDE_START
+CHECKPOINT_EVENT_ID=$(jq -r '.items[0].eventId' <<< "$PAGE")
+# HIDE_END
+
+# STEP_START agent-memory-sessions-after-checkpoint
+curl --fail-with-body --silent --show-error --get \
+  "$MEMORY_API/sessions/$SESSION_ID/events" -H "$AUTH" \
+  --data-urlencode "afterEventId=$CHECKPOINT_EVENT_ID" | jq .
+# STEP_END
+
 # STEP_START agent-memory-sessions-list-owner
 curl --fail-with-body --silent --show-error --get \
   "$MEMORY_API/sessions" -H "$AUTH" \

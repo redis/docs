@@ -140,6 +140,20 @@ curl --fail-with-body --silent --show-error --get \
   --data-urlencode "parentId=$NAMESPACE_ID" | jq '.items[] | {path, namespaceId, state}'
 # STEP_END
 
+# STEP_START namespace-search
+CURSOR=
+while :; do
+  PAGE=$(jq -n --arg parent "$NAMESPACE_ID" --arg cursor "$CURSOR" '{
+    query: "jap", match: "PREFIX", filter: {parentId: $parent}, limit: 20
+  } + (if $cursor == "" then {} else {cursor: $cursor} end)' |
+    curl --fail-with-body --silent --show-error -X POST "$MEMORY_API/namespaces/search" \
+      -H "Authorization: Bearer $IRIS_AGENT_MEMORY_API_KEY" -H 'Content-Type: application/json' --data-binary @-)
+  jq '.items[] | {namespaceId, path}' <<< "$PAGE"
+  CURSOR=$(jq -r '.nextCursor // empty' <<< "$PAGE")
+  if [ -z "$CURSOR" ]; then break; fi
+done
+# STEP_END
+
 # STEP_START namespace-sort
 curl --fail-with-body --silent --show-error --get \
   "$MEMORY_API/namespaces" \
