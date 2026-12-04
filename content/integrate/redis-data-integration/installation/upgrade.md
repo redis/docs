@@ -225,7 +225,7 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 | [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
 | [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | After the upgrade | VM and Helm |
-| [Remove the Oracle properties that RDI ignores](#remove-the-oracle-properties-that-rdi-ignores) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
+| [Replace the Oracle LogMiner batch properties](#replace-the-oracle-logminer-batch-properties) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Add the processor type to your configurations](#add-the-processor-type-to-your-configurations) | RDI 1.19.x or earlier | After the upgrade | VM and Helm |
@@ -308,8 +308,9 @@ kubectl delete deployment rdi-operator -n rdi --cascade=foreground
 - **Applies to**: VM and Helm installations
 
 In RDI 2.4.0 and later, the Debezium collector takes the MariaDB values of `database.ssl.mode`
-for MariaDB sources. Replace the value in the `advanced.source` section of each MariaDB source,
-and deploy the configuration:
+for MariaDB sources, and the collector of a MariaDB source that still sets an earlier value
+fails at startup. Replace the value in the `advanced.source` section of each MariaDB source
+right after the upgrade, and deploy the configuration:
 
 | Value in RDI 2.2.x or earlier | Value in RDI 2.4.0 and later |
 | :-- | :-- |
@@ -326,38 +327,19 @@ See
 [Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)
 for more information.
 
-### Remove the Oracle properties that RDI ignores
+### Replace the Oracle LogMiner batch properties
 
-- **From**: RDI 2.2.x or earlier, with an Oracle source that sets any of the following properties
+- **From**: RDI 2.2.x or earlier, with an Oracle source that sets any of the Oracle properties
+  that RDI 2.4.0 ignores
 - **When**: After the upgrade
 - **Applies to**: VM and Helm installations
 
-RDI 2.4.0 and later ignore the following properties. Remove them from your configuration:
-
-```yaml
-sources:
-  <source-name>:
-    advanced:
-      source:
-        log.mining.batch.size.min: <value>
-        log.mining.batch.size.max: <value>
-        log.mining.batch.size.default: <value>
-        log.mining.batch.size.increment: <value>
-        log.mining.sleep.time.min.ms: <value>
-        log.mining.sleep.time.max.ms: <value>
-        log.mining.sleep.time.default.ms: <value>
-        log.mining.sleep.time.increment.ms: <value>
-        log.mining.scn.gap.detection.gap.size.min: <value>
-        log.mining.scn.gap.detection.time.interval.max.ms: <value>
-        log.mining.continuous.mine: <value>
-        log.mining.buffer.infinispan.cache.rollbacks: <value>
-        log.mining.buffer.ehcache.rollbacks.config: <value>
-        snapshot.database.errors.max.retries: <value>
-```
-
-If you raised `log.mining.batch.size.*`, set the log count properties in their place. See
-[Tune the performance of the collector](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/oracle/_index.md#tune-the-performance-of-the-collector)
-to learn how to set them.
+RDI 2.4.0 and later ignore `log.mining.batch.size.*` and several other Oracle properties.
+Remove them, and set the log count properties in place of `log.mining.batch.size.*`. See
+[Tune LogMiner](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/oracle/_index.md#tune-logminer)
+to learn how to set them, and the
+[RDI 2.4.0 release notes](/content/integrate/redis-data-integration/release-notes/rdi-2-4-0.md)
+for the full list of properties.
 
 ### Validate your configurations before you redeploy them
 

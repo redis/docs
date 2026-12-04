@@ -391,27 +391,27 @@ for Debezium to use.
 Before you change the schema of a captured table, see
 [Change tables after the initial snapshot finishes](#change-tables-after-the-initial-snapshot-finishes).
 
-### Tune the performance of the collector
+### Tune LogMiner
 
 While the Debezium collector catches up, it reads `log.mining.log.count.min` redo logs per redo
 thread in each LogMiner iteration, and up to `log.mining.log.count.growth.max` while a
-long-running transaction holds back the mining. Start with the default values, and raise them in
-small steps in the `advanced.source` section of the source if the collector falls behind:
+long-running transaction holds back the mining. Start with the defaults, `2` and `4`, and raise
+them in small steps in the `advanced.source` section of the source if the collector falls behind:
 
 ```yaml
 sources:
   <source-name>:
     advanced:
       source:
-        log.mining.log.count.min: 2
-        log.mining.log.count.growth.max: 4
+        log.mining.log.count.min: 4
+        log.mining.log.count.growth.max: 8
 ```
 
 Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. To mine all available
 logs in one pass, set `log.mining.log.count.min` to `0`.
 
 The log count properties require `log.mining.strategy` to be `online_catalog`, which is the
-default, or `hybrid`. The `hybrid` strategy requires `lob.enabled` to be `false`.
+default.
 
 ## XStream
 
