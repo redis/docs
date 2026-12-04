@@ -1136,7 +1136,11 @@
       if (!el.isConnected || !drawn || !drawn.svg) return;
       var ghost = scrub(el.cloneNode(false));
       ghost.className = 'mermaid sdiff-ghost sdiff-m';
-      ghost.removeAttribute('data-processed');
+      /* Mermaid draws every .mermaid element when the page has loaded, and
+         leaves alone the ones with this attribute. Without it, a page whose
+         load comes after this drawing gets the drawing read as a diagram's
+         source, and an error picture in its place. */
+      ghost.setAttribute('data-processed', 'true');
       ghost.innerHTML = drawn.svg;
       el.parentNode.insertBefore(ghost, el);
       el.classList.remove('sdiff-changed');
