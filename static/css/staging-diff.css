@@ -855,6 +855,22 @@ html[data-sdiff-source][data-sdiff-mode="changes"] .sdiff-m:not(.sdiff-ui) { cur
 .sdiff-cmt:focus-visible { outline: 2px solid rgb(var(--sdiff-cmt)); outline-offset: 2px; }
 /* On a full last line: over the end of the line, clear of the words. */
 .sdiff-cmt-set.sdiff-cmt-up { top: -7px; transform: none; }
+/* A marker sits inside the text that its comment is about, and that can be
+   added or removed text. What such text does to the things inside it is not
+   for the marker: the frame around an added picture, which the marker's icon
+   would get, and the strike-through and the clear background of removed
+   text. */
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at,
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at * {
+  text-decoration: none;
+}
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt { background-color: rgb(var(--sdiff-cmt)) !important; }
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt:hover,
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt[aria-expanded="true"] { background-color: rgb(74, 54, 210) !important; }
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt svg {
+  outline: 0;
+  opacity: 1;
+}
 
 /* The block that the open card is about. A change has an outline of its own,
    which this one takes the place of for as long as the card is open. */
