@@ -2054,8 +2054,12 @@
   function showTip(el, text, at) {
     tip.textContent = text;
     tip.hidden = false;
-    /* Above the element's first line, or above the point `at` when the
-       element is a whole block and the pointer is somewhere inside it. */
+    placeTip(el, at);
+  }
+
+  /* Above the element's first line, or above the point `at` when the
+     pointer is somewhere inside a change. */
+  function placeTip(el, at) {
     var r = at ? { left: at.x - 12, top: at.y - 10, bottom: at.y + 18 } : el.getClientRects()[0] || el.getBoundingClientRect();
     var w = tip.offsetWidth, h = tip.offsetHeight;
     var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
@@ -2121,12 +2125,13 @@
   /* Where each change was found, and what the page was like then (see
      whereOf()). */
   var places = new WeakMap(), placed = null;
-  var hintTimer = 0, hintAt = null;
-  /* The hint is there to say that a change can be clicked. After a few
-     showings in a tab it has said so, and it would only be in the way of a
-     reviewer who reads with the pointer on the text. */
-  var HINTS_KEY = 'sdiff-hints', HINTS = 3, hints = 0;
-  try { hints = Number(sessionStorage.getItem(HINTS_KEY)) || 0; } catch (e) { /* count from zero */ }
+  /* The change that the pointer is on, when a hint is for it, the change
+     whose hint is showing, and where the pointer was last seen. */
+  var hintTimer = 0, hintMark = null, hintOn = null, hintAt = null;
+  /* How long the pointer is on a change before the hint shows, in ms: long
+     enough that a pointer on its way across the page sets off no hint at the
+     changes it passes, and short enough to feel like at once. */
+  var HINT_AFTER = 150;
   /* How long a click waits for a second one, in ms (see setUpSource()). */
   var OPEN_AFTER = 250, openTimer = 0;
   /* How many of a change's first words are looked for, and how far from the
@@ -2549,7 +2554,13 @@
     /* A click opens the source a moment later, not at once: a double click
        must still select a word, and its first click is a click like any
        other. The second press comes within that moment and calls it off. */
-    liveRoot.addEventListener('mousedown', function () { clearTimeout(openTimer); });
+    liveRoot.addEventListener('mousedown', function () {
+      clearTimeout(openTimer);
+      /* A press is a click or the start of a selection, and the hint is in
+         the way of both. */
+      noHint();
+      if (hintOn && hintOn === hintMark) tip.hidden = true;
+    });
     liveRoot.addEventListener('click', function (ev) {
       if (ev.defaultPrevented || ev.button !== 0) return;
       var mark = leadsToSource(ev.target);
@@ -2570,33 +2581,76 @@
       }, OPEN_AFTER);
     });
 
-    /* A hint, for a pointer that rests on a change, the first few times. A
-       change with a note shows the note at once, and the hint with it (see
-       setUpTip()). */
-    liveRoot.addEventListener('mouseover', function (ev) {
+    /* A hint, for a pointer that is on a change. It shows every time: a hint
+       that stopped after its first few showings read as a fault. A change
+       with a note shows the note at once, and the hint with it (see
+       setUpTip()).
+
+       It is the pointer that sets off a hint, by coming onto a change or by
+       moving on one, and not the page. After a scroll the browser says what
+       is under the pointer now, with a mouseover that has the pointer where
+       it was. A hint for that would come and go all the way down a page that
+       is scrolled with the pointer over its text. */
+    function hintSoon() {
+      var mark = hintMark;
       clearTimeout(hintTimer);
-      hintAt = null;
-      var mark = leadsToSource(ev.target);
-      if (!mark || hints >= HINTS || ev.target.closest('[data-sdiff-note]')) return;
-      hintAt = { x: ev.clientX, y: ev.clientY };
       hintTimer = setTimeout(function () {
-        if (!hintAt || !mark.isConnected || mode !== 'changes') return;
+        hintTimer = 0;
+        if (mark !== hintMark || !mark.isConnected || mode !== 'changes') return;
         showTip(mark, sourceHint(mark), hintAt);
-        hints++;
-        try { sessionStorage.setItem(HINTS_KEY, String(hints)); } catch (e) { /* this page only, then */ }
-      }, 600);
+        hintOn = mark;
+      }, HINT_AFTER);
+    }
+    function noHint() {
+      clearTimeout(hintTimer);
+      hintTimer = 0;
+    }
+    function hintShows() {
+      return !!hintMark && hintOn === hintMark && !tip.hidden;
+    }
+    function pointerMoved(ev) {
+      var moved = !hintAt || ev.clientX !== hintAt.x || ev.clientY !== hintAt.y;
+      hintAt = hintAt || {};
+      hintAt.x = ev.clientX;
+      hintAt.y = ev.clientY;
+      return moved;
+    }
+    liveRoot.addEventListener('mouseover', function (ev) {
+      var moved = pointerMoved(ev), mark = leadsToSource(ev.target);
+      if (mark && ev.target.closest('[data-sdiff-note]')) mark = null;
+      /* From one part of a change to another: its hint is on its way, or
+         it is showing and goes with the pointer. */
+      if (mark && mark === hintMark && (hintTimer || hintShows())) {
+        if (moved && hintShows()) placeTip(mark, hintAt);
+        return;
+      }
+      noHint();
+      /* Onto another change, or onto a link or a button in this one, whose
+         click is its own: this hint would say the wrong thing there. */
+      if (hintShows() && !ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
+      hintMark = mark;
+      if (mark && moved) hintSoon();
     });
     liveRoot.addEventListener('mousemove', function (ev) {
-      if (hintAt) { hintAt.x = ev.clientX; hintAt.y = ev.clientY; }
+      if (!pointerMoved(ev) || !hintMark || ev.buttons) return;
+      /* The hint stays with the pointer. In a change of many lines, a hint
+         that stayed where it first showed would soon be far from what the
+         pointer is on. */
+      if (hintShows()) placeTip(hintMark, hintAt);
+      /* A scroll or a click took the hint away, the pointer is still on the
+         change, and now it moves: the hint comes back. */
+      else if (!hintTimer) hintSoon();
     }, { passive: true });
     liveRoot.addEventListener('mouseout', function (ev) {
       var mark = ev.target.closest && ev.target.closest('.sdiff-m');
       if (mark && !(ev.relatedTarget && mark.contains(ev.relatedTarget))) {
-        clearTimeout(hintTimer);
-        hintAt = null;
+        noHint();
+        hintMark = hintOn = null;
         if (!ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
       }
     });
+    /* A hint that was on its way doesn't show while the page scrolls. */
+    window.addEventListener('scroll', noHint, { passive: true });
   }
   if (DEBUG) {
     api.source = function (mark) {
@@ -2616,7 +2670,6 @@
       });
     };
     api.sourceReady = function () { return !!sourceFiles; };
-    api.forgetHints = function () { hints = 0; };
     api.sourceFile = ownFile;
   }
 
