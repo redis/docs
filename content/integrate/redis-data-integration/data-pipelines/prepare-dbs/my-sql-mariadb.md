@@ -265,7 +265,9 @@ advanced:
     database.ssl.mode: verify-ca
 ```
 
-MariaDB sources take `disable`, `trust`, `verify-ca`, and `verify-full`.
+MariaDB sources take `disable`, `trust`, `verify-ca`, and `verify-full`. `disable`, which is the
+default, turns off encryption. `trust` encrypts the connection and accepts any server
+certificate.
 
 RDI builds the keystore that presents the client certificate to the source database from the
 source's `CERT` and `KEY` secrets, and configures the collector to use it.
@@ -279,7 +281,3 @@ source's `CERT` and `KEY` secrets, and configures the collector to use it.
 
 After following the steps above, your MySQL/MariaDB database is ready
 for Debezium to use.
-
-If a MySQL source fails on a DDL statement, see
-[Check MySQL and MariaDB sources](/content/integrate/redis-data-integration/installation/upgrade.md#check-mysql-and-mariadb-sources)
-for the `ddl.parser.type: legacy` fallback.

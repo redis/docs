@@ -388,10 +388,30 @@ REVOKE LOCK ANY TABLE FROM c##dbzuser container=all;
 Once you have followed the steps above, your Oracle database is ready
 for Debezium to use.
 
-To tune how many redo logs the collector reads in each iteration, see
-[Replace the Oracle LogMiner batch and sleep properties](/content/integrate/redis-data-integration/installation/upgrade.md#replace-the-oracle-logminer-batch-and-sleep-properties).
-To plan schema changes around the initial snapshot, see
-[Change Oracle tables after the snapshot completes](/content/integrate/redis-data-integration/installation/upgrade.md#change-oracle-tables-after-the-snapshot-completes).
+Before you change the schema of a captured table, see
+[Change tables after the initial snapshot finishes](#change-tables-after-the-initial-snapshot-finishes).
+
+### Tune the performance of the collector
+
+While the Debezium collector catches up, it reads `log.mining.log.count.min` redo logs per redo
+thread in each LogMiner iteration, and up to `log.mining.log.count.growth.max` while a
+long-running transaction holds back the mining. Start with the default values, and raise them in
+small steps in the `advanced.source` section of the source if the collector falls behind:
+
+```yaml
+sources:
+  <source-name>:
+    advanced:
+      source:
+        log.mining.log.count.min: 2
+        log.mining.log.count.growth.max: 4
+```
+
+Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. To mine all available
+logs in one pass, set `log.mining.log.count.min` to `0`.
+
+The log count properties require `log.mining.strategy` to be `online_catalog`, which is the
+default, or `hybrid`. The `hybrid` strategy requires `lob.enabled` to be `false`.
 
 ## XStream
 
@@ -1090,8 +1110,14 @@ for a full list of properties you can use in the `advanced.source` subsection.
 After you have followed the steps above, your Oracle database is ready
 for Debezium to use.
 
-To plan schema changes around the initial snapshot, see
-[Change Oracle tables after the snapshot completes](/content/integrate/redis-data-integration/installation/upgrade.md#change-oracle-tables-after-the-snapshot-completes).
+Before you change the schema of a captured table, see
+[Change tables after the initial snapshot finishes](#change-tables-after-the-initial-snapshot-finishes).
+
+## Change tables after the initial snapshot finishes
+
+With the default `snapshot.locking.mode`, `shared`, the Debezium collector holds a shared lock on
+each captured table until the initial snapshot finishes. Other sessions can still read and write
+the tables. Run schema changes on the captured tables after the initial snapshot finishes.
 
 ## Support for Oracle XMLTYPE columns (optional)
 

@@ -408,8 +408,12 @@ CDC must be enabled at both the database and table level. See
 | `BINARY`, `VARBINARY` | `BYTES` | Encoded per `binary.handling.mode` (default `bytes`). Not in the reference's mapping tables, but handled via the `binary.handling.mode` property. |
 
 When an update leaves a `VARCHAR(MAX)`, `NVARCHAR(MAX)`, or `VARBINARY(MAX)` column unchanged,
-the `before` field contains a placeholder instead of the previous value. See
-[Check SQL Server jobs that read previous values](/content/integrate/redis-data-integration/installation/upgrade.md#check-sql-server-jobs-that-read-previous-values).
+SQL Server doesn't record the previous value of the column. The Debezium collector sets the
+`before` field of the column to the value of `unavailable.value.placeholder`, which is
+`__debezium_unavailable_value` by default. The `after` field contains the value that SQL Server
+recorded, including `null`. If a job uses
+[`row_format: full`](/content/integrate/redis-data-integration/data-pipelines/transform-examples/redis-row-format.md#full)
+and reads `before`, make it handle the placeholder.
 
 ### Types requiring confirmation
 
