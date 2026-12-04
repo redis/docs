@@ -802,6 +802,209 @@ body.iris-dark .sdiff-list-path {
 
 html[data-sdiff-source][data-sdiff-mode="changes"] .sdiff-m:not(.sdiff-ui) { cursor: pointer; }
 
+/* ------------------------------------------------------- review comments --
+   The comments on the lines of the branch's pull request, at the text that
+   the line makes (see "review comments" in the script).
+
+   The marker hangs from an empty inline element at the end of a block's
+   text. That element has no size, and the marker is out of the flow, so
+   nothing on the page moves when the comments arrive. */
+
+:root { --sdiff-cmt: 98, 76, 245; }
+
+.sdiff-cmt-at { position: relative; }
+.sdiff-cmt {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 18px;
+  min-width: 18px;
+  margin: 0;
+  padding: 0 5px 0 4px;
+  border: 0;
+  border-radius: 9px 9px 9px 2px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+  font: 600 11px/1 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+  text-indent: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(9, 26, 35, .3), 0 0 0 1.5px #fff;
+}
+/* The number is not text of the page: copying a block of code must not copy it. */
+.sdiff-cmt::after { content: attr(data-n); }
+.sdiff-cmt svg { flex: none; width: 11px; height: 11px; }
+.sdiff-cmt:hover,
+.sdiff-cmt[aria-expanded="true"] { background: rgb(74, 54, 210); }
+.sdiff-cmt:focus-visible { outline: 2px solid rgb(var(--sdiff-cmt)); outline-offset: 2px; }
+/* On a full last line: over the end of the line, clear of the words. */
+.sdiff-cmt-up { top: -7px; transform: none; }
+
+/* The block that the open card is about. A change has an outline of its own,
+   which this one takes the place of for as long as the card is open. */
+.sdiff-cmt-on {
+  outline: 2px solid rgba(var(--sdiff-cmt), .7) !important;
+  outline-offset: 3px !important;
+  border-radius: 2px;
+}
+
+.sdiff-cmt-card {
+  position: absolute;
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 16px));
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--sdiff-ink);
+  font: 400 13px/1.45 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 34px rgba(9, 26, 35, .28), 0 0 0 1px rgba(9, 26, 35, .14);
+}
+/* The card of the comments with no place on the page: over the bar's button. */
+.sdiff-cmt-card-bar { left: 0; bottom: calc(100% + 46px); }
+.sdiff-cmt-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid rgba(9, 26, 35, .1);
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+}
+.sdiff-cmt-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(var(--sdiff-cmt));
+}
+.sdiff-cmt-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--sdiff-ink);
+  cursor: pointer;
+}
+.sdiff-cmt-nav:hover { background: rgba(9, 26, 35, .08); }
+.sdiff-cmt-nav:focus-visible { outline: 2px solid rgb(var(--sdiff-cmt)); outline-offset: -2px; }
+.sdiff-cmt-thread { padding: 10px 12px; }
+.sdiff-cmt-thread + .sdiff-cmt-thread { border-top: 1px solid rgba(9, 26, 35, .1); }
+.sdiff-cmt-one + .sdiff-cmt-one {
+  margin-top: 9px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(var(--sdiff-cmt), .35);
+}
+.sdiff-cmt-who { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.sdiff-cmt-who b { font-weight: 600; }
+.sdiff-cmt-who span { color: #5C707A; font-size: 12px; }
+.sdiff-cmt-where { margin-bottom: 6px; color: #5C707A; font-size: 12px; overflow-wrap: anywhere; }
+.sdiff-cmt-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sdiff-cmt-plain code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(9, 26, 35, .07);
+  font: 400 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.sdiff-cmt-plain + .sdiff-cmt-plain,
+.sdiff-cmt-code + .sdiff-cmt-plain { margin-top: 6px; }
+.sdiff-cmt-label { margin-top: 6px; color: #5C707A; font-size: 11px; font-weight: 600; }
+.sdiff-cmt-code {
+  margin: 3px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(var(--sdiff-add), .14);
+  color: var(--sdiff-ink);
+  font: 400 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sdiff-cmt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 9px;
+  color: rgb(var(--sdiff-cmt));
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sdiff-cmt-link:hover { text-decoration: underline; }
+
+/* The bar's button for the comments is over the bar's left end and not in
+   it, so the bar is the size it is without comments. */
+.sdiff-cmt-chip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(9, 26, 35, .28), 0 0 0 1px rgba(255, 255, 255, .5);
+}
+.sdiff-cmt-chip:hover { background: rgb(74, 54, 210); }
+.sdiff-cmt-chip:focus-visible { outline: 2px solid #DCFF1E; outline-offset: 2px; }
+/* The list of pages opens in the same place. */
+.sdiff-bar:has(.sdiff-list:not([hidden])) .sdiff-cmt-chip { visibility: hidden; }
+
+/* In the list of the branch's pages: the pages that have comments. The
+   number has a column of its own at the end of the row, after "New". */
+.sdiff-bar a.sdiff-list-link.sdiff-list-has-cmt { grid-template-columns: auto 1fr auto auto; }
+.sdiff-list-has-cmt .sdiff-list-path { grid-column: 2 / 5; }
+.sdiff-list-cmt {
+  grid-column: 4;
+  grid-row: 1;
+  /* Beside the title's first line. Not on the row's baseline, where it would
+     make the row a little taller. */
+  align-self: start;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 6px;
+  border-radius: 999px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sdiff-list-cmt svg { width: 10px; height: 10px; }
+
+/* "Before" is the page without the branch's work, which is what the
+   comments are about. */
+html[data-sdiff-mode="before"] .sdiff-cmt-at,
+html[data-sdiff-mode="before"] .sdiff-cmt-chip { display: none; }
+
 /* ---------------------------------------------- notes on hidden changes --
    Above a set of tabs or a collapsed section that holds a change. */
 

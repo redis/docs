@@ -18,6 +18,8 @@
      6. When the build has listed the lines that the branch changes, a click
         on a change opens the branch's diff on GitHub at the line that made
         it.
+     7. The comments that reviewers leave on lines of the branch's pull
+        request are shown on the page, at the text that the line makes.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -1413,6 +1415,8 @@
 
   function show(next) {
     var root = document.documentElement, from = root.getAttribute(MODE_ATTR);
+    /* A card of review comments is placed for the mode it was opened in. */
+    closeCard();
     /* The first mode is set while the page is loading, and it must not scroll:
        the browser puts a reloaded page back where it was only if nothing else
        has moved it. */
@@ -2075,7 +2079,7 @@
     tip.hidden = true;
     document.body.appendChild(tip);
     liveRoot.addEventListener('mouseover', function (ev) {
-      var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
+      var el = ev.target.closest && !ev.target.closest('.sdiff-ui') && ev.target.closest('[data-sdiff-note]');
       var mark = el && mode === 'changes' && leadsToSource(ev.target);
       if (el && mode === 'changes') showTip(el, el.getAttribute('data-sdiff-note') + (mark ? '\n' + sourceHint(mark) : ''));
     });
@@ -2114,14 +2118,18 @@
   var REPO = (opts.repo || '').replace(/\/+$/, '');
   var BRANCH = opts.branch || '';
   var MAIN = opts.main || 'main';
+  /* Where GitHub is asked. Another address is for a test, which answers
+     from saved replies. */
+  var API = (opts.api || 'https://api.github.com').replace(/\/+$/, '');
   var PULL_KEY = 'sdiff-pull';
   var SOURCE_HINT = 'Click to see this change on GitHub';
   var sourceOn = !!(LINES_URL && REPO && BRANCH);
   /* The build's list, once it is here: for each file, its anchor on GitHub
      and its removed (old) and added (new) lines. */
-  var sourceFiles = null;
-  /* The number of the branch's pull request, or 0. */
-  var pull = Number(opts.pr) || 0;
+  var sourceFiles = null, linesRequest = null;
+  /* The number of the branch's pull request, or 0, and the question that
+     finds it (see findPull()). */
+  var pull = Number(opts.pr) || 0, pullAsked = null;
   /* Where each change was found, and what the page was like then (see
      whereOf()). */
   var places = new WeakMap(), placed = null;
@@ -2511,7 +2519,7 @@
   /* The mark that a click or a pointer on `target` is about, when that leads
      to the source. */
   function leadsToSource(target) {
-    if (!sourceOn || mode !== 'changes' || !target.closest) return null;
+    if (!sourceOn || mode !== 'changes' || !target.closest || target.closest('.sdiff-ui')) return null;
     var mark = target.closest('.sdiff-m');
     if (!mark || mark.closest('.sdiff-ui')) return null;
     var busy = target.closest('a[href],button,summary,label,input,select,textarea,video,audio,[role="tab"],[role="button"],[onclick],[contenteditable]');
@@ -2519,37 +2527,42 @@
     return mark;
   }
 
-  function setUpSource() {
-    if (!sourceOn) return;
-    document.documentElement.setAttribute('data-sdiff-source', '');
-    fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
-      return res.ok ? res.json() : null;
-    }).then(function (data) {
-      sourceFiles = indexSource(data);
-    }).catch(function () { /* a click then opens the top of the diff */ });
-
-    /* The branch's pull request, asked for once in a tab. GitHub answers
-       anyone for a public repository, some sixty times an hour. Without an
-       answer the links go to the comparison with main, which shows the same
-       diff. */
+  /* The number of the branch's pull request, asked for once in a tab, or 0.
+     GitHub answers anyone for a public repository, some sixty times an hour
+     from one address. Without an answer the links go to the comparison with
+     main, which shows the same diff. */
+  function findPull() {
+    if (pullAsked) return pullAsked;
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
     if (!pull) {
-      var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
       try {
         /* "None" is believed for ten minutes: a pull request may be opened
            while the reviewer has the page open. */
         var kept = JSON.parse(sessionStorage.getItem(PULL_KEY));
         if (kept && kept.branch === BRANCH && (kept.pull || Date.now() - kept.at < 600000)) { pull = kept.pull; repo = null; }
       } catch (e) { /* ask */ }
-      if (repo) {
-        fetch('https://api.github.com/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
-              encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
-          return res.ok ? res.json() : Promise.reject(res.status);
-        }).then(function (list) {
-          pull = (list && list[0] && list[0].number) || 0;
-          try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
-        }).catch(function () { /* the comparison with main, then */ });
-      }
     }
+    if (pull || !repo) return (pullAsked = Promise.resolve(pull));
+    pullAsked = fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
+          encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+      return res.ok ? res.json() : Promise.reject(res.status);
+    }).then(function (list) {
+      pull = (list && list[0] && list[0].number) || 0;
+      try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
+      return pull;
+    }).catch(function () { return 0; /* the comparison with main, then */ });
+    return pullAsked;
+  }
+
+  function setUpSource() {
+    if (!sourceOn) return;
+    document.documentElement.setAttribute('data-sdiff-source', '');
+    linesRequest = fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      sourceFiles = indexSource(data);
+    }).catch(function () { /* a click then opens the top of the diff */ });
+    findPull();
 
     /* A click opens the source a moment later, not at once: a double click
        must still select a word, and its first click is a click like any
@@ -2671,6 +2684,592 @@
     };
     api.sourceReady = function () { return !!sourceFiles; };
     api.sourceFile = ownFile;
+  }
+
+  /* ------------------------------------------------------ review comments --
+     The comments that reviewers leave on lines of the branch's pull request
+     are shown on the staging page, at the text that the line makes. A small
+     marker with the number of comments sits at the end of that paragraph,
+     list item, table row or line of code, and a card shows the comments when
+     the pointer is on the marker or the marker is selected. An author then
+     sees on the rendered page where the feedback is, and a reviewer sees
+     what the others have said.
+
+     GitHub gives the comments of a public repository to anyone (see
+     findPull() for how often). Each one names a file, a side of the diff and
+     a line, and carries the text of that line. A comment on this page's file
+     is placed in one of two ways: at the change that leads to that very line
+     (see "from a change to its source"), or else at the block of the page
+     that has the line's words. The second way also works on a new page,
+     where nothing is marked. A comment on a line that the page doesn't show,
+     such as front matter, has no place, and the card that the bar's button
+     opens last lists it.
+
+     GitHub keeps a comment whose line has changed since, but no longer says
+     which line it is on. Those are counted and not shown: most of them are
+     suggestions that the author has taken.
+
+     The marker takes no room. It hangs from an empty inline element, so no
+     text moves when the comments arrive, which is after the page has
+     settled. A comment's text is put on the page as text, never as HTML. */
+
+  var CMT_KEY = 'sdiff-comments';
+  var CMT_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
+    '<path d="M2.5 3h11v8h-6.2L4 13.6V11H2.5z" fill="currentColor"/></svg>';
+  /* The threads on this page's file whose line is still in the diff: the
+     ones with a place first, in the order of the page. */
+  var threads = [];
+  /* How many more are on lines that have changed since. */
+  var staleThreads = 0;
+  /* The places that have threads: { el, threads, badge }. A last one with
+     no `el` stands for the threads that have no place on the page. */
+  var stops = [];
+  var cmtBlocks = {};
+  /* How many comments each file has, for the list of the branch's pages. */
+  var cmtByFile = null;
+  var card = null, cardAt = null, cardPinned = false, cardTimer = 0, chip = null, fitTimer = 0;
+
+  /* The comments of a pull request, as GitHub lists them. A tab keeps the
+     answer for two minutes: GitHub answers a visitor who isn't signed in
+     sixty times an hour from one address, and a reviewer who goes from page
+     to page would otherwise ask on every page. Only what the script uses is
+     kept. */
+  function fetchComments(number) {
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO), all = [];
+    if (!repo) return Promise.resolve(all);
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(CMT_KEY));
+      if (kept && kept.pull === number && Date.now() - kept.at < 120000) return Promise.resolve(kept.list);
+    } catch (e) { /* ask */ }
+    function slim(c) {
+      return {
+        id: c.id, in_reply_to_id: c.in_reply_to_id || 0, path: c.path, side: c.side, line: c.line || 0, start_line: c.start_line || 0,
+        /* The first line of a hunk is its header. The last lines are the ones a comment is on. */
+        diff_hunk: [''].concat(String(c.diff_hunk || '').split('\n').slice(1).slice(-14)).join('\n'),
+        html_url: c.html_url, body: c.body, created_at: c.created_at, user: { login: c.user && c.user.login }
+      };
+    }
+    function page(k) {
+      return fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls/' + number + '/comments?per_page=100&page=' + k,
+        { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+        return res.ok ? res.json() : Promise.reject(res.status);
+      }).then(function (list) {
+        all = all.concat(list.map(slim));
+        return list.length === 100 && k < 5 ? page(k + 1) : all;
+      });
+    }
+    return page(1).then(function (list) {
+      try { sessionStorage.setItem(CMT_KEY, JSON.stringify({ pull: number, at: Date.now(), list: list })); } catch (e) { /* ask again on the next page */ }
+      return list;
+    });
+  }
+
+  /* GitHub lists every comment on its own. A reply names the comment that it
+     answers, and a thread is a first comment with its replies. */
+  function threadsOf(list) {
+    var byId = Object.create(null), made = Object.create(null), out = [];
+    list.forEach(function (c) { byId[c.id] = c; });
+    list.forEach(function (c) {
+      var first = c, hops = 0;
+      while (first.in_reply_to_id && byId[first.in_reply_to_id] && hops++ < 100) first = byId[first.in_reply_to_id];
+      var t = made[first.id];
+      if (!t) {
+        t = made[first.id] = {
+          path: first.path || '', side: first.side === 'LEFT' ? 'old' : 'new',
+          line: first.line || 0, start: first.start_line || first.line || 0,
+          hunk: first.diff_hunk || '', url: first.html_url || '', comments: [], el: null, how: ''
+        };
+        out.push(t);
+      }
+      t.comments.push({ who: (c.user && c.user.login) || 'Someone', at: c.created_at || '', body: c.body || '' });
+    });
+    out.forEach(function (t) {
+      t.comments.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    });
+    return out;
+  }
+
+  /* The text of the last `count` lines of a thread's hunk, on the thread's
+     side. GitHub sends the hunk of the diff down to the commented line. */
+  function hunkLines(t, count) {
+    var rows = t.hunk.split('\n'), out = [], i, sign;
+    for (i = rows.length - 1; i > 0 && out.length < count; i--) {
+      sign = rows[i].charAt(0);
+      if (sign === '\\' || (t.side === 'new' ? sign === '-' : sign === '+')) continue;
+      out.unshift(rows[i].slice(1));
+    }
+    return out;
+  }
+
+  /* The text of the lines that a thread is on. */
+  function threadLines(t) {
+    return hunkLines(t, Math.max(1, t.line - t.start + 1));
+  }
+
+  /* The blocks of the page with their words on one side of the diff. A table
+     row is one line of the source, so its cells are not looked at one by
+     one. A block that only holds other blocks has no words of its own. */
+  function pageBlocks(side) {
+    if (cmtBlocks[side]) return cmtBlocks[side];
+    var out = [], els = liveRoot.querySelectorAll(BLOCK_SEL), i, el, w;
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el.localName === 'td' || el.localName === 'th' || el.closest('.sdiff-ui')) continue;
+      if (side === 'new' && el.closest('.sdiff-ghost')) continue;
+      if (CONTAINER[el.localName] && el.querySelector(BLOCK_SEL)) continue;
+      w = wordsOf(sideText(el, side, []).join(' '));
+      if (w.length && w.length <= 1500) out.push({ el: el, w: w, set: new Set(w) });
+    }
+    return (cmtBlocks[side] = out);
+  }
+
+  /* How much of `q` the words `w` have, in order. */
+  function share(q, w) {
+    return inOrder(q, w) / q.length;
+  }
+
+  /* The block that has a line's words: the smallest one, and of a list item
+     and the paragraph inside it, the paragraph. In a block of code, the line
+     of code. Two or three words are too few to go by unless a small block
+     has them all. */
+  function blockFor(text, side, line) {
+    var q = lineWords(text).slice(0, 16), best = null, need = Math.ceil(q.length * 0.6);
+    /* What a line of code is known by: the commented line itself, when the
+       lines before it were needed to find the block. */
+    var own = line === undefined ? q : lineWords(line).slice(0, 16);
+    if (q.length < 2) return null;
+    pageBlocks(side).forEach(function (b) {
+      var had = 0, i, got;
+      for (i = 0; i < q.length; i++) if (b.set.has(q[i])) had++;
+      if (had < need) return;
+      got = share(q, b.w);
+      if (!best || got > best.got || (got === best.got && b.w.length <= best.b.w.length)) best = { b: b, got: got };
+    });
+    if (!best || (q.length >= 4 ? best.got < 0.75 : best.got < 1 || best.b.w.length > 40)) return null;
+    var el = best.b.el, rows, top = null, i, got;
+    if (el.localName === 'pre' && own.length) {
+      rows = el.querySelectorAll('span.line');
+      for (i = 0; i < rows.length; i++) {
+        got = share(own, wordsOf(sideText(rows[i], side, []).join(' ')));
+        if (got >= 0.75 && (!top || got > top.got)) top = { el: rows[i], got: got };
+      }
+      if (top) el = top.el;
+    }
+    return el;
+  }
+
+  /* The change that leads to a thread's lines, when there is one. */
+  function markAt(t) {
+    if (!sourceFiles) return null;
+    var S = t.side === 'old' ? 'L' : 'R', marks = liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)'), i, p;
+    for (i = 0; i < marks.length; i++) {
+      p = whereOf(marks[i]);
+      if (p && p.path === t.path && p.side === S && p.line >= t.start && p.line <= t.line) return marks[i];
+    }
+    return null;
+  }
+
+  /* The block that a change is in: the row of a cell, and the change itself
+     when what it is in only holds other blocks. */
+  function blockOf(mark) {
+    var box = mark.closest('td,th') ? mark.closest('tr') : mark.closest(BLOCK_SEL);
+    return !box || (box !== mark && CONTAINER[box.localName] && box.querySelector(BLOCK_SEL)) ? mark : box;
+  }
+
+  function placeThreads(all) {
+    var file = ownFile();
+    cmtBlocks = {};
+    staleThreads = 0;
+    threads = all.filter(function (t) {
+      if (t.path !== file) return false;
+      if (!t.line) staleThreads++;
+      return !!t.line;
+    });
+    threads.forEach(function (t) {
+      var mark = markAt(t), rows = threadLines(t), found = null, box, i, around;
+      for (i = 0; i < rows.length && !found; i++) found = blockFor(rows[i], t.side);
+      /* A line with a word or two on it, such as a line of YAML: the lines
+         before it say where it is. The lines that open and close a block
+         of code are not on the page. */
+      for (i = rows.length + 1; i <= rows.length + 4 && !found; i++) {
+        around = hunkLines(t, i).filter(function (row) { return !/^\s*(```|~~~)/.test(row); });
+        if (around.length > 1) found = blockFor(around.join(' '), t.side, rows[rows.length - 1]);
+      }
+      if (mark) {
+        /* A change of several lines, such as a new list: the item of it
+           that has the line's words. */
+        box = blockOf(mark);
+        t.el = found && box.contains(found) ? found : box;
+        t.how = 'line';
+      } else if (found) {
+        t.el = found;
+        t.how = 'words';
+      }
+    });
+    threads.sort(function (a, b) {
+      if (!a.el || !b.el) return a.el ? -1 : b.el ? 1 : a.line - b.line;
+      if (a.el === b.el) return a.line - b.line;
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+    stops = [];
+    threads.forEach(function (t) {
+      var last = stops[stops.length - 1];
+      if (last && last.el === t.el) last.threads.push(t);
+      else stops.push({ el: t.el, threads: [t], badge: null });
+    });
+  }
+
+  /* The last piece of a block's own text: not the text of a list inside a
+     list item, and nothing of the script's own. A block whose text is all
+     in the blocks inside it (a list item that holds a paragraph) is asked
+     for the first of those. */
+  function ownEnd(box) {
+    var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null), n, own = null, any = null, inner = null, near;
+    while ((n = walker.nextNode())) {
+      if (!/\S/.test(n.nodeValue) || n.parentElement.closest('.sdiff-ui')) continue;
+      near = n.parentElement.closest(BLOCK_SEL);
+      if (near === box || !box.contains(near)) own = n;
+      else if (!inner) inner = near;
+      any = n;
+    }
+    if (own) return own;
+    return inner && inner !== box ? ownEnd(inner) || any : any;
+  }
+
+  /* Puts a marker's holder at the end of a block's text. A table row has it
+     at the end of its last cell. It doesn't go inside a link or a button,
+     where a press would be theirs. */
+  function putAtEnd(el, hold) {
+    var box = el.localName === 'tr' ? el.cells[el.cells.length - 1] || el : el;
+    var last = ownEnd(box), at, busy;
+    if (!last) {
+      if (box.localName === 'img') box.parentNode.insertBefore(hold, box.nextSibling);
+      else box.appendChild(hold);
+      return;
+    }
+    at = last.nodeValue.search(/\s*$/);
+    if (at < last.nodeValue.length) last.splitText(at);
+    busy = last.parentElement.closest('a[href],button,summary,label');
+    if (busy && box.contains(busy) && busy !== box) busy.parentNode.insertBefore(hold, busy.nextSibling);
+    else last.parentNode.insertBefore(hold, last.nextSibling);
+  }
+
+  /* A marker hangs to the right of the end of the text. Where the last line
+     is full it would reach out of its block, and out of a table or a block
+     of code that scrolls sideways, which would then show a scrollbar. Such
+     a marker is moved back over the end of the line, and up, clear of the
+     words. */
+  function fitBadges() {
+    stops.forEach(function (s) {
+      var b = s.badge;
+      if (!b) return;
+      b.style.left = '';
+      b.classList.remove('sdiff-cmt-up');
+      if (!b.getClientRects().length) return;
+      var box = s.el.closest('pre') || (s.el.localName === 'tr' ? s.el.cells[s.el.cells.length - 1] : s.el.closest(BLOCK_SEL)) || s.el;
+      var over = b.getBoundingClientRect().right - (box.getBoundingClientRect().right - 2);
+      if (over > 0) {
+        b.classList.add('sdiff-cmt-up');
+        b.style.left = Math.round(3 - over) + 'px';
+      }
+    });
+  }
+
+  function fitSoon() {
+    cancelAnimationFrame(fitTimer);
+    fitTimer = requestAnimationFrame(fitBadges);
+  }
+
+  function addMarkers() {
+    stops.forEach(function (s) {
+      if (!s.el) return;
+      var n = s.threads.reduce(function (sum, t) { return sum + t.comments.length; }, 0);
+      var hold = make('span', 'sdiff-ui sdiff-cmt-at');
+      var b = button('sdiff-cmt', n === 1 ? '1 review comment' : n + ' review comments', CMT_ICON);
+      b.removeAttribute('title');
+      b.setAttribute('data-n', n);
+      b.setAttribute('aria-expanded', 'false');
+      hold.appendChild(b);
+      putAtEnd(s.el, hold);
+      s.badge = b;
+      b.addEventListener('mouseenter', function () {
+        clearTimeout(cardTimer);
+        if (!cardPinned) cardTimer = setTimeout(function () { openCard(s, false); }, 120);
+      });
+      b.addEventListener('mouseleave', closeSoon);
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (card && cardAt === s && cardPinned) closeCard();
+        else openCard(s, true);
+      });
+    });
+    fitBadges();
+  }
+
+  function closeSoon() {
+    clearTimeout(cardTimer);
+    if (!cardPinned) cardTimer = setTimeout(closeCard, 280);
+  }
+
+  function closeCard() {
+    clearTimeout(cardTimer);
+    if (!card) return;
+    card.remove();
+    card = null;
+    if (cardAt.el) cardAt.el.classList.remove('sdiff-cmt-on');
+    if (cardAt.badge) cardAt.badge.setAttribute('aria-expanded', 'false');
+    cardAt = null;
+    cardPinned = false;
+  }
+
+  function dayOf(at) {
+    var d = new Date(at);
+    return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  /* A comment's text, as text. A suggested change is the one piece of
+     Markdown that is told apart, because it is most of what many comments
+     are. */
+  function bodyOf(text) {
+    var out = make('div', 'sdiff-cmt-text'), re = /```([\w-]*)[^\n]*\n([\s\S]*?)\n?```/g, at = 0, m, label, pre;
+    function plain(s) {
+      s = s.replace(/^\s+|\s+$/g, '');
+      if (!s) return;
+      var p = make('div', 'sdiff-cmt-plain'), bits = s.split(/`([^`\n]+)`/), i, code;
+      /* The odd pieces are what stood between backticks. */
+      for (i = 0; i < bits.length; i++) {
+        if (i % 2) {
+          code = make('code');
+          code.textContent = bits[i];
+          p.appendChild(code);
+        } else if (bits[i]) {
+          p.appendChild(document.createTextNode(bits[i]));
+        }
+      }
+      out.appendChild(p);
+    }
+    while ((m = re.exec(text))) {
+      plain(text.slice(at, m.index));
+      if (m[1] === 'suggestion') {
+        label = make('div', 'sdiff-cmt-label');
+        label.textContent = 'Suggested change';
+        out.appendChild(label);
+      }
+      pre = make('pre', 'sdiff-cmt-code');
+      pre.textContent = m[2];
+      out.appendChild(pre);
+      at = re.lastIndex;
+    }
+    plain(text.slice(at));
+    return out;
+  }
+
+  /* The card is part of the page and not of the window, so it stays with
+     its marker when the page scrolls. The card for the threads that have no
+     place on the page belongs to the bar's button, and stays with that. */
+  function openCard(stop, pinned) {
+    clearTimeout(cardTimer);
+    if (card && cardAt === stop) {
+      cardPinned = cardPinned || pinned;
+      return;
+    }
+    closeCard();
+    cardAt = stop;
+    cardPinned = !!pinned;
+    card = make('div', 'sdiff-ui sdiff-cmt-card');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Review comments');
+
+    var head = make('div', 'sdiff-cmt-head'), title = make('span', 'sdiff-cmt-title'), b;
+    title.textContent = stop.el ? 'Review comments' : 'On lines that this page doesn’t show';
+    head.appendChild(title);
+    if (stops.length > 1) {
+      b = button('sdiff-cmt-nav', 'Previous comments', icon('M10 3 5 8l5 5'));
+      b.addEventListener('click', function () { goToStop(stops.indexOf(stop) - 1); });
+      head.appendChild(b);
+      b = button('sdiff-cmt-nav', 'Next comments', icon('M6 3l5 5-5 5'));
+      b.addEventListener('click', function () { goToStop(stops.indexOf(stop) + 1); });
+      head.appendChild(b);
+    }
+    b = button('sdiff-cmt-nav', 'Close', icon('M4 4l8 8M12 4l-8 8'));
+    b.addEventListener('click', closeCard);
+    head.appendChild(b);
+    card.appendChild(head);
+
+    stop.threads.forEach(function (t) {
+      var box = make('div', 'sdiff-cmt-thread'), where, link;
+      if (!stop.el) {
+        where = make('div', 'sdiff-cmt-where');
+        where.textContent = 'Line ' + t.line + ': ' + collapse(threadLines(t).join(' ')).slice(0, 140);
+        box.appendChild(where);
+      }
+      t.comments.forEach(function (c) {
+        var one = make('div', 'sdiff-cmt-one'), who = make('div', 'sdiff-cmt-who'), name = make('b'), when = make('span');
+        name.textContent = c.who;
+        when.textContent = dayOf(c.at);
+        who.appendChild(name);
+        who.appendChild(when);
+        one.appendChild(who);
+        one.appendChild(bodyOf(c.body));
+        box.appendChild(one);
+      });
+      if (/^https:\/\/github\.com\//.test(t.url)) {
+        link = make('a', 'sdiff-cmt-link');
+        link.href = t.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Reply on GitHub';
+        link.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
+        box.appendChild(link);
+      }
+      card.appendChild(box);
+    });
+    card.addEventListener('mouseenter', function () { clearTimeout(cardTimer); });
+    card.addEventListener('mouseleave', closeSoon);
+
+    var from = stop.badge || chip, r, w, h, left, top, room;
+    if (stop.badge) {
+      document.body.appendChild(card);
+      r = from.getBoundingClientRect();
+      w = card.offsetWidth;
+      h = card.offsetHeight;
+      left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left - 14));
+      /* Under the marker, or over it when the bar or the window's end is in the way. */
+      room = window.innerHeight - 76 - r.bottom;
+      top = h + 8 <= room || r.top - h - 8 < headerBottom() ? r.bottom + 8 : r.top - h - 8;
+      card.style.left = Math.round(left + window.pageXOffset) + 'px';
+      card.style.top = Math.round(top + window.pageYOffset) + 'px';
+      stop.el.classList.add('sdiff-cmt-on');
+      stop.badge.setAttribute('aria-expanded', 'true');
+    } else {
+      card.classList.add('sdiff-cmt-card-bar');
+      bar.appendChild(card);
+    }
+  }
+
+  /* Opens what hides a place (a collapsed section, another tab), brings the
+     place into view, and shows its card. A place that the mode doesn't show
+     is passed over. */
+  function goToStop(i) {
+    var n = stops.length, tries, stop, up, opens;
+    for (tries = 0; tries < n; tries++, i++) {
+      stop = stops[(i % n + n) % n];
+      if (!stop.el) break;
+      for (up = stop.el; up && up !== liveRoot; up = up.parentElement) {
+        opens = hiderOf(up);
+        if (opens) opens.open();
+      }
+      if (stop.badge.getClientRects().length) break;
+      stop = null;
+    }
+    if (!stop) return;
+    closeCard();
+    if (stop.el) {
+      fitBadges();
+      scrollToY(stop.badge.getBoundingClientRect().top + window.pageYOffset);
+    }
+    openCard(stop, true);
+  }
+
+  function addChip() {
+    if (!bar || !stops.length) return;
+    var n = threads.reduce(function (sum, t) { return sum + t.comments.length; }, 0);
+    var text = n === 1 ? '1 comment' : n + ' comments';
+    chip = button('sdiff-cmt-chip', text + ' from reviewers on this page. Go to the next.', CMT_ICON + '<span></span>');
+    chip.lastChild.textContent = text;
+    if (staleThreads) chip.title += ' Not shown: ' + staleThreads + (staleThreads === 1 ? ' thread' : ' threads') + ' on lines that have changed since.';
+    chip.addEventListener('click', function () {
+      var at = cardAt ? stops.indexOf(cardAt) + 1 : 0, y = topOffset() + 4, i, r;
+      if (!cardAt) {
+        /* The first place below where the arrows put a change, as they do. */
+        for (i = 0; i < stops.length; i++) {
+          r = stops[i].badge && stops[i].badge.getClientRects()[0];
+          if (r && r.top > y) { at = i; break; }
+        }
+      }
+      goToStop(at);
+    });
+    bar.appendChild(chip);
+  }
+
+  /* The list of the branch's pages says which of them have comments, so a
+     reviewer can go straight to those. */
+  function markList() {
+    if (!cmtByFile || !listEl || !pages) return;
+    var links = listEl.querySelectorAll('.sdiff-list-link'), open = !listEl.hidden;
+    pages.forEach(function (p, i) {
+      var n = cmtByFile[p.file], a = links[i], tag, tall;
+      if (!n || !a || a.querySelector('.sdiff-list-cmt')) return;
+      tag = make('span', 'sdiff-list-cmt');
+      tag.innerHTML = CMT_ICON;
+      tag.appendChild(document.createTextNode(n));
+      tag.title = n === 1 ? '1 review comment' : n + ' review comments';
+      tall = open ? a.getBoundingClientRect().height : 0;
+      a.classList.add('sdiff-list-has-cmt');
+      a.insertBefore(tag, a.querySelector('.sdiff-list-path'));
+      /* The number takes room from a long title, which can then need one
+         more line. In a list that is open, that would move the rows under
+         the reader's pointer, so such a number waits until the list is
+         opened again. */
+      if (open && Math.abs(a.getBoundingClientRect().height - tall) > 0.5) {
+        a.removeChild(tag);
+        a.classList.remove('sdiff-list-has-cmt');
+      }
+    });
+  }
+
+  function setUpComments() {
+    if (!REPO || !BRANCH) {
+      api.commentsDone = true;
+      return;
+    }
+    Promise.all([pagesRequest, linesRequest]).then(function () {
+      return ownFile() ? findPull() : 0;
+    }).then(function (number) {
+      return number ? fetchComments(number) : null;
+    }).then(function (list) {
+      if (!list) return;
+      var all = threadsOf(list);
+      cmtByFile = Object.create(null);
+      all.forEach(function (t) {
+        if (t.line) cmtByFile[t.path] = (cmtByFile[t.path] || 0) + t.comments.length;
+      });
+      markList();
+      placeThreads(all);
+      addMarkers();
+      addChip();
+      if (!stops.length) return;
+      document.addEventListener('click', function (ev) {
+        if (card && cardPinned && !(ev.target.closest && ev.target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmt-chip'))) closeCard();
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') closeCard();
+      });
+      window.addEventListener('resize', function () {
+        closeCard();
+        fitSoon();
+      });
+      /* Text that wraps another way (a change of mode, a tab, a font that
+         arrives) can make a last line full, or free one. */
+      if (window.ResizeObserver) new ResizeObserver(fitSoon).observe(liveRoot);
+    }).catch(function () { /* the page is then as it is without comments */ }).then(function () {
+      api.commentsDone = true;
+    });
+  }
+  if (DEBUG) {
+    api.comments = function () {
+      return {
+        pull: pull, stale: staleThreads, stops: stops.length,
+        threads: threads.map(function (t) {
+          return {
+            path: t.path, side: t.side, line: t.line, start: t.start, how: t.how, n: t.comments.length,
+            text: collapse(threadLines(t).join(' / ')).slice(0, 200),
+            at: t.el ? collapse(sideText(t.el, t.side, []).join(' ')).slice(0, 4000) : null, tag: t.el ? t.el.localName : null
+          };
+        })
+      };
+    };
   }
 
   /* ----------------------------------------------- changes you can't see */
@@ -3036,12 +3635,15 @@
     listEl.appendChild(ol);
     pagesEl.appendChild(listEl);
     pagesBtn.setAttribute('aria-controls', listEl.id);
+    markList();
   }
 
   function toggleList(open) {
     if (!listEl) buildList();
     if (open === undefined) open = listEl.hidden;
     if (open === !listEl.hidden) return;
+    /* The numbers of comments that waited for the list to be closed. */
+    if (open) markList();
     listEl.hidden = !open;
     pagesBtn.setAttribute('aria-expanded', String(open));
     if (open) {
@@ -3217,5 +3819,6 @@
     }
     api.done = true;
     document.documentElement.setAttribute('data-sdiff-state', api.state);
+    if (api.state !== 'error') setUpComments();
   });
 })();
