@@ -236,7 +236,9 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 - **When**: Before the upgrade
 - **Applies to**: VM and Helm installations
 
-RDI 2.4.0 and later reject `snapshot.mode: never` for MySQL and MariaDB sources. Set
+RDI 2.4.0 and later reject `snapshot.mode: never` for MySQL and MariaDB sources when you deploy
+the configuration, and the Debezium collector of a source already deployed with it fails at
+startup. Set
 `snapshot.mode` to another mode, such as `no_data`, which also skips the initial snapshot, and
 deploy the configuration:
 
@@ -316,6 +318,9 @@ and deploy the configuration:
 | `required` | `trust` |
 | `verify_ca` | `verify-ca` |
 | `verify_identity` | `verify-full` |
+
+`disable` turns off encryption. To keep the connection encrypted, use `trust` or a mode that
+verifies the server certificate.
 
 See
 [Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)

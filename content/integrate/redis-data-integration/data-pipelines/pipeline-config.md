@@ -208,8 +208,7 @@ targets:
       password: ${TARGET_DB_PASSWORD}
 ```
 
-RDI 2.4.0 bundles Debezium 3.7.1. The connector references in this section apply
-to that release.
+RDI 2.4.0 bundles Debezium 3.7.1.
 
 {{< embed-md "rdi-snapshot-modes.md" >}}
 
