@@ -795,6 +795,13 @@ body.iris-dark .sdiff-list-path {
   color: #5C707A;
 }
 
+/* -------------------------------------------- from a change to its source --
+   A click on a change opens its place in the branch's diff on GitHub (see
+   "from a change to its source" in the script). The root has the attribute
+   when the build has listed the lines that the branch changes. */
+
+html[data-sdiff-source][data-sdiff-mode="changes"] .sdiff-m:not(.sdiff-ui) { cursor: pointer; }
+
 /* ---------------------------------------------- notes on hidden changes --
    Above a set of tabs or a collapsed section that holds a change. */
 

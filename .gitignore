@@ -47,5 +47,7 @@ package-lock.json
 # Work files of build/errors/update_errors.py
 /.errors-update/
 
-# Written by CI for the staging diff (build/staging_changed_pages.py)
+# Written by CI for the staging diff (build/staging_changed_pages.py and
+# build/staging_changed_lines.py)
 /staging-changed-pages
+/staging-changed-lines.json
