@@ -49,7 +49,7 @@ Let's create a vectorizer to generate embeddings for our texts:
 ```python
 # Initialize the vectorizer
 vectorizer = HFTextVectorizer(
-    model="redis/langcache-embed-v1",
+    model="redis/langcache-embed-v2",
     cache_folder=os.getenv("SENTENCE_TRANSFORMERS_HOME")
 )
 ```
@@ -83,7 +83,7 @@ Let's store some text with its embedding in the cache. The `set` method takes th
 ```python
 # Text to embed
 text = "What is machine learning?"
-model_name = "redis/langcache-embed-v1"
+model_name = "redis/langcache-embed-v2"
 
 # Generate the embedding
 embedding = vectorizer.embed(text)
@@ -102,7 +102,7 @@ key = cache.set(
 print(f"Stored with key: {key[:15]}...")
 ```
 
-    Stored with key: embedcache:909f...
+    Stored with key: embedcache:7edf...
 
 
 ### Retrieving Embeddings
@@ -123,7 +123,7 @@ else:
 ```
 
     Found in cache: What is machine learning?
-    Model: redis/langcache-embed-v1
+    Model: redis/langcache-embed-v2
     Metadata: {'category': 'ai', 'source': 'user_query'}
     Embedding shape: (768,)
 
@@ -194,7 +194,7 @@ print(f"Retrieved by key: {result_by_key['content']}")
 cache.drop_by_key(key)
 ```
 
-    Stored with key: embedcache:909f...
+    Stored with key: embedcache:7edf...
     Exists by key: True
     Retrieved by key: What is machine learning?
 
