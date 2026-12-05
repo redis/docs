@@ -1028,7 +1028,11 @@ In the editor, find the collector section and change the image settings:
           tag: 3.0.8.Final-rdi.1 # Change this to `3.0.8.Final`
 ```
 
-Save the configmap. Once it is saved, the operator will restart automatically and will apply the changes.
+Save the configmap, and then restart the operator to apply the changes:
+
+```bash
+kubectl rollout restart deployment/rdi-operator -n rdi
+```
 
 > [!NOTE]
 > After upgrading to another RDI version,
