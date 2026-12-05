@@ -255,7 +255,7 @@ See [custom memory types]({{< relref "/operate/iris/agent-memory/create-service#
 
 ## Direct-write exclusions
 
-Self-managed Redis Iris 1.0.1 applies exclusions only during extraction.
+In self-managed Redis Iris 1.0.1, deterministic screening applies during extraction and when the `memory.create` input webhook admits a memory. Starting with 1.1, the same detectors also screen direct writes that bypass the webhook.
 
 Enabled built-in and custom detectors check direct creates, replacements, and content updates before embedding or saving. Extraction prompts and semantic exclusions apply only during automatic extraction.
 

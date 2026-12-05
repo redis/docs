@@ -46,7 +46,7 @@ To create a service:
 1. Select a **Database**. The console selects your free database by default. If you don't have one yet, **Free Redis database** creates it for you. You can select another eligible database instead.
     <!-- TODO: confirm the free database size. The previous docs said 30 MB. -->
 
-1. Review the **Default settings**: 1 day of short-term memory, 365 days of long-term memory, and session summary on.
+1. Review the **Default settings**. The console shows 1 day of short-term memory, 365 days of long-term memory, and **Session summary** on. **Session summary** here refers to automatic summarization within a session.
 
 1. Select **Create** to create the service with these defaults. To change the defaults first, select **Customize settings** instead and continue with [General settings](#general-settings).
 
@@ -55,7 +55,7 @@ After Redis Cloud creates the service, the **Connect to Agent Memory** dialog op
 **Customize settings** opens the **Create Agent Memory service** page, which has these sections:
 
 1. The [General settings](#general-settings) section defines basic properties of your service.
-1. The [Memory configuration](#memory-configuration) section allows you to define the time-to-live (TTL) of your agent's memories, set how often memories are extracted, and control automatic summarization of session memory.
+1. The [Memory configuration](#memory-configuration) section controls memory expiry, how often extraction runs, and how the service summarizes sessions.
 1. The [AI model and credentials](#ai-model-and-credentials) section allows you to use your own model provider key and select the models used by the service.
 1. The [Memory types & extraction](#memory-types-and-extraction) section allows you to define custom memory types with their own extraction strategies.
 1. The [Sensitive-data exclusions](#sensitive-data-exclusions) section allows you to keep sensitive content out of long-term memory.
@@ -74,7 +74,7 @@ The **General settings** section defines basic properties of your service.
 
 ### Memory configuration
 
-The **Memory configuration** section allows you to define the time-to-live (TTL) of your agent's memories, set how often memories are extracted, and control automatic summarization of session memory.
+The **Memory configuration** section lets you set the time-to-live (TTL) for session and long-term memory, set the extraction cadence, and control session summarization.
 
 ![The Memory configuration section.](/images/rc/agent-memory-memory-configuration.png)
 
@@ -83,6 +83,8 @@ The **Memory configuration** section allows you to define the time-to-live (TTL)
 | **Short-term TTL** | Defines the time-to-live (TTL) of your agent's **short-term memory** (also known as **session memory**). You can define this TTL in seconds, minutes, hours, or days, up to 365 days. Default: 24 hours |
 | **Long-term TTL** | Defines the time-to-live (TTL) of your agent's **long-term memory**. You can define this TTL in seconds, minutes, hours, or days, up to 365 days. Default: 365 days |
 | **Extraction cadence** | How often the extraction pipeline runs while a session is active. Leave this blank to use the default of 5 minutes, or set a value between 60 and 600 seconds to override it. |
+
+**Background extraction** and **Built-in extraction** are on by default. To change them, [edit the service after you create it](/content/operate/iris/agent-memory/view-service.md#session-extraction-and-recaps).
 
 #### Automatic summarization
 
@@ -96,6 +98,10 @@ Use the **Automatic summarization** toggle to enable or disable this behavior. I
 | **Keep most recent (messages)** | The number of most recent messages that are always kept in full and never summarized. Default: 10 |
 
 For example, with **Summarize after** set to 20 and **Keep most recent** set to 10, once a session reaches 20 messages, the oldest 10 messages are summarized automatically and the 10 most recent are kept in full.
+
+#### Store session summaries in long-term memory
+
+Under **Long-term memory**, turn on **Store session summaries in long-term memory** to keep a searchable recap that updates as extraction processes the session. This setting is off by default and works independently of **Automatic summarization**. For example, an agent can search long-term memory for a recap of a previous conversation about a booking. See [Store searchable session recaps](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#store-searchable-session-recaps).
 
 ### AI model and credentials {#ai-model-and-credentials}
 

@@ -76,6 +76,31 @@ rediss://<database-service-host>:<port>?tls_server_name=<certificate-name>
 
 Agent Memory connects to the Service host and verifies the certificate against `tls_server_name`. Configure the trusted certificate authority as described in [Prerequisites](/content/operate/iris/agent-memory/self-managed/prerequisites.md).
 
+### Present a Redis client certificate
+
+Requires self-managed Redis Iris 1.1 or later.
+
+If your Redis database requires mutual TLS (mTLS), create a Kubernetes TLS Secret in the release namespace with the client certificate in `tls.crt` and its private key in `tls.key`. Set the Secret name in your suite values.
+
+```yaml
+global:
+  tls:
+    caCertSecret: iris-trusted-ca
+memory:
+  redisClientTLS:
+    existingSecret: memory-redis-client
+```
+
+If the Redis server uses a private CA, include it in the `ca.crt` bundle in `global.tls.caCertSecret`. Keep the cluster CA in that bundle if you use [the in-cluster ServiceAccount issuer](/content/operate/iris/agent-memory/self-managed/deploy.md#prepare-worker-identity-for-your-platform). Remove any `memory.tls.caCertSecret` value that names a different Secret.
+
+The Data Plane, Control Plane, and workers present the client certificate on their `rediss://` connections. For certificate-only login, configure a Redis Software [database user for certificate-based authentication](/content/operate/rs/security/certificates/certificate-based-authentication.md#certificate-based-authentication-for-databases) and omit the username and password from the URL. For example, use `rediss://redis.example.com:12000`. Put certificate-only store URLs under `databases`. The Agent Memory `secrets` credential store requires a password.
+
+To use a different certificate for one connection, add its Secret to `memory.redisClientTLS.extraCertificates` with a `name` and `existingSecret`. Set `tls.cert_path` and `tls.key_path` in the connection's configuration to `/etc/redis-client-tls/<name>/tls.crt` and `/etc/redis-client-tls/<name>/tls.key`.
+
+For [BYO configuration](#bring-your-own-byo-configuration), also set `redis_client_tls.cert_path` to `/etc/redis-client-tls/tls.crt` and `redis_client_tls.key_path` to `/etc/redis-client-tls/tls.key` in both configuration files. Leave the optional queue dashboard off when Job Redis requires a client certificate.
+
+To renew a client certificate, update the Secret. After Kubernetes updates the mounted files, Agent Memory picks up the pair for new TLS handshakes without a restart. Existing connections continue until they close.
+
 ### Configure additional inference providers
 
 Requires self-managed Redis Iris 1.1 or later.
@@ -84,7 +109,7 @@ Requires self-managed Redis Iris 1.1 or later.
 | --- | --- | --- |
 | Cohere | Embeddings and language model generation | Use `cohere` for the embedding protocol and the Cohere OpenAI-compatible endpoint. Set the embedding dimension to match your model in the Data Plane and Control Plane. |
 | Anthropic | Language model generation | Use `anthropic` with the Anthropic OpenAI-compatible endpoint. Configure a separate provider for embeddings. |
-| Vertex AI | Embeddings | Use `vertex-ai` with a Google Cloud service account and the model's prediction endpoint. |
+| Vertex AI | Embeddings and language model generation | Use `vertex-ai` for embeddings and the Vertex AI OpenAI-compatible endpoint for Gemini generation. Both use Google Cloud service account credentials. |
 
 For example, merge this fragment under `memory.memory` to use Cohere embeddings and an Anthropic model for built-in session extraction. Store the real keys in the overlay Secret:
 
@@ -106,6 +131,7 @@ inference_providers:
     endpoint:
       base_url: https://api.anthropic.com/v1/
       auth_format: bearer
+      generation_api: chat_completions
 promote_session_memory:
   strategies:
     instruct:
@@ -142,6 +168,33 @@ embedders_connection_details:
 Supply the Google Cloud service account key in the overlay Secret as `embedders_connection_details.vertex-ai.credentials.gcp.service_account_json`. Give the service account permission to call the prediction endpoint. Set the Control Plane's `embedding.dimensions` to match the Data Plane. Use a separate model for generation.
 
 With `embeddings_input_field: content`, Vertex AI rejects text over the model's input limit. Shorten or split it before retrying. The `text` mode uses the behavior of your custom endpoint.
+
+#### Configure Vertex AI Gemini generation
+
+Merge this example under `memory.memory` in the suite values to use Gemini for built-in session extraction. Replace `<project-id>` with your Google Cloud project ID and `<gemini-model>` with a [Gemini model available at the global endpoint](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations).
+
+```yaml
+inference_providers:
+  vertex-gemini:
+    protocol: openai
+    endpoint:
+      base_url: https://aiplatform.googleapis.com/v1/projects/<project-id>/locations/global/endpoints/openapi
+      base_url_as_is: true
+      generation_api: chat_completions
+promote_session_memory:
+  strategies:
+    instruct:
+      llm:
+        provider: vertex-gemini
+        credentials:
+          type: gcp-service-account
+        models:
+          default_chat_model: google/<gemini-model>
+```
+
+Use the `google/` model prefix and keep `base_url_as_is: true` so Agent Memory uses the endpoint path as written. Put the service account key JSON in the overlay Secret under `promote_session_memory.strategies.instruct.llm.credentials.gcp.service_account_json`. Give that service account permission to call the endpoint.
+
+To use the same endpoint for another generation role, select `vertex-gemini` in that role's `llm` block and supply its credentials in the overlay. Test the model with each role you configure. Namespace routing needs a model that can respond within its three-second deadline.
 
 ## Bring-your-own (BYO) configuration
 
