@@ -201,7 +201,6 @@ sources:
       riotx:
         poll: "30s"
         snapshot: "INITIAL"              # Or "NEVER" to skip initial snapshot
-        # streamLimit: 100000            # Optional: Max stream length
         # keyColumns:                    # Recommended: stable key columns
         #   - "id"
         # clearOffset: false             # Optional: Clear offset on start
@@ -253,12 +252,10 @@ Configure under `sources.<name>.advanced.riotx`:
 
 | Property       | Type    | Default     | Description                                  |
 |----------------|---------|-------------|----------------------------------------------|
-| `poll`         | string  | `"30s"`     | Polling interval for stream changes          |
+| `poll`         | string  | `"3s"`      | Polling interval for stream changes          |
 | `snapshot`     | string  | `"INITIAL"` | Snapshot mode: `INITIAL` or `NEVER`          |
-| `streamLimit`  | integer | -           | Maximum stream length (XTRIM MAXLEN)         |
 | `keyColumns`   | array   | -           | Stable source columns to use as message keys |
 | `clearOffset`  | boolean | `false`     | Clear existing offset on start               |
-| `count`        | integer | `0`         | Limit records per poll (0 = unlimited)       |
 
 For reliable update and delete handling, define `keyColumns` with a stable business key or surrogate key when possible.
 
@@ -339,22 +336,20 @@ SET NETWORK_POLICY = rdi_policy;
 
 ### Performance tuning
 
-**High Snowflake warehouse usage**
+**Reduce Snowflake warehouse usage**
 
-- Increase `poll` interval (e.g., `"60s"` or `"120s"`)
+- Increase the `poll` interval (for example, `"5s"` or `"10s"`). A longer interval sends fewer checks to Snowflake
+  but increases the latency.
 - Use a dedicated warehouse for CDC operations
 - Each poll first calls Snowflake's `SYSTEM$STREAM_HAS_DATA` function to check whether the stream has new data. This
   check does not start the warehouse; warehouse compute starts only when RDI reads rows from the stream.
 
-**Redis memory concerns**
+**Minimize latency**
 
-- Set `streamLimit` to cap stream length
-- Use `count` to limit records per poll batch
-
-**Initial snapshot too slow**
-
-- Use `snapshot: "NEVER"` to skip initial snapshot
-- Pre-load data using other methods if needed
+- Decrease the `poll` interval (for example, `"1s"`). A shorter interval captures changes sooner
+  but sends more checks to Snowflake.
+- Monitor the lag of each table with the `riot_cdc_source_lag_seconds` metric. See
+  [Snowflake collector metrics](/content/integrate/redis-data-integration/observability.md#snowflake-collector-metrics).
 
 ### Enable debug logging
 

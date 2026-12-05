@@ -88,6 +88,14 @@ Statistics:
   postgresql.public.customers  7         0        7         0        0        0         0         2026-06-18T13:42:49Z
 ```
 
+The `Sync Mode` and `Connected` columns of the `Sources` section come from the collector
+metrics of each source, and are empty while the collector reports no metrics, for example while
+it starts. A Snowflake source reports its metrics for each table, so RDI combines them:
+
+- `Connected` is `yes` only if every table is connected.
+- `Sync Mode` is `snapshot` while the snapshot of any table is running or aborted, and
+  `streaming` once the snapshot of every table has completed or is skipped.
+
 The `Metrics Endpoints` column shows the externally-reachable metrics URLs of each component,
 which RDI discovers from the component's `Ingress` resources. It is empty for a component that
 has no ingress, or while the ingress controller has not assigned an address yet. See
