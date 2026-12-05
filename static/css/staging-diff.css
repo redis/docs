@@ -442,10 +442,10 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
   outline-offset: 2px;
 }
 
-/* The bar gives something up at each of these widths. They are set for the
-   bar at its widest: with the "behind main" warning and a count in the
-   hundreds. Beside the docked AI pane the page keeps at least 760px, which
-   is enough for the whole bar. */
+/* The bar gives something up at each of these widths. They are set for a bar
+   with a count in the hundreds. The part for the comments has widths of its
+   own, and a bar with the "behind main" warning gives things up sooner (see
+   "review comments"). */
 @media (max-width: 780px) {
   .sdiff-key { display: none; }
 }
@@ -514,7 +514,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    measures: the width that 100% stands for changes when the scrollbar goes
    (see fit() in the script). */
 .sdiff-bar.sdiff-paged {
-  --sdiff-usual: 700px;
+  --sdiff-usual: 910px;
   --sdiff-left: max(8px, calc((var(--sdiff-win, 100%) - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
   align-self: flex-start;
   margin-left: var(--sdiff-left);
@@ -801,6 +801,304 @@ body.iris-dark .sdiff-list-path {
    when the build has listed the lines that the branch changes. */
 
 html[data-sdiff-source][data-sdiff-mode="changes"] .sdiff-m:not(.sdiff-ui) { cursor: pointer; }
+
+/* ------------------------------------------------------- review comments --
+   The comments on the lines of the branch's pull request, at the text that
+   the line makes (see "review comments" in the script).
+
+   The markers of a place hang from an empty inline element at the end of
+   the block's text. That element has no size, and the markers are out of
+   the flow, so nothing on the page moves when the comments arrive. */
+
+:root { --sdiff-cmt: 98, 76, 245; }
+
+.sdiff-cmt-at { position: relative; }
+.sdiff-cmt-set {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: inline-flex;
+  gap: 3px;
+  line-height: 1;
+  text-indent: 0;
+  white-space: nowrap;
+}
+.sdiff-cmt {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 18px;
+  min-width: 18px;
+  margin: 0;
+  padding: 0 5px 0 4px;
+  border: 0;
+  border-radius: 9px 9px 9px 2px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+  font: 600 11px/1 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(9, 26, 35, .3), 0 0 0 1.5px #fff;
+}
+/* A marker's number is the comment's number, the one that the bar and the
+   card name. It is not text of the page: copying a block of code must not
+   copy it. */
+.sdiff-cmt::after { content: attr(data-n); }
+.sdiff-cmt svg { flex: none; width: 11px; height: 11px; }
+.sdiff-cmt:hover,
+.sdiff-cmt[aria-expanded="true"] { background: rgb(74, 54, 210); }
+.sdiff-cmt:focus-visible { outline: 2px solid rgb(var(--sdiff-cmt)); outline-offset: 2px; }
+/* On a full last line: over the end of the line, clear of the words. */
+.sdiff-cmt-set.sdiff-cmt-up { top: -7px; transform: none; }
+/* A marker sits inside the text that its comment is about, and that can be
+   added or removed text. What such text does to the things inside it is not
+   for the marker: the frame around an added picture, which the marker's icon
+   would get, and the strike-through and the clear background of removed
+   text. */
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at,
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at * {
+  text-decoration: none;
+}
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt { background-color: rgb(var(--sdiff-cmt)) !important; }
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt:hover,
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt[aria-expanded="true"] { background-color: rgb(74, 54, 210) !important; }
+html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt svg {
+  outline: 0;
+  opacity: 1;
+}
+
+/* The block that the open card is about. A change has an outline of its own,
+   which this one takes the place of for as long as the card is open. */
+.sdiff-cmt-on {
+  outline: 2px solid rgba(var(--sdiff-cmt), .7) !important;
+  outline-offset: 3px !important;
+  border-radius: 2px;
+}
+
+.sdiff-cmt-card {
+  position: absolute;
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 16px));
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--sdiff-ink);
+  font: 400 13px/1.45 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 34px rgba(9, 26, 35, .28), 0 0 0 1px rgba(9, 26, 35, .14);
+}
+/* The card of a comment with no place on the page: over the bar's part for
+   the comments. */
+.sdiff-cmt-card-bar { right: 0; bottom: calc(100% + 16px); }
+.sdiff-cmt-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid rgba(9, 26, 35, .1);
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+}
+.sdiff-cmt-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(var(--sdiff-cmt));
+}
+.sdiff-cmt-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--sdiff-ink);
+  cursor: pointer;
+}
+.sdiff-cmt-nav:hover { background: rgba(9, 26, 35, .08); }
+.sdiff-cmt-nav:focus-visible { outline: 2px solid rgb(var(--sdiff-cmt)); outline-offset: -2px; }
+.sdiff-cmt-thread { padding: 10px 12px; }
+.sdiff-cmt-thread + .sdiff-cmt-thread { border-top: 1px solid rgba(9, 26, 35, .1); }
+.sdiff-cmt-one + .sdiff-cmt-one {
+  margin-top: 9px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(var(--sdiff-cmt), .35);
+}
+.sdiff-cmt-who { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.sdiff-cmt-who b { font-weight: 600; }
+.sdiff-cmt-who span { color: #5C707A; font-size: 12px; }
+.sdiff-cmt-where { margin-bottom: 6px; color: #5C707A; font-size: 12px; overflow-wrap: anywhere; }
+.sdiff-cmt-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sdiff-cmt-plain code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(9, 26, 35, .07);
+  font: 400 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.sdiff-cmt-plain + .sdiff-cmt-plain,
+.sdiff-cmt-code + .sdiff-cmt-plain { margin-top: 6px; }
+.sdiff-cmt-label { margin-top: 6px; color: #5C707A; font-size: 11px; font-weight: 600; }
+.sdiff-cmt-code {
+  margin: 3px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(var(--sdiff-add), .14);
+  color: var(--sdiff-ink);
+  font: 400 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sdiff-cmt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 9px;
+  color: rgb(var(--sdiff-cmt));
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sdiff-cmt-link:hover { text-decoration: underline; }
+
+/* The bar's part for the comments: a small copy of the marker, the number
+   of comments, and two arrows like the ones for the changes. It is in the
+   bar from the start and keeps its size whatever it says (see
+   addCommentsPart() in the script), so the bar is as wide before the
+   comments arrive as after. */
+.sdiff-cmts {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  /* At the bar's right end, also in a bar that is wider than what it holds. */
+  margin-left: auto;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, .2);
+  color: #fff;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sdiff-cmts-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.sdiff-cmts-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px 9px 9px 2px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+}
+.sdiff-cmts-icon svg { width: 11px; height: 11px; }
+/* The label and hidden copies of the longest texts it can show share one
+   grid cell, as the count of changes does. */
+.sdiff-cmts-slot {
+  display: inline-grid;
+  justify-items: start;
+}
+.sdiff-cmts-slot > * { grid-area: 1 / 1; }
+.sdiff-cmts-size { visibility: hidden; }
+/* Nothing to go to: no comments, or no answer yet. The part keeps its
+   place, so the bar is the same size with comments and without. */
+.sdiff-cmts-none .sdiff-cmts-label { color: #9FB0B8; }
+.sdiff-cmts-none .sdiff-cmts-icon { background: rgba(255, 255, 255, .22); }
+/* A bar that only has a message is as tall with the part as a bar with
+   controls. Not in a window so narrow that the part is hidden. */
+@media (min-width: 481px) {
+  .sdiff-bar.sdiff-bar-quiet.sdiff-bar-cmts { padding: 5px 6px 5px 16px; }
+  .sdiff-bar.sdiff-paged.sdiff-bar-quiet.sdiff-bar-cmts { padding: 6px; }
+}
+
+/* In a narrow window the part gives up its label, and then goes. These
+   widths go with the ones in "the bar", which are set for a bar that has
+   this part. A bar with the "behind main" warning is wider by the warning,
+   so it gives things up sooner: the key, the label, and the warning's
+   words, in that order. Beside the docked AI pane the page can be as narrow
+   as 760px in a wide window, which is enough for the whole bar without the
+   warning. */
+@media (max-width: 950px) {
+  .sdiff-bar-behind .sdiff-key { display: none; }
+}
+@media (max-width: 800px) {
+  .sdiff-bar-behind .sdiff-cmts-slot { display: none; }
+}
+@media (max-width: 700px) {
+  .sdiff-bar-behind .sdiff-warn { position: static; }
+  .sdiff-bar-behind .sdiff-warn-btn { gap: 0; padding: 0 9px; font-size: 0; }
+  .sdiff-bar-behind .sdiff-warn-btn::before { font-size: 13px; }
+  .sdiff-bar-behind .sdiff-pop { left: 0; right: 0; width: auto; transform: none; }
+}
+@media (max-width: 580px) {
+  .sdiff-cmts-slot { display: none; }
+}
+@media (max-width: 520px) {
+  .sdiff-bar-behind .sdiff-cmts { display: none; }
+}
+@media (max-width: 480px) {
+  .sdiff-cmts { display: none; }
+}
+html.ai-pane-docked .sdiff-bar-behind :is(.sdiff-key, .sdiff-cmts-slot) { display: none; }
+
+/* In the list of the branch's pages: the pages that have comments. The
+   number has a column of its own at the end of the row, after "New". */
+.sdiff-bar a.sdiff-list-link.sdiff-list-has-cmt { grid-template-columns: auto 1fr auto auto; }
+.sdiff-list-has-cmt .sdiff-list-path { grid-column: 2 / 5; }
+.sdiff-list-cmt {
+  grid-column: 4;
+  grid-row: 1;
+  /* Beside the title's first line. Not on the row's baseline, where it would
+     make the row a little taller. */
+  align-self: start;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 6px;
+  border-radius: 999px;
+  background: rgb(var(--sdiff-cmt));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sdiff-list-cmt svg { width: 10px; height: 10px; }
+
+/* "Before" is the page without the branch's work, which is what the
+   comments are about. The markers go, and the bar's part keeps its place, so
+   the bar is the same size in every mode. */
+html[data-sdiff-mode="before"] .sdiff-cmt-at { display: none; }
+/* The markers of a comment on an old drawing come after the drawing, and go
+   with it in "After". */
+html[data-sdiff-mode="after"] .sdiff-ghost + .sdiff-cmt-at { display: none; }
+html[data-sdiff-mode="before"] .sdiff-cmts-label { opacity: .4; }
+
+/* On dark pages the bar is light (see "on dark pages"). */
+body.iris-dark .sdiff-cmts { border-left-color: rgba(9, 26, 35, .2); color: var(--sdiff-ink); }
+body.iris-dark .sdiff-cmts-none .sdiff-cmts-label { color: #5C707A; }
+body.iris-dark .sdiff-cmts-none .sdiff-cmts-icon { background: rgba(9, 26, 35, .28); }
 
 /* ---------------------------------------------- notes on hidden changes --
    Above a set of tabs or a collapsed section that holds a change. */
