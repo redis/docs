@@ -1,0 +1,370 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "bitrangeintarray(key: KeyT, start: int, end: int, mode: str | None = None, limit: int | None = None, zeros: bool = False)",
+        "params": [
+          {
+            "name": "key",
+            "type": "KeyT",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "int",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "int",
+            "description": ""
+          },
+          {
+            "name": "mode",
+            "type": "str | None",
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "type": "int | None",
+            "description": ""
+          },
+          {
+            "name": "zeros",
+            "type": "bool",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "list[int]",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "bitRangeIntArray(key: RedisArgument, start: number | string, end: number | string, options?: BitRangeIntArrayOptions)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisArgument",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "options?",
+            "type": "BitRangeIntArrayOptions",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "ArrayReply<NumberReply>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "bitrangeintarray(key, start, stop, scale: nil, limit: nil, zeros: false)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "stop",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "scale",
+            "type": "String, Symbol",
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "zeros",
+            "type": "Boolean",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Array<Integer>",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "BitRangeIntArray(ctx context.Context, key string, start, end int64) *IntSliceCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "int64",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "int64",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*IntSliceCmd",
+          "description": ""
+        }
+      },
+      {
+        "signature": "BitRangeIntArrayWithOptions(ctx context.Context, key string, start, end int64, opts *BitRangeIntArrayOptions) *IntSliceCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "int64",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "int64",
+            "description": ""
+          },
+          {
+            "name": "opts",
+            "type": "*BitRangeIntArrayOptions",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*IntSliceCmd",
+          "description": ""
+        }
+      }
+    ],
+    "php": [
+      {
+        "signature": "bitrangeintarray(string $key, int $start, int $end, ?string $index = null, ?int $limit = null, bool $zeros = false)",
+        "params": [
+          {
+            "name": "$key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$start",
+            "type": "int",
+            "description": ""
+          },
+          {
+            "name": "$end",
+            "type": "int",
+            "description": ""
+          },
+          {
+            "name": "$index",
+            "type": "?string",
+            "description": ""
+          },
+          {
+            "name": "$limit",
+            "type": "?int",
+            "description": ""
+          },
+          {
+            "name": "$zeros",
+            "type": "bool",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "array",
+          "description": ""
+        }
+      }
+    ],
+    "jedis": [
+      {
+        "signature": "List<Long> bitrangeintarray(String key, long start, long end)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "long",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "long",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "List<Long>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "List<Long> bitrangeintarray(String key, long start, long end, BitRangeIntArrayParams params)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "long",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "long",
+            "description": ""
+          },
+          {
+            "name": "params",
+            "type": "BitRangeIntArrayParams",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "List<Long>",
+          "description": ""
+        }
+      }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "StringBitPositions(RedisKey key, bool bit, long start = 0, long end = -1, StringIndexType indexType = StringIndexType.Byte, long? limit = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the string or bitmap."
+          },
+          {
+            "name": "bit",
+            "type": "bool",
+            "description": "True to return the positions of set bits, false to return the positions of clear bits."
+          },
+          {
+            "name": "start",
+            "type": "long",
+            "description": "The start of the range (defaults to 0)."
+          },
+          {
+            "name": "end",
+            "type": "long",
+            "description": "The end of the range, inclusive (defaults to -1, the last byte or bit). Negative values index from the end of the value."
+          },
+          {
+            "name": "indexType",
+            "type": "StringIndexType",
+            "description": "Whether start and end are byte or bit offsets (defaults to Byte)."
+          },
+          {
+            "name": "limit",
+            "type": "long?",
+            "description": "The maximum number of positions to return, lowest first; null returns every match in the range. See the remarks for paging."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "long[]",
+          "description": "The matching bit positions in ascending order; empty when the key does not exist, the range is empty, or nothing matches."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "StringBitPositionsAsync(RedisKey key, bool bit, long start = 0, long end = -1, StringIndexType indexType = StringIndexType.Byte, long? limit = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the string or bitmap."
+          },
+          {
+            "name": "bit",
+            "type": "bool",
+            "description": "True to return the positions of set bits, false to return the positions of clear bits."
+          },
+          {
+            "name": "start",
+            "type": "long",
+            "description": "The start of the range (defaults to 0)."
+          },
+          {
+            "name": "end",
+            "type": "long",
+            "description": "The end of the range, inclusive (defaults to -1, the last byte or bit). Negative values index from the end of the value."
+          },
+          {
+            "name": "indexType",
+            "type": "StringIndexType",
+            "description": "Whether start and end are byte or bit offsets (defaults to Byte)."
+          },
+          {
+            "name": "limit",
+            "type": "long?",
+            "description": "The maximum number of positions to return, lowest first; null returns every match in the range. See the remarks for paging."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<long[]>",
+          "description": "The matching bit positions in ascending order; empty when the key does not exist, the range is empty, or nothing matches."
+        }
+      }
+    ]
+  }
+}

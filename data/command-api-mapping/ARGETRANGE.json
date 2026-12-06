@@ -186,6 +186,63 @@
           "description": ""
         }
       }
+    ],
+    "ioredis": [
+      {
+        "signature": "argetrange(key: RedisKey, start: number | string, end: number | string, callback?: Callback<(string | null)[]>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<(string | null)[]>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<(string | null)[], Context>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "argetrange(key, start, stop)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "Integer",
+            "description": "zero-based index of the first element (inclusive)"
+          },
+          {
+            "name": "stop",
+            "type": "Integer",
+            "description": "zero-based index of the last element (inclusive)"
+          }
+        ],
+        "returns": {
+          "type": "Array<String, nil>",
+          "description": "the values in traversal order"
+        }
+      }
     ]
   }
 }

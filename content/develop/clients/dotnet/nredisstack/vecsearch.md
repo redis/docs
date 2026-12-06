@@ -291,6 +291,21 @@ db.FT().Create(
 );
 ```
 
+### Compress vectors with SQ8
+
+From Redis 8.12 and `NRedisStack` 1.9.0, an `HNSW` field can store its
+vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, pass `compressionAlgorithm` to `AddHnswVectorField()`.
+You can also pass `trainingThreshold`, the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check
+this, so the server rejects other types when you create the index.
+
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="C#-Sync (NRedisStack)" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically
@@ -340,6 +355,58 @@ HashEntry[] doc3 = {
 
 db.HashSet("doc:3", doc3);
 ```
+
+### Bulk import with HIMPORT
+
+From Redis Open Source 8.10, you can also add the documents with the
+[`HIMPORT`](/content/commands/himport.md) command family. This creates the same
+hashes as `HashSet()`, but lets Redis store them as
+[compact hashes](/content/develop/data-types/hashes.md#compact-hashes), which use
+less memory when many keys share the same field names. Redis Search indexes
+these hashes in the same way.
+
+Declare the field names once by creating a `HashImport` object with
+`HashImport.Create()`. The client declares the field names on each connection
+with [`HIMPORT PREPARE`](/content/commands/himport-prepare.md) the first time
+you use the object there, so you don't call it yourself. Then create each
+document with [`HashImportAsync()`](/content/commands/himport-set.md), passing
+only its values, in the same order as the field names. Use a
+[batch](/content/develop/clients/dotnet/transpipe.md) to send all the
+imports in one round trip:
+
+```csharp
+using var docFields = HashImport.Create("content", "genre", "embedding");
+
+var docs = new[] {
+    ("doc:1", "That is a very happy person", "persons"),
+    ("doc:2", "That is a happy dog", "pets"),
+    ("doc:3", "Today is a sunny day", "weather"),
+};
+
+var batch = db.CreateBatch();
+var imports = new List<Task>();
+
+foreach (var (key, content, genre) in docs)
+{
+    imports.Add(batch.HashImportAsync(
+        key,
+        docFields,
+        new RedisValue[] { content, genre, GetEmbedding(predEngine, content) }
+    ));
+}
+
+batch.Execute();
+Task.WaitAll(imports.ToArray());
+```
+
+`HashImportAsync()` replaces any existing key, so running this code after the
+`HashSet()` calls leaves you with the same three documents.
+
+> [!NOTE]
+> `HIMPORT` requires `StackExchange.Redis` v3.3.1 or later. If your
+> `NRedisStack` version depends on an earlier version, add the
+> `StackExchange.Redis` package to your project explicitly. Redis Cloud and
+> Redis Software don't support `HIMPORT`.
 
 ## Run a query
 
@@ -428,6 +495,8 @@ ID: doc:3, Properties: [
   score: '68.8638000488', content: 'Today is a sunny day'
 ]
 ```
+
+The exact distances may differ slightly on your system.
 
 The results are ordered according to the value of the `score`
 field, which represents the vector distance here. The lowest distance indicates
@@ -593,3 +662,5 @@ See
 [Vector search](/content/develop/ai/search-and-query/query/vector-search.md)
 for more information about the indexing options, distance metrics, and query format
 for vectors.
+
+{{< embed-md "iris-for-developers.md" >}}

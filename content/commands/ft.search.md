@@ -260,6 +260,13 @@ categories:
 - clients
 command_flags:
 - readonly
+compatibility:
+  software:
+    general: supported
+    flex: supported
+  cloud:
+    pro: supported
+    essentials: supported
 complexity: O(N)
 description: Searches the index with a textual query, returning either documents or
   just ids
@@ -376,9 +383,9 @@ filter the results to a given `radius` from `lon` and `lat`. Radius is given as 
 </details>
 
 <details open>
-<summary><code>INKEYS {num} {attribute} ...</code></summary>
+<summary><code>INKEYS {num} [{key} ...]</code></summary>
 
-limits the result to a given set of keys specified in the list. The first argument must be the length of the list and greater than zero. Non-existent keys are ignored, unless all the keys are non-existent.
+limits the results to documents with the specified keys. Set `num` to the number of keys that follow. `INKEYS 0` matches no documents. Redis skips missing keys.
 </details>
 
 <details open>
@@ -398,13 +405,13 @@ limits the attributes returned from the document. `num` is the number of attribu
 <details open>
 <summary><code>SUMMARIZE ...</code></summary>
 
-returns only the sections of the attribute that contain the matched text. See [Highlighting](/content/develop/ai/search-and-query/advanced-concepts/highlight.md) for more information.
+returns only the sections of the attribute that contain the matched text. On a JSON index, `SUMMARIZE` requires Redis Open Source 8.10.2 or later and `RETURN` with explicit attribute names, and does not support multi-value JSONPaths. See [Highlighting](/content/develop/ai/search-and-query/advanced-concepts/highlight.md#json-indexes) for the full rules.
 </details>
 
 <details open>
 <summary><code>HIGHLIGHT ...</code></summary>
 
-formats occurrences of matched text. See [Highlighting](/content/develop/ai/search-and-query/advanced-concepts/highlight.md) for more information.
+formats occurrences of matched text. On a JSON index, `HIGHLIGHT` requires Redis Open Source 8.10.2 or later and `RETURN` with explicit attribute names, and does not support multi-value JSONPaths. See [Highlighting](/content/develop/ai/search-and-query/advanced-concepts/highlight.md#json-indexes) for the full rules.
 </details>
 
 <details open>
@@ -859,9 +866,7 @@ Query with `CONTAINS` operator:
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis Cloud<br />Flexible & Annual | Redis Cloud<br />Free & Fixed | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Supported</span> | <span title="Supported">&#x2705; Supported</span> | <span title="Supported">&#x2705; Supported</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

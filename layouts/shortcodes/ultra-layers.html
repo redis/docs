@@ -1,0 +1,20 @@
+{{- /*
+  ultra-layers
+  ------------
+  The Redis Ultra layers diagram (static/images/ultra/ultra-layers.svg) as a
+  card that links to the Redis Ultra interactive demo, with a cue in its
+  bottom-left corner. Matches the Iris landing page's preview card.
+
+  Usage (no arguments):
+      {{< ultra-layers >}}
+*/ -}}
+
+{{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
+{{- $css := "css/ultra-layers.css" -}}
+<link rel="stylesheet" href="{{ $css | relURL }}?v={{ substr (md5 (os.ReadFile (print "static/" $css))) 0 10 }}">
+
+<a class="ultra-preview" href="{{ relref .Page "/operate/ultra/concepts/interactive-demo" }}" aria-label="Open the Redis Ultra interactive demo">
+  <img src="{{ "images/ultra/ultra-layers.svg" | relURL }}" width="720" height="540"
+    alt="Redis for the cache, Redis Terra for the primary database, and Redis Iris for agent context all run on Redis Ultra. Your apps and agents use Redis and Redis Terra directly through the Redis APIs, and Redis Iris through the Iris APIs.">
+  <span class="ultra-preview-cue" aria-hidden="true">Try the interactive demo &rarr;</span>
+</a>

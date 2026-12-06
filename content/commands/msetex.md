@@ -69,6 +69,13 @@ command_flags:
 - write
 - denyoom
 - movablekeys
+compatibility:
+  software:
+    standard: supported
+    active_active: supported
+  cloud:
+    standard: supported
+    active_active: supported
 complexity: O(N) where N is the number of keys to set.
 description: Atomically sets multiple string keys with a shared expiration in a single
   operation. Supports flexible argument parsing where condition and expiration flags
@@ -163,11 +170,32 @@ Retain the time to live associated with the keys.
 
 </details>
 
+## Examples
+
+{{% redis-cli %}}
+redis> MSETEX 2 key1 "Hello" key2 "World" EX 60
+(integer) 1
+redis> MGET key1 key2
+1) "Hello"
+2) "World"
+redis> TTL key1
+(integer) 60
+redis> MSETEX 2 key1 "Hi" key3 "There" NX
+(integer) 0
+redis> EXISTS key3
+(integer) 0
+redis> MSETEX 2 key1 "Hi" key2 "There" XX KEEPTTL
+(integer) 1
+redis> MGET key1 key2
+1) "Hi"
+2) "There"
+redis> TTL key2
+(integer) 60
+{{% /redis-cli %}}
+
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> | <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

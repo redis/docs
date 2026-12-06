@@ -53,7 +53,7 @@ print(
 # STEP_END
 
 # STEP_START zrangebyscore
-res7 = r.zrangebyscore("racer_scores", "-inf", 10)
+res7 = r.zrange("racer_scores", "-inf", 10, byscore=True)
 print(res7)  # >>> ['Ford', 'Sam-Bodden', 'Norem', 'Royce']
 # STEP_END
 
@@ -104,7 +104,7 @@ print(res13)  # >>> 3
 res14 = r.zrange("racer_scores", 0, -1)
 print(res14)  # >>> ['Castilla', 'Ford', 'Norem', 'Prickett', 'Royce', 'Sam-Bodden']
 
-res15 = r.zrangebylex("racer_scores", "[A", "[L")
+res15 = r.zrange("racer_scores", "[A", "[L", bylex=True)
 print(res15)  # >>> ['Castilla', 'Ford']
 # STEP_END
 
@@ -124,3 +124,35 @@ print(res19)  # >>> 150.0
 res20 = r.zincrby("racer_scores", 50, "Henshaw")
 print(res20)  # >>> 200.0
 # STEP_END
+
+# STEP_START zmove
+r.delete("bookmarks:{user:42}", "batch:{user:42}:001")
+
+res21 = r.zadd(
+    "bookmarks:{user:42}",
+    {"page:1": 1699990000, "page:2": 1699995000, "page:3": 1700000500},
+)
+print(res21)  # >>> 3
+
+res22 = r.zmove(
+    "bookmarks:{user:42}",
+    "batch:{user:42}:001",
+    byscore=("-inf", "(1700000000"),
+    count=500,
+)
+print(res22)  # >>> [['page:1', 1699990000.0], ['page:2', 1699995000.0]]
+
+res23 = r.zrange("bookmarks:{user:42}", 0, -1, withscores=True)
+print(res23)  # >>> [('page:3', 1700000500.0)]
+
+res24 = r.zrange("batch:{user:42}:001", 0, -1, withscores=True)
+print(res24)  # >>> [('page:1', 1699990000.0), ('page:2', 1699995000.0)]
+# STEP_END
+
+# REMOVE_START
+assert res21 == 3
+assert [list(p) for p in res22] == [["page:1", 1699990000.0], ["page:2", 1699995000.0]]
+assert res23 == [("page:3", 1700000500.0)]
+assert res24 == [("page:1", 1699990000.0), ("page:2", 1699995000.0)]
+r.delete("bookmarks:{user:42}", "batch:{user:42}:001")
+# REMOVE_END

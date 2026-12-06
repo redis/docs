@@ -1,0 +1,33 @@
+{{- /*
+  ultra-demo
+  ----------
+  Dependency-free demo of choosing and sizing a Redis Ultra database: the
+  reader picks a workload, answers whether its data can be rebuilt from
+  another source, and sees the database type that rule picks. A second step
+  sizes the database and shows how Redis Flex tiering splits it between RAM
+  and SSD. Runs entirely in the browser; no database is created.
+
+  Usage (no arguments):
+      {{< ultra-demo >}}
+
+  Base styles come from context-retriever-demo.css so the demos share one
+  look; ultra-demo.css adds this demo's pieces.
+
+  The assets are emitted on every call rather than deduplicated with
+  .Page.Store: the store survives `hugo server` rebuilds, so a page that
+  isn't edited would lose its assets after the first rebuild. The script
+  guards against running twice if the shortcode is used more than once.
+*/ -}}
+
+{{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
+{{- $v := dict -}}
+{{- range slice "css/context-retriever-demo.css" "css/ultra-demo.css" "js/ultra-demo.js" -}}
+  {{- $v = merge $v (dict . (substr (md5 (os.ReadFile (print "static/" .))) 0 10)) -}}
+{{- end }}
+<link rel="stylesheet" href="{{ "css/context-retriever-demo.css" | relURL }}?v={{ index $v "css/context-retriever-demo.css" }}">
+<link rel="stylesheet" href="{{ "css/ultra-demo.css" | relURL }}?v={{ index $v "css/ultra-demo.css" }}">
+<script defer src="{{ "js/ultra-demo.js" | relURL }}?v={{ index $v "js/ultra-demo.js" }}"></script>
+
+<div class="rcr ultra" data-ultra-demo>
+  <noscript><p>This interactive demo needs JavaScript.</p></noscript>
+</div>

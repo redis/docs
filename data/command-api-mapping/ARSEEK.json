@@ -151,6 +151,53 @@
           "description": ""
         }
       }
+    ],
+    "ioredis": [
+      {
+        "signature": "arseek(key: RedisKey, index: number | string, callback?: Callback<number>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "index",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<number>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<number, Context>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "arseek(key, index)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "index",
+            "type": "Integer",
+            "description": "zero-based index for the new cursor position"
+          }
+        ],
+        "returns": {
+          "type": "Boolean",
+          "description": "whether the cursor was set (`false` if the key does not exist)"
+        }
+      }
     ]
   }
 }

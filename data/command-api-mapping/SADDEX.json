@@ -1,0 +1,418 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "saddex(name: KeyT, *members: FieldT, ex: ExpiryT | str | None = None, px: ExpiryT | str | None = None, exat: AbsExpiryT | None = None, pxat: AbsExpiryT | None = None, data_persist_option: SetDataPersistOptions | None = None, keepttl: bool = False)",
+        "params": [
+          {
+            "name": "name",
+            "type": "KeyT",
+            "description": ""
+          },
+          {
+            "name": "*members",
+            "type": "FieldT",
+            "description": ""
+          },
+          {
+            "name": "ex",
+            "type": "ExpiryT | str | None",
+            "description": ""
+          },
+          {
+            "name": "px",
+            "type": "ExpiryT | str | None",
+            "description": ""
+          },
+          {
+            "name": "exat",
+            "type": "AbsExpiryT | None",
+            "description": ""
+          },
+          {
+            "name": "pxat",
+            "type": "AbsExpiryT | None",
+            "description": ""
+          },
+          {
+            "name": "data_persist_option",
+            "type": "SetDataPersistOptions | None",
+            "description": ""
+          },
+          {
+            "name": "keepttl",
+            "type": "bool",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "int",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "sAddEx(key: RedisArgument, members: RedisVariadicArgument, options?: SAddExOptions)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisArgument",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "RedisVariadicArgument",
+            "description": ""
+          },
+          {
+            "name": "options?",
+            "type": "SAddExOptions",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "NumberReply<0 | 1>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "saddex(key, *members, mnx: nil, mxx: nil, ex: nil, px: nil, exat: nil, pxat: nil, keepttl: false)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "*members",
+            "type": "Array<String>",
+            "description": ""
+          },
+          {
+            "name": "mnx",
+            "type": "Boolean",
+            "description": ""
+          },
+          {
+            "name": "mxx",
+            "type": "Boolean",
+            "description": ""
+          },
+          {
+            "name": "ex",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "px",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "exat",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "pxat",
+            "type": "Integer",
+            "description": ""
+          },
+          {
+            "name": "keepttl",
+            "type": "Boolean",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Integer",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "SAddEX(ctx context.Context, key string, members ...string) *IntCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "...string",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*IntCmd",
+          "description": ""
+        }
+      },
+      {
+        "signature": "SAddEXWithArgs(ctx context.Context, key string, options *SAddEXOptions, members ...string) *IntCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "options",
+            "type": "*SAddEXOptions",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "...string",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "*IntCmd",
+          "description": ""
+        }
+      }
+    ],
+    "php": [
+      {
+        "signature": "saddex(string $key, array $members, string $condition = SADDEX::COND_NULL, string $ttlModifier = SADDEX::TTL_NULL, int|bool $ttlModifierValue = false)",
+        "params": [
+          {
+            "name": "$key",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$members",
+            "type": "array",
+            "description": ""
+          },
+          {
+            "name": "$condition",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$ttlModifier",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "$ttlModifierValue",
+            "type": "int|bool",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "int",
+          "description": ""
+        }
+      }
+    ],
+    "jedis": [
+      {
+        "signature": "long saddex(String key, SAddExParams params, String member)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "params",
+            "type": "SAddExParams",
+            "description": ""
+          },
+          {
+            "name": "member",
+            "type": "String",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "long",
+          "description": ""
+        }
+      },
+      {
+        "signature": "long saddex(String key, SAddExParams params, String... members)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "params",
+            "type": "SAddExParams",
+            "description": ""
+          },
+          {
+            "name": "members",
+            "type": "String...",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "long",
+          "description": ""
+        }
+      }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SetAdd(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "value",
+            "type": "RedisValue",
+            "description": "The value to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "bool",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+        }
+      },
+      {
+        "signature": "SetAdd(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "values",
+            "type": "RedisValue[]",
+            "description": "The values to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "bool",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SetAddAsync(RedisKey key, RedisValue value, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "value",
+            "type": "RedisValue",
+            "description": "The value to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<bool>",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met)."
+        }
+      },
+      {
+        "signature": "SetAddAsync(RedisKey key, RedisValue[] values, Expiration expiry, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "values",
+            "type": "RedisValue[]",
+            "description": "The values to add to the set and/or set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "Expiration",
+            "description": "The expiry to set on the member: a TimeSpan or DateTime (implicitly converted), or KeepTtl to keep an existing expiration (a new member gets none). The default (none) sends the bare form, which discards any expiration the member already has - this is SADDEX's behaviour, not SADD's, which leaves existing members (and their expirations) untouched. Persist is not supported here: use SetMemberPersist to remove expirations."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "Which condition to apply the operation under; see the remarks."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<bool>",
+          "description": "true if at least one member was added, updated or deleted, else false (nothing changed, or the when condition was not met). Unlike SetAdd, the server does not report how many members were added."
+        }
+      }
+    ]
+  }
+}

@@ -49,7 +49,7 @@ Data transformation involves two stages:
 
 The diagram below shows the flow of data through the pipeline:
 
-![](/images/rdi/ingest/RDIPipeDataflow.webp)
+![RDI pipeline: the collector turns table changes into JSON events on Redis Streams, and the stream processor writes Redis keys](/images/rdi/ingest/RDIPipeDataflow.webp)
 
 You can provide a job file for each source table that needs a custom
 transformation. You can also add a *default job file* for any tables that don't have their own.
@@ -96,7 +96,9 @@ Follow the steps described in the sections below to prepare and run an RDI pipel
 
 The following example uses a single-source pipeline. See
 [Multiple sources in one pipeline](/content/integrate/redis-data-integration/data-pipelines/multiple-sources.md)
-for details on how to capture multiple sources in one pipeline.
+for details on how to capture multiple sources in one pipeline, and
+[Multiple pipelines in one RDI installation](/content/integrate/redis-data-integration/data-pipelines/multiple-pipelines.md)
+for details on how to run several pipelines side by side.
 
 ### 1. Prepare the source database
 

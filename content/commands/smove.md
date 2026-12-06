@@ -29,6 +29,13 @@ categories:
 command_flags:
 - write
 - fast
+compatibility:
+  software:
+    standard: supported
+    active_active: supported
+  cloud:
+    standard: supported
+    active_active: supported
 complexity: O(1)
 description: Moves a member from one set to another.
 group: set
@@ -80,7 +87,8 @@ operation is performed and `0` is returned.
 Otherwise, the element is removed from the source set and added to the
 destination set.
 When the specified element already exists in the destination set, it is only
-removed from the source set.
+removed from the source set, apart from the expiration change described in
+[Details](/content/commands/smove.md#details).
 
 ## Required arguments
 
@@ -120,11 +128,13 @@ redis> SMEMBERS myotherset
 2) "two"
 {{% /redis-cli %}}
 
+## Details
+
+The member keeps its expiration in `destination`. If the member already exists in `destination`, its expiration there is replaced by the source member's expiration, or removed if the source member has none. See [set member expiration](/content/develop/data-types/sets.md#member-expiration).
+
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> | <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

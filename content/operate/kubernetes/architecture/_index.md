@@ -26,7 +26,7 @@ Supported platforms are listed in the [release notes](/content/operate/kubernete
 
 The image below illustrates the components of a single namespace, three node deployment.
 
-![](/images/k8s/k8s-arch-v4.png)
+![Single namespace, three-node deployment: operator and services rigger deployments, a StatefulSet of three REC pods with volumes, and services](/images/k8s/k8s-arch-v4.png)
 
 ## Operator
 
@@ -66,7 +66,7 @@ For settings managed by the operator, any changes made outside of the CR YAML fi
 
 A Redis Enterprise cluster is a set of Redis Enterprise nodes pooling resources. Each node is capable of running multiple Redis instances ([shards](/content/operate/rs/references/terminology.md)).
 
-![](/images/k8s/k8s-node-arch.png)
+![A Kubernetes node running Pod-0 with a REC node, which holds multiple database instances](/images/k8s/k8s-node-arch.png)
 
 A Redis cluster is created and managed by the [RedisEnterpriseCluster (REC)](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md) [custom resource](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/). Changes to the REC configuration file prompt the operator to make changes to the cluster. The REC is required for both standard databases ([REDB](#redisenterprisedatabase-redb)) and Active-Active databases ([REAADB](#redisenterpriseactiveactivedatabase-reaadb)).
 
@@ -125,8 +125,9 @@ By default, Kubernetes doesn't allow you to access your Redis database from outs
 - Ingress controllers [HAProxy](https://haproxy-ingress.github.io/) and [NGINX](https://kubernetes.github.io/ingress-nginx/) require an `ingress` API resource.
 - [Istio](https://istio.io/latest/docs/setup/getting-started/) requires `Gateway` and `VirtualService` API resources.
 - OpenShift uses [routes](/content/operate/kubernetes/networking/routes.md) to route external traffic.
+- The [Kubernetes Gateway API](/content/operate/kubernetes/networking/gateway-api.md) uses `TLSRoute` resources that the operator attaches to a Gateway you own.
 
-The [Active-Active databases](#active-active-databases) require one of above routing methods to be configured in the REC with the [ingressOrRouteSpec field](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#specingressorroutespec).
+The [Active-Active databases](#active-active-databases) require routing configured in the REC, either with the [ingressOrRouteSpec field](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#specingressorroutespec) or with [Gateway API routing](/content/operate/kubernetes/networking/gateway-api.md).
 
 ## Services Rigger
 

@@ -51,6 +51,13 @@ categories:
 - clients
 command_flags:
 - readonly
+compatibility:
+  software:
+    standard: supported
+    active_active: supported
+  cloud:
+    standard: supported
+    active_active: supported
 complexity: O(N)
 description: Finds the first set (1) or clear (0) bit in a string.
 group: bitmap
@@ -100,7 +107,7 @@ order to index bytes starting from the end of the string, where -1 is the last
 byte, -2 is the penultimate, and so forth. When `BIT` is specified, -1 is the last
 bit, -2 is the penultimate, and so forth.
 
-Non-existent keys are treated as empty strings.
+If the key does not exist, it is treated as an infinite array of zero bits: searching for a clear bit (0) returns 0, while searching for a set bit (1) returns -1. In contrast, an existing empty string (a key holding "") contains no bits at all, so searching for either 0 or 1 always returns -1.
 
 ## Required arguments
 
@@ -163,9 +170,7 @@ redis> BITPOS mykey 1 7 -3 BIT
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> | <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

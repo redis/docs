@@ -685,6 +685,214 @@
           "description": ""
         }
       }
+    ],
+    "ioredis": [
+      {
+        "signature": "arop(key: RedisKey, start: number | string, end: number | string, sum: 'SUM', callback?: Callback<string | null>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "sum",
+            "type": "'SUM'",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<string | null>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<string | null, Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "arop(key: RedisKey, start: number | string, end: number | string, min: 'MIN', callback?: Callback<string | null>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "min",
+            "type": "'MIN'",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<string | null>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<string | null, Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "arop(key: RedisKey, start: number | string, end: number | string, max: 'MAX', callback?: Callback<string | null>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "max",
+            "type": "'MAX'",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<string | null>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<string | null, Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "arop(key: RedisKey, start: number | string, end: number | string, and: 'AND', callback?: Callback<number | null>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "and",
+            "type": "'AND'",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<number | null>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<number | null, Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "arop(key: RedisKey, start: number | string, end: number | string, or: 'OR', callback?: Callback<number | null>)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "end",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "or",
+            "type": "'OR'",
+            "description": ""
+          },
+          {
+            "name": "callback?",
+            "type": "Callback<number | null>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<number | null, Context>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "arop(key, start, stop, operation, value: nil)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "start",
+            "type": "Integer",
+            "description": "zero-based index of the first element (inclusive); the range is always scanned from the lower to the higher index"
+          },
+          {
+            "name": "stop",
+            "type": "Integer",
+            "description": "zero-based index of the last element (inclusive)"
+          },
+          {
+            "name": "operation",
+            "type": "Symbol, String",
+            "description": "one of `:sum`, `:min`, `:max`, `:and`, `:or`, `:xor`, `:match`, `:used`"
+          },
+          {
+            "name": "value",
+            "type": "String",
+            "description": "the value to compare against (required for `:match`)"
+          }
+        ],
+        "returns": {
+          "type": "Float, Integer, nil",
+          "description": "the aggregate result: a Float for `:sum`/`:min`/`:max`, an Integer otherwise; `nil` when no elements qualify"
+        }
+      }
     ]
   }
 }

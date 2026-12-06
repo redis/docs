@@ -3,7 +3,8 @@
 //HIDE_START
 package io.redis.examples;
 
-import redis.clients.jedis.UnifiedJedis;
+import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.params.ZRangeParams;
 import redis.clients.jedis.resps.Tuple;
 //HIDE_END
 
@@ -20,7 +21,7 @@ public class SortedSetsExample {
   @Test
   public void run() {
     //HIDE_START
-    UnifiedJedis jedis = new UnifiedJedis("redis://localhost:6379");
+    RedisClient jedis = RedisClient.create("redis://localhost:6379");
     //HIDE_END
 
     //REMOVE_START
@@ -48,7 +49,7 @@ public class SortedSetsExample {
     List<String> res4 = jedis.zrange("racer_scores", 0, -1);
     System.out.println(res4); // >>> [Ford, Sam-Bodden, Norem, Royce, Castil, Castilla, Prickett]
 
-    List<String> res5 = jedis.zrevrange("racer_scores", 0, -1);
+    List<String> res5 = jedis.zrange("racer_scores", ZRangeParams.zrangeParams(0, -1).rev());
     System.out.println(res5); // >>> [Prickett, Castilla, Castil, Royce, Norem, Sam-Bodden, Ford]
     //STEP_END
 
@@ -58,7 +59,7 @@ public class SortedSetsExample {
     //STEP_END
 
     //STEP_START zrangebyscore
-    List<String> res7 = jedis.zrangeByScore("racer_scores", Double.NEGATIVE_INFINITY, 10d);
+    List<String> res7 = jedis.zrange("racer_scores", ZRangeParams.zrangeByScoreParams(Double.NEGATIVE_INFINITY, 10d));
     System.out.println(res7); // >>> [Ford, Sam-Bodden, Norem, Royce]
     //STEP_END
 
@@ -107,7 +108,7 @@ public class SortedSetsExample {
     List<String> res14 = jedis.zrange("racer_scores", 0, -1);
     System.out.println(res14); // >>> [Castilla, Ford, Norem, Prickett, Royce, Sam-Bodden]
 
-    List<String> res15 = jedis.zrangeByLex("racer_scores", "[A", "[L");
+    List<String> res15 = jedis.zrange("racer_scores", ZRangeParams.zrangeByLexParams("[A", "[L"));
     System.out.println(res15); // >>> [Castilla, Ford]
     //STEP_END
 
@@ -127,6 +128,38 @@ public class SortedSetsExample {
     double res20 = jedis.zincrby("racer_scores", 50d, "Henshaw");
     System.out.println(res20); // >>> 200.0
     //STEP_END
+
+    //STEP_START zmove
+    jedis.del("bookmarks:{user:42}", "batch:{user:42}:001");
+
+    long res21 = jedis.zadd("bookmarks:{user:42}", new HashMap<String, Double>() {{
+      put("page:1", 1699990000d);
+      put("page:2", 1699995000d);
+      put("page:3", 1700000500d);
+    }});
+    System.out.println(res21); // >>> 3
+
+    List<Tuple> res22 = jedis.zmoveByScore("bookmarks:{user:42}", "batch:{user:42}:001", "-inf", "(1700000000", 500);
+    System.out.println(res22); // >>> [[page:1,1.69999E9], [page:2,1.699995E9]]
+
+    List<Tuple> res23 = jedis.zrangeWithScores("bookmarks:{user:42}", 0, -1);
+    System.out.println(res23); // >>> [[page:3,1.7000005E9]]
+
+    List<Tuple> res24 = jedis.zrangeWithScores("batch:{user:42}:001", 0, -1);
+    System.out.println(res24); // >>> [[page:1,1.69999E9], [page:2,1.699995E9]]
+    //STEP_END
+
+    //REMOVE_START
+    assertEquals(3, res21);
+    assertEquals(2, res22.size());
+    assertEquals("page:1", res22.get(0).getElement());
+    assertEquals(1699990000d, res22.get(0).getScore());
+    assertEquals("page:2", res22.get(1).getElement());
+    assertEquals(1, res23.size());
+    assertEquals("page:3", res23.get(0).getElement());
+    assertEquals(2, res24.size());
+    jedis.del("bookmarks:{user:42}", "batch:{user:42}:001");
+    //REMOVE_END
 
     //HIDE_START
     jedis.close();

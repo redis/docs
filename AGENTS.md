@@ -69,6 +69,11 @@ around a literal, rewrite the sentence.
   A UI icon inside a sentence or table cell is an inline image with `#no-click` and no
   attributes, `Select ![Delete](/images/rs/icons/delete-icon.png#no-click) **Delete**`;
   CSS sizes it to the text. Screenshots are always their own paragraph.
+- **Callouts are Markdown blockquotes**: `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`.
+  Inside a numbered step, indent the blockquote to the step's level. The
+  `{{< note >}}`, `{{< tip >}}`, and `{{< warning >}}` shortcodes are the older form.
+  Never use them in new content, and convert them when you copy content from another
+  page. Leave existing ones alone unless converting the page is the task.
 - **Preserve shortcodes, frontmatter, and code fences verbatim.** Do not reformat them.
 - **Frontmatter**: copy the shape from a sibling page in the same directory rather than
   composing one. `title` and `linkTitle` are effectively universal; `description`,
@@ -93,6 +98,24 @@ one sentence and stop.
 An editorial pass should leave a page shorter, not longer. Do not add summary sections,
 boilerplate introductions, or transitions the original did not have. If a section needs
 new material to be usable, say so instead of writing it.
+
+## Document current behavior only
+
+Do not foreshadow planned support, feature expansions, or roadmap items, even when a
+specification, an internal document, or a subject-matter expert mentions them. Planned
+work slips, changes shape, or gets cut, and removing a promise from a published page is
+visible to customers. State what the reader can do today, and stop.
+
+**Deprecation and removal notices are the carve-out.** Customers need lead time to
+migrate, so a warning can go out ahead of the removal itself. The test: does the sentence
+tell the reader they will gain something, or lose something? Gains are out. Losses are in.
+
+## Do not publish ahead of customer availability
+
+Content describing a feature goes live when customers can use it, not when the code
+merges or the capability exists in an internal build. A feature that is cut or deferred
+takes its documentation with it: remove the content rather than softening it into a
+promise. Drafting ahead is normal: draft, verify, open the pull request, and hold it.
 
 ## Flag rather than decide
 

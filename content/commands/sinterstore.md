@@ -27,6 +27,13 @@ categories:
 command_flags:
 - write
 - denyoom
+compatibility:
+  software:
+    standard: supported
+    active_active: supported
+  cloud:
+    standard: supported
+    active_active: supported
 complexity: O(N*M) worst case where N is the cardinality of the smallest set and M
   is the number of sets.
 description: Stores the intersect of multiple sets in a key.
@@ -108,11 +115,13 @@ redis> SMEMBERS key
 1) "c"
 {{% /redis-cli %}}
 
+## Details
+
+Members keep their expirations in `destination`. When a member has an expiration in more than one source set, `destination` gets the one nearest in the future. Source sets in which the member has no expiration are ignored, so the member keeps an expiration if any source set gives it one. See [set member expiration](/content/develop/data-types/sets.md#member-expiration).
+
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> | <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

@@ -1,0 +1,17 @@
+{
+  "name": "redis-feature-store-ioredis-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redis online feature store demo with ioredis and the Node.js standard http module.",
+  "main": "demoServer.js",
+  "scripts": {
+    "start": "node demoServer.js",
+    "build": "node buildFeatures.js"
+  },
+  "dependencies": {
+    "ioredis": "^6.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

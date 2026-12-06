@@ -1,6 +1,8 @@
 ---
 Title: Redis Data Integration
-aliases: /integrate/redis-data-integration/ingest
+aliases:
+- /integrate/redis-data-integration/ingest
+- /develop/ai/context-engine/data-integration/
 alwaysopen: false
 categories:
 - docs
@@ -101,5 +103,8 @@ RDI can capture data from any of the following sources:
 * [Redis Data Integration Lab](https://university.redis.io/course/2qa1u1ss21vsy5?tab=details)
 
 ## Documentation
+
+Learn why a saved capture position can become unusable in
+[Understand CDC offsets and source retention](/content/integrate/redis-data-integration/cdc-offsets-and-retention.md).
 
 Learn more about RDI from the other pages in this section:

@@ -65,7 +65,7 @@ assert.deepEqual(res6, [ { value: 'Ford', score: 6 }, { value: 'Sam-Bodden', sco
 // REMOVE_END
 
 // STEP_START zrangebyscore
-const res7 = await client.zRangeByScore('racer_scores', '-inf', 10);
+const res7 = await client.zRange('racer_scores', '-inf', 10, { BY: 'SCORE' });
 console.log(res7);  // >>> ['Ford', 'Sam-Bodden', 'Norem', 'Royce']
 // STEP_END
 
@@ -135,7 +135,7 @@ assert.equal(res13, 3)
 const res14 = await client.zRange('racer_scores', 0, -1);
 console.log(res14);  // >>> ['Castilla', 'Ford', 'Norem', 'Prickett', 'Royce', 'Sam-Bodden']
 
-const res15 = await client.zRangeByLex('racer_scores', '[A', '[L');
+const res15 = await client.zRange('racer_scores', '[A', '[L', { BY: 'LEX' });
 console.log(res15);  // >>> ['Castilla', 'Ford']
 // STEP_END
 
@@ -167,5 +167,47 @@ assert.equal(res17, 1)
 assert.equal(res18, 0)
 assert.equal(res19, 150.0)
 assert.equal(res20, 200.0)
+// REMOVE_END
+
+// STEP_START zmove
+await client.del(['bookmarks:{user:42}', 'batch:{user:42}:001']);
+
+const res21 = await client.zAdd('bookmarks:{user:42}', [
+  { score: 1699990000, value: 'page:1' },
+  { score: 1699995000, value: 'page:2' },
+  { score: 1700000500, value: 'page:3' }
+]);
+console.log(res21);  // >>> 3
+
+const res22 = await client.zMove(
+  'bookmarks:{user:42}',
+  'batch:{user:42}:001',
+  { min: '-inf', max: '(1700000000' },
+  { COUNT: 500 }
+);
+console.log(res22);  // >>> [ { value: 'page:1', score: 1699990000 }, { value: 'page:2', score: 1699995000 } ]
+
+const res23 = await client.zRangeWithScores('bookmarks:{user:42}', 0, -1);
+console.log(res23);  // >>> [ { value: 'page:3', score: 1700000500 } ]
+
+const res24 = await client.zRangeWithScores('batch:{user:42}:001', 0, -1);
+console.log(res24);  // >>> [ { value: 'page:1', score: 1699990000 }, { value: 'page:2', score: 1699995000 } ]
+// STEP_END
+
+// REMOVE_START
+assert.equal(res21, 3)
+assert.deepEqual(res22, [
+  { value: 'page:1', score: 1699990000 },
+  { value: 'page:2', score: 1699995000 }
+])
+assert.deepEqual(res23, [{ value: 'page:3', score: 1700000500 }])
+assert.deepEqual(res24, [
+  { value: 'page:1', score: 1699990000 },
+  { value: 'page:2', score: 1699995000 }
+])
+await client.del(['bookmarks:{user:42}', 'batch:{user:42}:001']);
+// REMOVE_END
+
+// REMOVE_START
 await client.close();
 // REMOVE_END

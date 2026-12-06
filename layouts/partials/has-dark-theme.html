@@ -1,0 +1,10 @@
+{{/* Returns true when the page uses the dark docs theme (static/css/iris-dark.css):
+     the Redis Iris docs space (see is-iris-page.html) and the Redis Ultra section
+     under /operate/ultra. Used by baseof.html for the stylesheet and body class, and
+     by the operate layouts to drop category badges. The Iris-only sidebar keys off
+     is-iris-page.html instead. */}}
+{{ $dark := partial "is-iris-page.html" . -}}
+{{ with site.GetPage "/operate/ultra" -}}
+  {{ $dark = or $dark (eq $ .) ($.IsDescendant .) -}}
+{{ end -}}
+{{ return $dark }}

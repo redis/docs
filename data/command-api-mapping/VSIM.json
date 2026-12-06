@@ -2,7 +2,7 @@
   "api_calls": {
     "redis_py": [
       {
-        "signature": "vsim(, key: KeyT,, input: Union[List[float], bytes, str],, with_scores: Optional[bool] = False,, with_attribs: Optional[bool] = False,, count: Optional[int] = None,, ef: Optional[Number] = None,, filter: Optional[str] = None,, filter_ef: Optional[str] = None,, truth: Optional[bool] = False,, no_thread: Optional[bool] = False,, epsilon: Optional[Number] = None,)",
+        "signature": "vsim(key: KeyT, input: Union[List[float], bytes, str], with_scores: Optional[bool] = False, with_attribs: Optional[bool] = False, count: Optional[int] = None, ef: Optional[Number] = None, filter: Optional[str] = None, filter_ef: Optional[str] = None, truth: Optional[bool] = False, no_thread: Optional[bool] = False, epsilon: Optional[Number] = None)",
         "params": [
           {
             "name": "key",
@@ -552,7 +552,7 @@
     ],
     "node_redis": [
       {
-        "signature": "VSIM(key: RedisArgument, query: RedisArgument | Array<number>, options?: VSimOptions)",
+        "signature": "vSim(key: RedisArgument, query: RedisArgument | Array<number>, options?: VSimOptions)",
         "params": [
           {
             "name": "key",
@@ -571,7 +571,7 @@
           }
         ],
         "returns": {
-          "type": "Any",
+          "type": "ArrayReply<BlobStringReply>",
           "description": ""
         }
       }
@@ -733,54 +733,175 @@
             "description": ""
           },
           {
-            "name": "bool $isElem = false",
-            "type": "Any",
+            "name": "$isElem",
+            "type": "bool",
             "description": ""
           },
           {
-            "name": "bool $withScores = false",
-            "type": "Any",
+            "name": "$withScores",
+            "type": "bool",
             "description": ""
           },
           {
-            "name": "int $count = null",
-            "type": "Any",
+            "name": "$count",
+            "type": "int",
             "description": ""
           },
           {
-            "name": "float $epsilon = null",
-            "type": "Any",
+            "name": "$epsilon",
+            "type": "float",
             "description": ""
           },
           {
-            "name": "int $ef = null",
-            "type": "Any",
+            "name": "$ef",
+            "type": "int",
             "description": ""
           },
           {
-            "name": "string $filter = null",
-            "type": "Any",
+            "name": "$filter",
+            "type": "string",
             "description": ""
           },
           {
-            "name": "int $filterEf = null",
-            "type": "Any",
+            "name": "$filterEf",
+            "type": "int",
             "description": ""
           },
           {
-            "name": "bool $truth = false",
-            "type": "Any",
+            "name": "$truth",
+            "type": "bool",
             "description": ""
           },
           {
-            "name": "bool $noThread = false",
-            "type": "Any",
+            "name": "$noThread",
+            "type": "bool",
             "description": ""
           }
         ],
         "returns": {
           "type": "array",
           "description": ""
+        }
+      }
+    ],
+    "ioredis": [
+      {
+        "signature": "vsim(...args: [key: RedisKey, ...args: (RedisValue)[], callback: Callback<(string | null)[]>])",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "...args",
+            "type": "(RedisValue)[]",
+            "description": ""
+          },
+          {
+            "name": "callback",
+            "type": "Callback<(string | null)[]>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<(string | null)[], Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "vsim(...args: [key: RedisKey, ...args: (RedisValue)[]])",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "...args",
+            "type": "(RedisValue)[]",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<(string | null)[], Context>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "vsim(key, vector: nil, element: nil, with_scores: false, with_attribs: false, raw: false, count: nil, epsilon: nil, ef: nil, filter: nil, filter_ef: nil, truth: nil, nothread: nil)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "vector",
+            "type": "Array<Numeric>, String",
+            "description": "the query vector"
+          },
+          {
+            "name": "element",
+            "type": "String",
+            "description": "name of an existing element to use as the similarity reference"
+          },
+          {
+            "name": "with_scores",
+            "type": "Boolean",
+            "description": "include the similarity score (1 identical … 0 opposite) for each result"
+          },
+          {
+            "name": "with_attribs",
+            "type": "Boolean",
+            "description": "include the attributes for each result, parsed with JSON.parse (nil when absent)"
+          },
+          {
+            "name": "raw",
+            "type": "Boolean",
+            "description": "return attribute JSON strings as stored instead of parsing them"
+          },
+          {
+            "name": "count",
+            "type": "Integer",
+            "description": "limit the number of results"
+          },
+          {
+            "name": "epsilon",
+            "type": "Float",
+            "description": "only return elements with a distance no further than this delta (similarity better than 1 - delta)"
+          },
+          {
+            "name": "ef",
+            "type": "Integer",
+            "description": "search exploration factor; higher values improve recall at the cost of speed"
+          },
+          {
+            "name": "filter",
+            "type": "String",
+            "description": "filter expression over element attributes"
+          },
+          {
+            "name": "filter_ef",
+            "type": "Integer",
+            "description": "cap on filtering attempts"
+          },
+          {
+            "name": "truth",
+            "type": "Boolean",
+            "description": "exact linear scan instead of HNSW (O(N))"
+          },
+          {
+            "name": "nothread",
+            "type": "Boolean",
+            "description": "run in the main thread"
+          }
+        ],
+        "returns": {
+          "type": "Array<String>, Hash",
+          "description": "element names; with `with_scores:` a `{ name => Float }` Hash; with `with_scores:` and `with_attribs:` a `{ name => [Float, Object] }` Hash; with `with_attribs:` alone a `{ name => Object }` Hash. Exactly one of `vector:` and `element:` must be given. Empty when the key does not exist."
         }
       }
     ]

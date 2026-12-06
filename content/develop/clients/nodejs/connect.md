@@ -58,13 +58,20 @@ console.log(JSON.stringify(userSession, null, 2));
  */
 ```
 
-To connect to a different host or port, use a connection string in the format `redis[s]://[[username][:password]@][host][:port][/db-number]`:
+To connect to a different host or port, use a
+[connection URL](/content/develop/clients/connection-urls.md#node-redis-javascript):
 
 ```js
 createClient({
   url: 'redis://alice:foobared@awesome.redis.server:6380'
 });
 ```
+
+> [!NOTE]
+> A [connection URL](/content/develop/clients/connection-urls.md#node-redis-javascript) can
+> also set the host, port, credentials, database, and whether to use TLS,
+> so you can use one instead of passing those options separately.
+
 To check if the client is connected and ready to send commands, use `client.isReady`, which returns a Boolean. `client.isOpen` is also available. This returns `true` when the client's underlying socket is open, and `false` when it isn't (for example, when the client is still connecting or reconnecting after a network error).
 
 ## Connect to a Redis cluster
@@ -95,6 +102,77 @@ const value = await cluster.get('foo');
 console.log(value); // returns 'bar'
 
 await cluster.close();
+```
+
+## Connect to Redis Sentinel
+
+To connect through [Redis Sentinel](/content/operate/oss_and_stack/management/sentinel.md),
+use `createSentinel()`. Set `name` to the name of the primary that the Sentinels monitor,
+and list one or more Sentinels in `sentinelRootNodes`. The client asks the Sentinels for
+the current primary and switches to the new one after a failover.
+
+```js
+import { createSentinel } from 'redis';
+
+const sentinel = createSentinel({
+    name: 'mymaster',
+    sentinelRootNodes: [
+        { host: 'localhost', port: 26379 },
+        { host: 'localhost', port: 26380 },
+        { host: 'localhost', port: 26381 }
+    ]
+});
+
+sentinel.on('error', (err) => console.log('Redis Sentinel Error', err));
+
+await sentinel.connect();
+
+await sentinel.set('foo', 'bar');
+const value = await sentinel.get('foo');
+console.log(value); // returns 'bar'
+
+await sentinel.close();
+```
+
+The Sentinels and the data nodes have separate credentials. Set the Sentinel credentials in
+`sentinelClientOptions`, and the credentials for the primary and replicas in
+`nodeClientOptions`:
+
+```js
+const sentinel = createSentinel({
+    name: 'mymaster',
+    sentinelRootNodes: [
+        { host: 'localhost', port: 26379 },
+        { host: 'localhost', port: 26380 },
+        { host: 'localhost', port: 26381 }
+    ],
+    // Credentials for the Sentinel instances.
+    sentinelClientOptions: {
+        password: 'sentinel-secret'
+    },
+    // Credentials for the primary and replica data nodes.
+    nodeClientOptions: {
+        username: 'default',
+        password: 'secret'
+    }
+});
+```
+
+Neither option accepts a `url`, so you can't use a connection string with
+`createSentinel()`.
+
+By default, the client sends all commands to the primary. To send read-only commands such
+as `GET` to the replicas, set `replicaPoolSize` to the number of connections to open to each
+replica. Replication is asynchronous, so a read that follows a write can return stale data.
+
+```js
+const sentinel = createSentinel({
+    name: 'mymaster',
+    sentinelRootNodes: [
+        { host: 'localhost', port: 26379 }
+    ],
+    replicaPoolSize: 1
+});
 ```
 
 ## Connect to your production Redis with TLS
@@ -141,9 +219,9 @@ for more information about how client-side caching works and how to use it effec
 > is supported by Redis v7.4 or later.
 >
 > The [Redis server products](/content/operate/_index.md) support
-> [opt-in/opt-out](/content/develop/reference/client-side-caching.md#opt-in-and-opt-out-caching) mode
-> and [broadcasting mode](/content/develop/reference/client-side-caching.md#broadcasting-mode)
-> for CSC, but these modes are not currently implemented by `node-redis`.
+> [broadcasting mode](/content/develop/reference/client-side-caching.md#broadcasting-mode)
+> for CSC, but `node-redis` doesn't implement it.
+> [Opt-in and opt-out mode](#tracking-modes) require `node-redis` v6.4.0 or later.
 
 To enable client-side caching, specify the
 [RESP3](/content/develop/reference/protocol-spec.md#resp-versions)
@@ -273,6 +351,62 @@ const client = createClientPool({RESP: 3}, {
 });
 ```
 
+### Tracking modes
+
+By default, the server tracks every key that the connection reads, and
+`node-redis` caches every eligible reply. Use the `trackingMode` option
+of `clientSideCache` to choose which replies are cached instead
+(see [Opt-in and opt-out caching](/content/develop/reference/client-side-caching.md#opt-in-and-opt-out-caching)
+for background):
+
+| Mode | Server tracking | Reads without a `cache` option |
+|---|---|---|
+| `'plain'` (default) | Tracks every read. | Cached. |
+| `'optin'` | Tracks only the reads that the client caches. | Not cached. |
+| `'optout'` | Tracks every read except those that the client doesn't cache. | Cached. |
+
+In `'optin'` mode, the server's tracking memory and invalidation traffic
+match what you actually cache. The mode applies only to new connections.
+The mode names are also available as `CLIENT_SIDE_CACHE_TRACKING_MODES`.
+
+Use the optional `cacheable` function to decide which reads to cache. It
+receives the command and its keys, and returns `true` to cache the reply:
+
+```js
+const client = createClient({
+  RESP: 3,
+  clientSideCache: {
+    trackingMode: 'optin',
+    cacheable: (command, keys) => keys[0].toString().startsWith('user:')
+  }
+});
+await client.connect();
+
+await client.get('user:42');      // cacheable returns true: cached
+await client.get('counter:hits'); // cacheable returns false: not cached
+```
+
+To decide for a single call, use the `cache` command option:
+
+```js
+await client.withCommandOptions({ cache: true }).get('config:flags');  // cached
+await client.withCommandOptions({ cache: false }).get('counter:hits'); // not cached
+```
+
+`node-redis` decides whether to cache a reply in this order:
+
+1. The `cache` command option, if you set it.
+2. The `cacheable` function, if you configured it.
+3. The mode default from the table above.
+
+Replies that are unsafe to cache, such as the replies to writes, scripts,
+`SORT_RO`, and `XINFO`, are never cached. Setting `cache: false` doesn't remove
+an entry that is already cached.
+
+`node-redis` manages `CLIENT TRACKING` and `CLIENT CACHING` itself. When
+client-side caching is on, sending either command rejects with
+`ClientSideCacheCommandError`.
+
 ## Reconnect after disconnection
 
 `node-redis` can attempt to reconnect automatically when
@@ -381,11 +515,11 @@ The available options are:
     performing maintenance. The default is 10000 (10 seconds). If a timeout happens during the maintenance period, the client receives a `SocketTimeoutDuringMaintenance` error.
 
 > [!NOTE]
->  Redis Cloud supports relaxed timeouts *only* (and not pre-handoffs) for SCH if you are using
-> either [AWS PrivateLink](/content/operate/rc/security/aws-privatelink.md) or
+> Redis Cloud supports relaxed timeouts *only* (and not pre-handoffs) for SCH if you are using
 > [Google Cloud Private Service Connect](/content/operate/rc/security/private-service-connect.md)
+> or the OSS Cluster API with [AWS PrivateLink](/content/operate/rc/security/aws-privatelink.md)
 > (see [Smart client handoffs](/content/develop/clients/sch.md#redis-cloud) for more information).
-> To use relaxed timeouts with these services, you should set `maintEndpointType: 'none'`
+> To use relaxed timeouts with these connections, you should set `maintEndpointType: 'none'`
 > when you connect. All other configurations have full support for both relaxed timeouts and pre-handoffs.
 
 ## Connection events
@@ -396,7 +530,7 @@ related to connection:
 
 -   `connect`: (No parameters) The client is about to start connecting to the server.
 -   `ready`: (No parameters) The client has connected and is ready to use.
--   `end`: (No parameters) The client has been intentionally closed using `client.quit()`.
+-   `end`: (No parameters) The client has been intentionally closed using `client.close()`.
 -   `error`: An error has occurred, which is described by the
     [`Error`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error)
     parameter. This is usually a network issue such as "Socket closed unexpectedly".

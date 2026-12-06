@@ -46,6 +46,10 @@ represent sorted sets). They are ordered according to the following rule:
 * If B and A are two elements with a different score, then A > B if A.score is > B.score.
 * If B and A have exactly the same score, then A > B if the A string is lexicographically greater than the B string. B and A strings can't be equal since sorted sets only have unique elements.
 
+{{< data-type-animation type="sorted-set" >}}
+
+## Examples
+
 Let's start with a simple example, we'll add all our racers and the score they got in the first race:
 
 {{< clients-example set="ss_tutorial" step="zadd" description="Foundational: Add members to a sorted set with their scores (creates new members or updates existing ones)" prereq="true" >}}
@@ -70,9 +74,9 @@ Implementation note: Sorted sets are implemented via a
 dual-ported data structure containing both a skip list and a hash table, so
 every time we add an element Redis performs an O(log(N)) operation. That's
 good, so when we ask for sorted elements, Redis does not have to do any work at
-all, it's already sorted. Note that the [`ZRANGE`](/content/commands/zrange.md) order is low to high, while the [`ZREVRANGE`](/content/commands/zrevrange.md) order is high to low:
+all, it's already sorted. Note that the [`ZRANGE`](/content/commands/zrange.md) order is low to high, while adding the `REV` argument makes the order high to low:
 
-{{< clients-example set="ss_tutorial" step="zrange" description="Retrieve members in ascending or descending order using ZRANGE and ZREVRANGE (no sorting needed, already ordered)" buildsUpon="zadd" needs_prereq="true" >}}
+{{< clients-example set="ss_tutorial" step="zrange" description="Retrieve members in ascending or descending order using ZRANGE and ZRANGE with REV (no sorting needed, already ordered)" buildsUpon="zadd" needs_prereq="true" >}}
 > ZRANGE racer_scores 0 -1
 1) "Ford"
 2) "Sam-Bodden"
@@ -80,7 +84,7 @@ all, it's already sorted. Note that the [`ZRANGE`](/content/commands/zrange.md) 
 4) "Royce"
 5) "Castilla"
 6) "Prickett"
-> ZREVRANGE racer_scores 0 -1
+> ZRANGE racer_scores 0 -1 REV
 1) "Prickett"
 2) "Castilla"
 3) "Royce"
@@ -114,10 +118,10 @@ It is possible to return scores as well, using the `WITHSCORES` argument:
 
 Sorted sets are more powerful than this. They can operate on ranges.
 Let's get all the racers with 10 or fewer points. We
-use the [`ZRANGEBYSCORE`](/content/commands/zrangebyscore.md) command to do it:
+use the [`ZRANGE`](/content/commands/zrange.md) command with the `BYSCORE` argument to do it:
 
-{{< clients-example set="ss_tutorial" step="zrangebyscore" description="Query by score range: Retrieve members within a score range using ZRANGEBYSCORE when you need to filter by numeric values" difficulty="intermediate" buildsUpon="zadd" needs_prereq="true" >}}
-> ZRANGEBYSCORE racer_scores -inf 10
+{{< clients-example set="ss_tutorial" step="zrangebyscore" description="Query by score range: Retrieve members within a score range using ZRANGE with BYSCORE when you need to filter by numeric values" difficulty="intermediate" buildsUpon="zadd" needs_prereq="true" >}}
+> ZRANGE racer_scores -inf 10 BYSCORE
 1) "Ford"
 2) "Sam-Bodden"
 3) "Norem"
@@ -163,6 +167,65 @@ the elements sorted in a descending way.
 (integer) 2
 {{< /clients-example >}}
 
+## Move members between sorted sets
+
+Starting with Redis 8.12, use [`ZMOVE`](/content/commands/zmove.md) to atomically
+move members between sorted sets while preserving their scores:
+
+- `MIN` or `MAX` moves the lowest-scoring or highest-scoring members. Add
+  `COUNT count` to move more than one; without it, one member is moved.
+- `BYSCORE score-min score-max` moves a score range. Add `COUNT count` to cap
+  the batch size; without it, all matching members are moved.
+
+Use [`ZMOVEMEMBER`](/content/commands/zmovemember.md) with a counted
+`MEMBERS num-members member [member ...]` block to move named members. You can
+place an `NX` or `XX` destination-membership condition before or after that
+block. Use [`BZMOVE`](/content/commands/bzmove.md) to wait for lowest-scoring or
+highest-scoring members to become available.
+
+For example, a consumer can claim up to 500 bookmarks updated before a cutoff
+while writers continue updating the source:
+
+{{< clients-example set="ss_tutorial" step="zmove" lang_filter="Python,Node.js,Go,PHP,Java-Sync,C#-Sync (SE.Redis)" description="Move a score range: Use ZMOVE with BYSCORE to atomically claim a batch of members from one sorted set into another when you need to process them without losing concurrent updates" difficulty="intermediate" buildsUpon="zadd" >}}
+> DEL bookmarks:{user:42} batch:{user:42}:001
+(integer) 0
+> ZADD bookmarks:{user:42} 1699990000 page:1 1699995000 page:2 1700000500 page:3
+(integer) 3
+> ZMOVE bookmarks:{user:42} batch:{user:42}:001 BYSCORE -inf (1700000000 COUNT 500
+1) 1) "page:1"
+   2) "1699990000"
+2) 1) "page:2"
+   2) "1699995000"
+> ZRANGE bookmarks:{user:42} 0 -1 WITHSCORES
+1) "page:3"
+2) "1700000500"
+> ZRANGE batch:{user:42}:001 0 -1 WITHSCORES
+1) "page:1"
+2) "1699990000"
+3) "page:2"
+4) "1699995000"
+{{< /clients-example >}}
+
+> [!NOTE]
+> The C# example uses `SortedSetMoveByScore` from `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. This method is experimental (diagnostic `SER011`) and might change. It uses `Exclude.Stop` where the command uses `(`.
+
+The `(` makes the cutoff exclusive. Members are selected in ascending score
+order, with lexicographical ordering for ties. All three move commands return
+an array of member/score pairs, nested even for a single member, or null if
+nothing moves. When specified, `COUNT` must be a positive integer.
+
+Give each batch a separate destination key. Process and persist its members,
+then delete the batch key after success. A later update to a source member
+remains in the source when the batch key is deleted. The move does not provide
+acknowledgments, automatic retries, or snapshots of values stored under other
+keys; your application must recover unfinished batches.
+
+A moved member's source score overwrites its score if it already exists in the
+destination, unless you use a `ZMOVEMEMBER` condition to skip it. Other
+destination members are retained. In Redis Open Source Cluster, both keys must
+share a hash slot; the shared `{user:42}` hash tag in this example provides
+that placement.
+
 ## Lexicographical scores
 
 In version Redis 2.8, a new feature was introduced that allows
@@ -171,13 +234,13 @@ inserted with the same identical score (elements are compared with the C
 `memcmp` function, so it is guaranteed that there is no collation, and every
 Redis instance will reply with the same output).
 
-The main commands to operate with lexicographical ranges are [`ZRANGEBYLEX`](/content/commands/zrangebylex.md),
-[`ZREVRANGEBYLEX`](/content/commands/zrevrangebylex.md), [`ZREMRANGEBYLEX`](/content/commands/zremrangebylex.md) and [`ZLEXCOUNT`](/content/commands/zlexcount.md).
+The main commands to operate with lexicographical ranges are [`ZRANGE`](/content/commands/zrange.md) with the `BYLEX` argument (add `REV` for reverse order),
+[`ZREMRANGEBYLEX`](/content/commands/zremrangebylex.md) and [`ZLEXCOUNT`](/content/commands/zlexcount.md).
 
 For example, let's add again our list of famous racers, but this time
-using a score of zero for all the elements. We'll see that because of the sorted sets ordering rules, they are already sorted lexicographically. Using [`ZRANGEBYLEX`](/content/commands/zrangebylex.md) we can ask for lexicographical ranges:
+using a score of zero for all the elements. We'll see that because of the sorted sets ordering rules, they are already sorted lexicographically. Using [`ZRANGE`](/content/commands/zrange.md) with `BYLEX` we can ask for lexicographical ranges:
 
-{{< clients-example set="ss_tutorial" step="zadd_lex" description="Lexicographical queries: Add members with identical scores and use ZRANGEBYLEX to query by string range (enables generic indexing)" difficulty="intermediate" buildsUpon="zadd" >}}
+{{< clients-example set="ss_tutorial" step="zadd_lex" description="Lexicographical queries: Add members with identical scores and use ZRANGE with BYLEX to query by string range (enables generic indexing)" difficulty="intermediate" buildsUpon="zadd" >}}
 > ZADD racer_scores 0 "Norem" 0 "Sam-Bodden" 0 "Royce" 0 "Castilla" 0 "Prickett" 0 "Ford"
 (integer) 3
 > ZRANGE racer_scores 0 -1
@@ -187,7 +250,7 @@ using a score of zero for all the elements. We'll see that because of the sorted
 4) "Prickett"
 5) "Royce"
 6) "Sam-Bodden"
-> ZRANGEBYLEX racer_scores [A [L
+> ZRANGE racer_scores [A [L BYLEX
 1) "Castilla"
 2) "Ford"
 {{< /clients-example >}}
@@ -219,8 +282,6 @@ The typical application is a Facebook game where you combine the ability to
 take users sorted by their high score, plus the get-rank operation, in order
 to show the top-N users, and the user rank in the leader board (e.g., "you are
 the #4932 best score here").
-
-## Examples
 
 * There are two ways we can use a sorted set to represent a leaderboard. If we know a racer's new score, we can update it directly via the [`ZADD`](/content/commands/zadd.md) command. However, if we want to add points to an existing score, we can use the [`ZINCRBY`](/content/commands/zincrby.md) command.
 {{< clients-example set="ss_tutorial" step="leaderboard" description="Practical pattern: Use ZADD to set scores and ZINCRBY to increment them when you need to update leaderboards with atomic operations" difficulty="intermediate" buildsUpon="zadd" >}}

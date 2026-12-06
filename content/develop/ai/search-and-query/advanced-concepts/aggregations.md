@@ -39,7 +39,7 @@ The pipeline is dynamic and re-entrant, and every operation can be repeated. For
 
 Figure 1: Aggregation Pipeline Example
 
-<img src="../../img/pipeline.png">
+<img src="../../img/pipeline.png" alt="Aggregation pipeline flow: Filter, Group, Apply, Sort, Apply, with a Reduce step attached to Group">
 
 ## Aggregate request format
 
@@ -244,7 +244,7 @@ REDUCE SUM 1 {property}
 
 **Description**
 
-Return the sum of all numeric values of a given property in a group. Non-numeric values in the group are counted as 0.
+Returns the sum of values that are numeric or can be converted to numbers. Missing and nonnumeric values are ignored. If no values in the group can be converted to numbers, returns `NaN`.
 
 #### MIN
 
@@ -280,7 +280,7 @@ REDUCE AVG 1 {property}
 
 **Description**
 
-Return the average value of a numeric property. This is equivalent to reducing by sum and count, and later, applying the ratio of them as an APPLY step.
+Returns the average of values that are numeric or can be converted to numbers. Missing and nonnumeric values are ignored and excluded from the count. If no values can be converted to numbers, returns `NaN`.
 
 #### STDDEV
 
@@ -377,7 +377,7 @@ Collect documents within each group as an array of key-value maps, projecting ei
 - Fields missing from a document are omitted from that entry (sparse output, with no NULL placeholders).
 - `DISTINCT` (optional) deduplicates entries with identical projected fields, keeping the best representative according to the sort keys. When `DISTINCT` is omitted, all documents are retained including duplicates.
 - `SORTBY` (optional) sorts documents within each group by one or more fields with `ASC`/`DESC`.
-- `LIMIT` (optional) limits the number of documents returned per group.
+- `LIMIT` (optional) limits the number of documents returned per group. Neither `offset` nor `count` can exceed [`search-max-aggregate-results`](/content/develop/ai/search-and-query/administration/configuration.md#search-max-aggregate-results). A larger value returns the error `LIMIT offset exceeds maximum of <N>` or `LIMIT count exceeds maximum of <N>`.
 
 Each collected entry is returned as a key-value map (matching the standard `FT.AGGREGATE` result format). The `COLLECT` output is an array of such maps nested under the alias. For example:
 

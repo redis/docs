@@ -13,7 +13,8 @@
         </h1>
 
         {{ with .Params.description }}<p class="text-lg -mt-2 mb-2">{{ . | markdownify }}</p>{{ end }}
-        {{ if .Params.categories }}
+        {{/* No category badges on dark-theme pages (Redis Iris and Redis Ultra) */}}
+        {{ if and .Params.categories (not (partial "has-dark-theme.html" .)) }}
 <div class="post-categories" style="display: table;">
   <table style="border-collapse: separate; border-spacing: 0; background-color: #ffffff;">
     <thead>

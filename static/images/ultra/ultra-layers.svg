@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="86 0 720 540" width="720" height="540" fill="none" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">The Redis Ultra platform</title>
+  <desc id="d">Redis for the cache, Redis Terra for the primary database, and Redis Iris for agent context all run on Redis Ultra. Your apps and agents use Redis and Redis Terra directly through the Redis APIs, and Redis Iris through the Iris APIs.</desc>
+
+  <!-- Card, matching the Iris diagram. The empty band at the bottom holds the card's link cue. -->
+  <rect x="86.5" y="0.5" width="719" height="539" rx="11" fill="#0D212C"/>
+  <rect x="86.5" y="0.5" width="719" height="539" rx="11" stroke="#163341" stroke-width="1.16"/>
+
+  <!-- From your apps and agents to each product -->
+  <g stroke="#3d5866" stroke-width="1.4" stroke-dasharray="5 4">
+    <line x1="446" y1="49" x2="246" y2="187.5"/>
+    <line x1="446" y1="49" x2="446" y2="187.5"/>
+    <line x1="446" y1="49" x2="646" y2="187.5"/>
+  </g>
+
+  <!-- Redis Ultra: the platform -->
+  <g stroke="#3d5866" stroke-width="1.4" stroke-linejoin="round">
+    <polygon points="116,245 446,410 446,432 116,267" fill="#0A1C25"/>
+    <polygon points="446,410 776,245 776,267 446,432" fill="#08161D"/>
+    <polygon points="446,80 776,245 446,410 116,245" fill="#163341"/>
+  </g>
+  <text x="446" y="352" fill="#ffffff" font-size="20" font-weight="700" text-anchor="middle" letter-spacing=".5">REDIS ULTRA</text>
+
+  <!-- Redis: the cache -->
+  <g stroke="#FF4438" stroke-width="1.2" stroke-linejoin="round">
+    <polygon points="151,235 246,282.5 246,294.5 151,247" fill="#3A2227"/>
+    <polygon points="246,282.5 341,235 341,247 246,294.5" fill="#2C1A1E"/>
+    <polygon points="246,187.5 341,235 246,282.5 151,235" fill="#89302E"/>
+  </g>
+  <text x="246" y="236" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">REDIS</text>
+  <text x="246" y="254" fill="#f3d3d0" font-size="13" text-anchor="middle">Cache</text>
+
+  <!-- Redis Terra: the primary database -->
+  <g stroke="#FF4438" stroke-width="1.2" stroke-linejoin="round">
+    <polygon points="351,235 446,282.5 446,294.5 351,247" fill="#3A2227"/>
+    <polygon points="446,282.5 541,235 541,247 446,294.5" fill="#2C1A1E"/>
+    <polygon points="446,187.5 541,235 446,282.5 351,235" fill="#89302E"/>
+  </g>
+  <text x="446" y="236" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">REDIS TERRA</text>
+  <text x="446" y="254" fill="#f3d3d0" font-size="13" text-anchor="middle">Primary database</text>
+
+  <!-- Redis Iris: agent context -->
+  <g stroke="#FF4438" stroke-width="1.2" stroke-linejoin="round">
+    <polygon points="551,235 646,282.5 646,294.5 551,247" fill="#3A2227"/>
+    <polygon points="646,282.5 741,235 741,247 646,294.5" fill="#2C1A1E"/>
+    <polygon points="646,187.5 741,235 646,282.5 551,235" fill="#89302E"/>
+  </g>
+  <text x="646" y="236" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">REDIS IRIS</text>
+  <text x="646" y="254" fill="#f3d3d0" font-size="13" text-anchor="middle">Agent context</text>
+
+  <!-- Your apps and agents -->
+  <ellipse cx="446" cy="36" rx="32" ry="13" fill="#0A1C25" stroke="#8A99A0" stroke-width="1.2"/>
+  <ellipse cx="446" cy="28" rx="32" ry="13" fill="#163341" stroke="#d8e3e8" stroke-width="1.2"/>
+
+  <!-- Tags, in the Iris diagram's style -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" letter-spacing=".5">
+    <rect x="490" y="16" width="190" height="27" rx="4" fill="#0D212C" stroke="#8A99A0"/>
+    <text x="585" y="34" fill="#d8e3e8" text-anchor="middle">YOUR APPS AND AGENTS</text>
+    <rect x="228" y="106" width="104" height="27" rx="4" fill="#0D212C" stroke="#8A99A0"/>
+    <text x="280" y="124" fill="#d8e3e8" text-anchor="middle">REDIS APIS</text>
+    <rect x="560" y="106" width="96" height="27" rx="4" fill="#0D212C" stroke="#8A99A0"/>
+    <text x="608" y="124" fill="#d8e3e8" text-anchor="middle">IRIS APIS</text>
+  </g>
+</svg>
