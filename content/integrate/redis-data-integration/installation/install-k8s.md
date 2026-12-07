@@ -20,6 +20,10 @@ This guide explains how to use the RDI [Helm chart](https://helm.sh/docs/topics/
 to install on [Kubernetes](https://kubernetes.io/) (K8s). You can also
 [Install RDI on VMs](/content/integrate/redis-data-integration/installation/install-vm.md).
 
+For a deployment across two sites, see
+[Disaster recovery (DR)](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md).
+Such a deployment requires an external lease for leader election.
+
 The installation creates the following K8s objects:
 
 -   A K8s [namespace](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/) named `rdi`.
@@ -374,13 +378,12 @@ To verify the status of the K8s deployment, run the following command:
 helm list -n rdi
 ```
 
-The output looks like the following. Check that the `rdi` release is listed.
-With RDI 1.8.0 or later, check that the `default` release is also listed.
+The output looks like the following. Check that the `rdi` release is listed. A fresh
+RDI 2.2.0 installation does not create a `default` pipeline until you deploy one.
 
 ```
 NAME   	NAMESPACE	REVISION	UPDATED         STATUS  	CHART         	APP VERSION
-default	rdi      	1       	2025-05-08 ... 	deployed	pipeline-0.1.0	<tag>
-rdi    	rdi      	3       	2025-05-08 ...	deployed	rdi-1.0.0      	
+rdi    	rdi      	3       	2025-05-08 ...	deployed	rdi-2.2.0
 ```
 
 Also, check that all pods have `Running` status:
@@ -444,19 +447,26 @@ for full details on how to connect to RDI and deploy pipelines.
 
 ## Uninstall RDI
 
+For a disaster recovery setup, follow
+[Uninstall a DR setup](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#uninstall-a-dr-setup)
+to choose the correct order for removing instances.
+
 If you want to remove your RDI K8s installation, first run
 the following commands. (If you installed RDI into a custom namespace then
 replace `rdi` with the name of your namespace.)
 
 ```bash
-kubectl delete pipeline default -n rdi
+kubectl delete pipelines --all -n rdi
+kubectl delete replication replication -n rdi --ignore-not-found=true
 helm uninstall rdi -n rdi
 kubectl delete namespace rdi
 ```
 
-> [!NOTE]
-> The line `kubectl delete pipeline default -n rdi` is only needed for RDI 1.8.0 or above.
+The first two commands delete your pipelines and the `Replication` resource while the RDI operator
+is still running. Wait for both commands to complete before running `helm uninstall`, so the operator
+can finish the cleanup.
 
-If you also want to delete the keys from your RDI database, connect to it with
-[`redis-cli`](/content/develop/tools/cli.md) and run a
-[`FLUSHALL`](/content/commands/flushall.md) command.
+To remove any data left in the RDI database after uninstalling all RDI instances, connect to it
+with [`redis-cli`](/content/develop/tools/cli.md) and run
+[`FLUSHALL`](/content/commands/flushall.md). This deletes all data in the database. Do not run
+it if another RDI instance still uses the database.

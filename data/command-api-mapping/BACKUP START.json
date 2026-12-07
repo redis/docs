@@ -1,0 +1,40 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "backup_start(**kwargs)",
+        "params": [],
+        "returns": {
+          "type": "bytes | str",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "backupStart()",
+        "params": [],
+        "returns": {
+          "type": "SimpleStringReply<'OK'>",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "BackupStart(ctx context.Context) *StatusCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          }
+        ],
+        "returns": {
+          "type": "*StatusCmd",
+          "description": ""
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "api_calls": {
+    "redis_py": [
+      {
+        "signature": "backup_list(**kwargs)",
+        "params": [],
+        "returns": {
+          "type": "list[bytes | str]",
+          "description": ""
+        }
+      }
+    ],
+    "node_redis": [
+      {
+        "signature": "backupList()",
+        "params": [],
+        "returns": {
+          "type": "ArrayReply<BlobStringReply>",
+          "description": ""
+        }
+      }
+    ],
+    "go-redis": [
+      {
+        "signature": "BackupList(ctx context.Context) *StringSliceCmd",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "context.Context",
+            "description": "Context"
+          }
+        ],
+        "returns": {
+          "type": "*StringSliceCmd",
+          "description": ""
+        }
+      }
+    ]
+  }
+}

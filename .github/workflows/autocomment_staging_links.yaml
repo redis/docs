@@ -25,6 +25,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BRANCH_NAME: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
@@ -105,6 +106,16 @@ jobs:
                 | uniq)
           fi
 
+          # The pages that the bar on a staging page can go through, one after the
+          # other (see the comment's text further down). The bar's list leaves out
+          # the pages of older versions, so they are left out here too.
+          WALK_PAGES=$(printf "%s\n" "${CHANGED_MD_FILES}" \
+            | awk -v prefix="https://redis.io/docs/staging/$BRANCH_NAME/" '
+                index($0, prefix) == 1 {
+                  page = substr($0, length(prefix) + 1)
+                  if (page !~ "^(operate/kubernetes|operate/rs|integrate/redis-data-integration|develop/ai/redisvl)/[^/]*[0-9-]/") print
+                }')
+
           CHANGED_MD_FILES=$(printf "%s\n" "${CHANGED_MD_FILES}" \
             | xargs \
             | sed 's/ /<br>/g')
@@ -130,14 +141,36 @@ jobs:
 
           COMMENT="Staging links:<br> $CHANGED_MD_FILES"
 
+          # One link is enough when the bar on the branch's staging pages can take
+          # a reviewer from one changed page to the next (static/js/staging-diff.js).
+          # It can when the branch has the script that lists its changed pages for
+          # the build. A branch that hasn't taken that script from main yet keeps
+          # the plain list, and so does a pull request with fewer than two pages
+          # to go through.
+          if [[ $(printf '%s\n' "$WALK_PAGES" | grep -c .) -ge 2 ]]
+          then
+            HAS_PAGE_LIST=$(curl -Ls -o /dev/null -w '%{http_code}' \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/build/staging_changed_pages.py?ref=${HEAD_SHA}")
+            if [[ "$HAS_PAGE_LIST" == "200" ]]
+            then
+              FIRST_PAGE=$(printf '%s\n' "$WALK_PAGES" | head -n 1)
+              # The blank lines make GitHub turn the addresses in the folded list into links.
+              COMMENT=$(printf '%s\n\n%s\n\n%s\n\n%s' \
+                "Staging links:<br> [Review the changed pages]($FIRST_PAGE)<br>The link opens the first page. Use the bar at the bottom of the page to go to the next one." \
+                "<details><summary>All changed pages</summary>" \
+                "$CHANGED_MD_FILES" \
+                "</details>")
+            fi
+          fi
+
           printf '%s %s\n' 'Writing comment: ' "$COMMENT"
 
           generate_post_data()
           {
-            cat <<EOF
-          {
-            "body": "$COMMENT"
-          EOF
+            jq -n --arg body "$COMMENT" '{body: $body}'
           }
 
           if [[ -n "$EXISTING_COMMENT_ID" ]]

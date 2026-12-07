@@ -5,7 +5,7 @@ categories:
 - docs
 - operate
 - iris
-description: Operate Redis Agent Memory with backups, secret rotation, updates, FIPS posture, and network policy.
+description: Operate Redis Agent Memory in the redis-iris suite with backups, secret rotation, updates, and network policy.
 linkTitle: Operations
 weight: 90
 hideListLinks: true
@@ -32,9 +32,11 @@ aliases:
 
 ## Secret rotation
 
-Rotate Redis Agent Memory agent keys through the Identity Service API:
+Use the [Identity Service port-forward and control token](/content/operate/iris/agent-memory/self-managed/deploy.md#6-mint-an-agent-key)
+from the deployment procedure to rotate agent keys:
 
 ```bash
+IDS_URL=http://localhost:9200
 curl -sS -X POST "$IDS_URL/v1/api-keys/<key-id>/rotate?graceSeconds=3600" \
   -H "Authorization: Bearer $IDS_CONTROL_TOKEN"
 ```
@@ -50,194 +52,112 @@ which defaults to 3600 and has a chart maximum of 604800
 ends its grace period early. For the full request and response, see
 [API examples](/content/operate/iris/agent-memory/self-managed/api-examples.md#identity-service-api-examples).
 
-Rotate the Control Plane admin token by updating `redis-agent-memory-controlplane-admin-token`.
-The Control Plane reads the token on use, so changing the token value does not
-require a Control Plane redeploy.
+The suite generates Memory's credentials as these Secrets:
+
+| Secret | Key | Used by |
+| --- | --- | --- |
+| `iris-memory-admin-token` | `token` | The Control Plane admin API |
+| `iris-memory-dataplane-credential` | `memory-dp` | The Data Plane and the Identity Service |
+| `iris-memory-internal-token` | `memory` | The Control Plane and the Identity Service, for grant validation |
+
+To rotate one, change its Secret in place. Memory and the Identity Service read the mounted file on
+each request, so the old value stops working once the kubelet syncs the volume, in about a minute,
+with no restart. For example, rotate the admin token:
 
 ```bash
-kubectl -n <namespace-name> create secret generic redis-agent-memory-controlplane-admin-token \
+kubectl -n <namespace-name> create secret generic iris-memory-admin-token \
   --from-literal=token='<new-admin-token>' \
   --dry-run=client \
   -o yaml | kubectl apply -f -
 ```
 
-Rotate the Redis Agent Memory license by updating the license Secret and changing
-`license.existingSecretChecksum` so Helm rolls the Data Plane, worker, and
-Control Plane pods.
-Redis Agent Memory reads and validates the license file during process startup; updating only
-the Secret data is not sufficient.
+`helm upgrade` and `helm rollback` never restore an old value. See
+[Credentials](/content/operate/iris/self-managed/_index.md#credentials).
+
+Rotate the license by updating the suite license Secret, named by `global.iris.license.existingSecret` (default `iris-license`) with the key in `global.iris.license.secretKey` (default `license.key`).
+Redis Agent Memory reads and validates the license file during process startup, so restart its
+Deployments afterward:
 
 ```bash
-kubectl -n <namespace-name> create secret generic ram-license \
-  --from-file=license=./license \
+kubectl -n <namespace-name> create secret generic iris-license \
+  --from-file=license.key=./license \
   --dry-run=client \
   -o yaml | kubectl apply -f -
+
+kubectl -n <namespace-name> rollout restart \
+  deployment/redis-agent-memory deployment/redis-agent-memory-worker deployment/redis-agent-memory-controlplane
 ```
 
-Calculate the new SHA-256 checksum. This value is used by Helm values to roll
-pods after the license Secret changes; it is not used to validate Secret
-integrity.
-
-{{< multitabs id="agent-memory-license-secret-checksum"
-tab1="Linux"
-tab2="macOS" >}}
-
-```bash
-LICENSE_CHECKSUM="$(sha256sum ./license | awk '{print $1}')"
-```
-
--tab-sep-
-
-```bash
-LICENSE_CHECKSUM="$(shasum -a 256 ./license | awk '{print $1}')"
-```
-
-{{< /multitabs >}}
-
-```yaml
-license:
-  existingSecret: ram-license
-  existingSecretChecksum: "<new-license-checksum>"
-```
-
-Apply the updated values and verify the workloads rolled:
-
-```bash
-helm upgrade redis-agent-memory redis-ai/redis-agent-memory \
-  --version <chart-version> \
-  --namespace <namespace-name> \
-  -f ram-values.yaml
-
-kubectl -n <namespace-name> rollout status deploy/redis-agent-memory
-kubectl -n <namespace-name> rollout status deploy/redis-agent-memory-worker
-kubectl -n <namespace-name> rollout status deploy/redis-agent-memory-controlplane
-```
-
-For immutable license Secrets, create a new Secret name instead, then update
-both `license.existingSecret` and `license.existingSecretChecksum`.
-
-Config that the chart renders from your values rolls the pods on its own when
-you run `helm upgrade`. If you bring your own config Secrets, rotate the shared
-Data Plane config by updating the config Secret and changing
-`config.existingSecretChecksum`, and rotate the Control Plane config by updating
-the config Secret and changing `controlplane.config.existingSecretChecksum`.
-
-If you change an overlay Secret (`secrets.*`) in place, restart the
-deployments, because the chart does not track the Secret contents:
-
-```bash
-kubectl -n <namespace-name> rollout restart deployment
-```
+If you change the overlay Secret (`memory.secrets.secretName`) in place, restart the same
+Deployments, because the chart does not track the Secret contents.
 
 ## Updates
 
-For every update:
-
-1. Update chart version and image tags.
-2. Recalculate Secret checksums for changed files.
-3. Run `helm upgrade`.
-4. Verify pod rollout and health endpoints.
-
-Example:
+Agent Memory upgrades with the rest of the suite. Follow
+[Upgrade](/content/operate/iris/self-managed/operations.md#upgrade), then verify the Memory
+Deployments:
 
 ```bash
-helm upgrade redis-agent-memory redis-ai/redis-agent-memory \
-  --version <chart-version> \
-  --namespace <namespace-name> \
-  -f ram-values.yaml
+kubectl -n <namespace-name> rollout status deployment/redis-agent-memory
+kubectl -n <namespace-name> rollout status deployment/redis-agent-memory-worker
+kubectl -n <namespace-name> rollout status deployment/redis-agent-memory-controlplane
 ```
 
-On small clusters, avoid `--atomic` unless the timeout and capacity are known to
-be sufficient.
+To move from a standalone `redis-agent-memory` release or a preview chart, see
+[Move from a preview or standalone install](/content/operate/iris/self-managed/_index.md#move-from-a-preview-or-standalone-install).
 
-## Chart tests
+## Collect and inspect audit records
 
-The chart can render optional `helm test` resources when `tests.enabled=true`.
+Requires self-managed Redis Iris 1.1 or later.
 
-Enable and run the basic chart test:
+Use the production logging profile to emit structured records to the container logs. Configure your collector to select logger `audit` or names ending in `.audit`. Collect records from Agent Memory and the Identity Service. Use `audit_product: memory` to find Memory events.
 
-```bash
-helm upgrade --install redis-agent-memory redis-ai/redis-agent-memory \
-  --version <chart-version> \
-  --namespace <namespace-name> \
-  -f ram-values.yaml \
-  --set tests.enabled=true
+Retain the JSON records in storage with access controls and monitor the collector for output failures, retries, buffer growth, and low disk space. Audit records bypass log sampling and use best-effort delivery. A service crash or collector failure can lose or repeat a record.
 
-helm test redis-agent-memory --namespace <namespace-name>
-```
+Use `subject` and `user_id` to identify the authenticated actor. Use `store_id`, `resource_id`, and `owner_id` to identify the affected data when those fields are available. The `result` field is `allowed`, `denied`, or `failed`. An allowed mutation confirms persistence, while an allowed authorization event confirms the access check.
 
-To run the API smoke test, also provide a configured store ID:
+Coverage includes authentication and authorization results, store and namespace changes, long-term memory writes, and document ingestion transitions. The following actions cover session and Summary View changes, expiry refresh, and authentication.
 
-```bash
-helm upgrade --install redis-agent-memory redis-ai/redis-agent-memory \
-  --version <chart-version> \
-  --namespace <namespace-name> \
-  -f ram-values.yaml \
-  --set tests.enabled=true \
-  --set tests.smoke.enabled=true \
-  --set tests.smoke.storeId=<store-id>
+| Actions | What they record |
+| --- | --- |
+| `session.create`, `session.event.create`, `session.delete`, `session.event.delete`, `session.events.delete`, `session.summary.update`, `session.property.update` | Committed session changes. Single-event operations can carry an `event_id`. |
+| `summary_view.create`, `summary_view.update`, `summary_view.delete.begin`, `summary_view.delete` | Definition changes and deletion progress. |
+| `summary_view.refresh.accept`, `summary_view.refresh.complete` | A newly accepted manual refresh or a committed result. |
+| `summary_view.refresh.request` | A worker failed to prepare a refresh after accepting its target. |
+| `maintenance.retry` | A confirmed change to which recovery attempt may run. Replaying a pending attempt adds no second mutation event. |
+| `memory.ttl.refresh` | The outcome of an opted-in REST or Model Context Protocol (MCP) retrieval that reached expiry refresh. The event applies to the store and omits memory IDs, owner IDs, and payloads. `allowed` can mean no expiry changed. |
+| `authenticate_delegated_user`, `authenticate_oidc`, `introspect_api_key`, `token.exchange` | Authentication and token exchange outcomes with verified identities and bounded reasons. |
 
-helm test redis-agent-memory --namespace <namespace-name> --logs
-```
+The token exchange endpoint emits one audit record for each well-formed request that reaches it, including requests it rate-limits.
 
-Use the smoke test only for auth-disabled Data Plane deployments or for
-environments where the in-cluster test path is allowed.
+Use request logs and metrics for routine reads. For write retries, use the operation's idempotency contract. A confirmed mutation can have a follow-up failure event if later work failed.
 
-## FIPS-oriented posture
+## Recover pending Summary View cleanup
 
-The chart supports an opt-in FIPS-oriented posture for regulated environments:
+Requires self-managed Redis Iris 1.1 or later.
 
-```yaml
-security:
-  profile: fips
-```
+If the content database is unreachable during store deletion, the control plane records pending cleanup in metadata Redis before it removes the store. Give the control plane read and write access to the `iris:memory:store-cleanup` hash. The hash uses your configured metadata namespace as its prefix. If the control plane cannot record pending cleanup, deletion fails and retains the store metadata.
 
-You can also apply the bundled FIPS values overlay with the normal values file.
-Download the chart to get `values-fips.yaml` from the chart root:
+1. Restore access to the content database.
+1. If the store is still present, retry deletion through the control plane. A successful cleanup completes its pending record.
+1. If the store is gone and the record has no `completed_at` value, contact Redis support for cleanup of the deleted store. Provide the recorded store and database IDs. Keep database credentials in your secret store.
 
-```bash
-helm pull redis-ai/redis-agent-memory --version 0.7.0 --untar
+## Investigate partial bulk writes
 
-helm upgrade --install redis-agent-memory redis-ai/redis-agent-memory \
-  --version <chart-version> \
-  --namespace <namespace-name> \
-  -f ram-values.yaml \
-  -f redis-agent-memory/values-fips.yaml
-```
+Requires self-managed Redis Iris 1.1 or later.
 
-When enabled, the chart sets `GODEBUG=fips140=on` on the Data Plane, worker,
-Control Plane, and Identity Service pods and enables FIPS-oriented runtime
-checks. The Identity Service also gets `IDS_SECURITY_PROFILE`.
+If bulk creation returns HTTP `201`, inspect the per-record `errors` before retrying. In the worker log, find the warning `partial failures in bulk create`. Use its `api_request_id` to find the matching Data Plane log entries. Check the failure stage to distinguish placement, admission, and persistence problems. The summary gives the created, failed, and omitted counts when the service caps individual warnings.
 
-This is not a formal FIPS 140 compliance or validation claim. Treat it as a
-deployment posture and guardrail that must still be reviewed against the
-customer's compliance boundary.
+## Release tests
 
-When the posture is active, the Data Plane and worker reject config that:
+`helm test iris` creates a temporary store, mints a scoped agent key, calls the Data Plane with it,
+and then removes what it created. See [Verify the deployment](/content/operate/iris/agent-memory/self-managed/deploy.md#4-verify-the-deployment).
 
-- enables `skip_verify` on outbound HTTP clients; or
-- uses non-`rediss://` URLs for Redis connections covered by the posture.
+## FIPS
 
-The Control Plane runs under the same posture and rejects non-`rediss://`
-`metadata.urls` or `databases."1".urls`.
-
-The Redis Agent Memory API listener itself speaks HTTP inside the cluster. Edge TLS termination
-is owned by the hosting environment, such as ingress, service mesh, or external
-load balancer. Outbound TLS to Redis, embedding providers, LLM providers, and
-worker callback endpoints is configured through Redis Agent Memory config and is covered by the
-posture checks.
-
-Verify the runtime posture with:
-
-```bash
-kubectl -n <namespace-name> get deploy redis-agent-memory \
-  -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="GODEBUG")].value}'
-
-kubectl -n <namespace-name> logs deploy/redis-agent-memory | grep -i 'FIPS security profile'
-```
-
-Use the chart-generated Deployment to enable the FIPS-oriented posture. Do not
-override the container command to configure it.
+The suite chart `1.0.0` doesn't support the Federal Information Processing Standards (FIPS)
+profile. `global.security.profile: fips` fails the install. See
+[Not supported in this release](/content/operate/iris/self-managed/_index.md#not-supported-in-this-release).
 
 ## Network policy
 
@@ -245,31 +165,28 @@ For auth-disabled Data Plane deployments, restrict access to trusted callers.
 For agent-key deployments behind a gateway, prevent direct bypass paths unless
 the direct caller also has a valid Redis Agent Memory credential.
 
-The chart includes `networkpolicy.reference.yaml` at the chart root as a
-reference manifest. Get it with
-`helm pull redis-ai/redis-agent-memory --version 0.7.0 --untar`. It is not templated because allowed callers are
-environment-specific.
+The Agent Memory chart inside the suite package includes `networkpolicy.reference.yaml` as a
+reference manifest. It is not templated, because allowed callers are environment-specific. Get it
+from the suite package:
+
+```bash
+helm pull redis-ai/redis-iris --version 1.0.0 --untar
+tar -xzf redis-iris/charts/redis-agent-memory-1.0.0.tgz redis-agent-memory/networkpolicy.reference.yaml
+```
 
 Customize the placeholders before applying it:
 
-- `<namespace>`: namespace where Redis Agent Memory is installed.
-- `<release-name>`: Helm release name. This guide uses `redis-agent-memory`.
-  The release name also prefixes release-derived service and deployment names.
-  `nameOverride` and `fullnameOverride` change rendered resource names, but the
-  `app.kubernetes.io/instance` selector remains the Helm release name.
+- `<namespace>`, `<identity-service-namespace>`, and `<playbook-namespace>`: the suite's release namespace.
+- `<release-name>`, `<identity-service-release-name>`, and `<playbook-release-name>`: the suite's release name, `iris`.
 - `<caller-namespace>` and caller pod labels: ingress controller, service mesh
   gateway, application pod, or approved internal caller allowed to call Redis Agent Memory.
 
-The reference policy default-denies ingress to Redis Agent Memory chart pods, then allows TCP
+The reference policy default-denies ingress to Redis Agent Memory pods, then allows TCP
 traffic to server pods on port `9000` from approved callers and the worker
-Deployment. It also includes a Control Plane stanza for port `9100`, which
-always applies.
-
-The reference policy has no Identity Service stanza. Under default-deny, add
-rules that allow:
-
-- Data Plane to Identity Service on port `9200`, for agent-key checks.
-- Identity Service to Control Plane on port `9100`.
+Deployment. Its Control Plane stanza for port `9100` allows the Identity Service's grant
+validation and the Agent Playbooks control plane. It doesn't manage ingress for the Identity
+Service itself. Under default-deny, also allow Data Plane requests to `iris-identity-service` on
+port `9200`, and add egress rules when egress is restricted.
 
 Review the manifest against the customer's CNI,
 ingress path, and service mesh behavior before production use.

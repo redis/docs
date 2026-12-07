@@ -137,6 +137,19 @@ and 384 dimensions, as required by the `all-MiniLM-L6-v2` embedding model.
 {{< clients-example set="ruby_home_query_vec" step="create_index" lang_filter="Ruby" description="Foundational: Create a vector search index for hash documents with HNSW algorithm and L2 distance metric" difficulty="intermediate" >}}
 {{< /clients-example >}}
 
+### Compress vectors with SQ8
+
+From Redis 8.12, an `HNSW` field can store its vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, pass `compression: 'SQ8'` to `vector_field`. You can also pass `training_threshold:`.
+The training threshold is the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check this, so the server rejects other types when you create the index.
+
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="Ruby" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically
@@ -149,6 +162,33 @@ embedding that represents the `content` field, then pass the result through the
 
 {{< clients-example set="ruby_home_query_vec" step="add_data" lang_filter="Ruby" description="Foundational: Store hash documents with vector embeddings generated from text content" difficulty="beginner" >}}
 {{< /clients-example >}}
+
+### Bulk import with HIMPORT
+
+From Redis Open Source 8.10, you can also add the documents with the
+[`HIMPORT`](/content/commands/himport.md) command family. This creates the same
+hashes as `hset()`, but lets Redis store them as
+[compact hashes](/content/develop/data-types/hashes.md#compact-hashes), which use
+less memory when many keys share the same field names. Redis Search indexes
+these hashes in the same way.
+
+Declare the field names once with
+[`himport_prepare()`](/content/commands/himport-prepare.md), then create each
+document with [`himport_set()`](/content/commands/himport-set.md), passing only
+its values, in the same order as the field names. Use a
+[pipeline](/content/develop/clients/ruby/transpipe.md) to send all the
+imports in one round trip:
+
+{{< clients-example set="ruby_home_query_vec" step="himport_data" lang_filter="Ruby" description="Bulk ingestion: Import hash documents with vector embeddings as compact hashes using HIMPORT PREPARE and a pipeline of HIMPORT SET calls" difficulty="intermediate" buildsUpon="add_data" >}}
+{{< /clients-example >}}
+
+`himport_set()` replaces any existing key, so running this code after the
+`hset()` calls leaves you with the same three documents.
+
+> [!NOTE]
+> `HIMPORT` requires `redis-rb` v6.0.0 or later, and `redis-rb` marks its
+> support as experimental, so the API might change. Redis Cloud and
+> Redis Software don't support `HIMPORT`.
 
 ## Run a query
 
@@ -241,3 +281,5 @@ See
 [Vector search](/content/develop/ai/search-and-query/query/vector-search.md)
 for more information about the indexing options, distance metrics, and query format
 for vectors.
+
+{{< embed-md "iris-for-developers.md" >}}

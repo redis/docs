@@ -6,7 +6,7 @@ weight: 10
 alwaysopen: false
 categories: ["redis-di"]
 aliases:
-- /integrate/redis-data-integration/ingest/reference/cli/redis-di-set-secret/
+  - /integrate/redis-data-integration/ingest/reference/cli/redis-di-set-secret/
 ---
 
 Creates or updates a secret of a pipeline. Secrets hold the credentials and certificates that the
@@ -30,14 +30,15 @@ redis-di set-secret <key> [value] [flags]
 
 ## Options
 
-| Option             | Description                                                                       |
-| :----------------- | :-------------------------------------------------------------------------------- |
-| `-p`, `--pipeline` | Pipeline to target (default `default`).                                           |
-| `--db`             | Database the secret belongs to: a source name, or `target`.                       |
-| `--file`           | Read the secret value from the file at this path.                                 |
-| `--literal`        | Use this literal string as the secret value.                                      |
-| `--wait`           | Wait for the pipeline to reach the expected state (default `true`).               |
-| `--timeout`        | Maximum time to wait for the pipeline to reach the expected state (default `2m`). |
+| Option             | Description                                                                                                                                                                                                                  |
+| :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-p`, `--pipeline` | Pipeline to target (default `default`).                                                                                                                                                                                      |
+| `--db`             | Database the secret belongs to: a source name, or `target`.                                                                                                                                                                  |
+| `--type`           | Secret type, `simple` or `file`, for a key whose type is not fixed. `CACERT`, `CERT`, and `KEY` are always `file`, the other standard keys are always `simple`, and a generic key is `simple` unless you pass `--type file`. |
+| `--file`           | Read the secret value from the file at this path.                                                                                                                                                                            |
+| `--literal`        | Use this literal string as the secret value.                                                                                                                                                                                 |
+| `--wait`           | Wait for the pipeline to reach the expected state (default `true`).                                                                                                                                                          |
+| `--timeout`        | Maximum time to wait for the pipeline to reach the expected state (default `2m`).                                                                                                                                            |
 
 This command also accepts the
 [global options](/content/integrate/redis-data-integration/reference/cli/redis-di.md#global-options).
@@ -50,6 +51,12 @@ redis-di set-secret USERNAME --db mysql myuser
 
 # Value from a file (for example, a certificate)
 redis-di set-secret CACERT --db mysql --file /path/to/myca.crt
+
+# Generic key stored as a file
+redis-di set-secret EXTRA_CA --db mysql --type file --file /path/to/extra-ca.crt
+
+# Secret of a pipeline other than default
+redis-di set-secret PASSWORD --db mysql -p orders
 
 # Value read from an interactive prompt
 redis-di set-secret PASSWORD --db mysql

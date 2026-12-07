@@ -34,6 +34,9 @@
   var SOURCE = "postgresql", DB = "fooddelivery", SCHEMA = "public", PIPELINE = "default";
   var T0 = Date.UTC(2026, 8, 30, 9, 0, 0);   // the pipeline is deployed at 09:00 UTC
 
+  /* Restart's icon: a counterclockwise arrow. */
+  var RESTART_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
   function ts(y, m, d, h) { return Math.floor(Date.UTC(y, m - 1, d, h == null ? 12 : h) / 1000); }
   function rowsOf(columns, list) {
     return list.map(function (r) { var o = {}; columns.forEach(function (c, i) { o[c[0]] = r[i]; }); return o; });
@@ -340,8 +343,8 @@
 
   function structureNote(structure) {
     return structure === "json" ?
-      "JSON keeps numbers as numbers, so a rating of 4.7 stays 4.7. Context Retriever reads JSON documents, so choose JSON if your agents use it." :
-      "Hashes store every value as a string, so a rating of 4.7 is stored as " + code('"4.7"') + ". Context Retriever reads only JSON documents.";
+      "JSON keeps numbers as numbers, so a rating of 4.7 stays 4.7." :
+      "Hashes store every value as a string, so a rating of 4.7 is stored as " + code('"4.7"') + ".";
   }
   function syncNotes(st, S, done) {
     if (!st.deployed) return ["RDI reads the tables you select and writes each row to Redis under its own key. Choose the default data structure, then deploy the pipeline.",
@@ -390,7 +393,7 @@
   function jobNotes(st, S, done, L) {
     var left = S.keys.filter(function (e) { return e.leftover; }).length;
     if (!st.jobDeployed) return ["With no job file, every table gets default keys. A job file customizes one table. This one gives customers the key " +
-      "pattern " + code("customer:{id}") + ", the key template the Context Retriever demo reads." +
+      "pattern " + code("customer:{id}") + ", the key template the Redis Iris demo reads." +
       " It also removes the email column, so email addresses never reach Redis."];
     var lastAction = st.actions[st.actions.length - 1];
     if (!done) {
@@ -415,7 +418,7 @@
     }
     if (lastAction === "flush" || st.actions.length === ACTIONS.length) {
       notes.push("Give restaurants and orders a job too, with keys like " + code("restaurant:{id}") + ", and " + (st.structure === "json" ?
-        "the documents match the keys the Context Retriever demo reads." : "with JSON as the data structure, the documents match what the Context Retriever demo reads."));
+        "the documents match the keys the Redis Iris demo reads." : "with JSON as the data structure, the documents match what the Redis Iris demo reads."));
     }
     return notes;
   }
@@ -446,6 +449,15 @@
       if (i) panels[t[0]].hidden = true;
     });
     root.appendChild(tabs);
+    /* Restart, as an icon in the window's top-right corner, on every step. It's off until there's something to restart. */
+    var restartBtn = el("button", "rcr-restart", RESTART_ICON);
+    restartBtn.type = "button";
+    restartBtn.setAttribute("aria-label", "Restart the demo");
+    restartBtn.title = "Restart the demo";
+    restartBtn.addEventListener("click", function () { restart(); });
+    root.classList.add("has-restart");
+    root.appendChild(restartBtn);
+    function syncRestart() { restartBtn.disabled = !st.deployed && st.tab === "sync"; }
     Object.keys(panels).forEach(function (k) { root.appendChild(panels[k]); });
 
     /* Animations replay records one at a time; the last step renders the
@@ -502,6 +514,7 @@
     }
     function syncTabs() {
       root.setAttribute("data-busy", st.busy ? "true" : "false");
+      syncRestart();
       Array.prototype.forEach.call(tabs.children, function (b) {
         var why = lockReason(b.dataset.tab);
         b.classList.toggle("is-locked", !!why);
@@ -576,22 +589,28 @@
     }
     function controlsRow(primary) {
       var row = el("div", "rdi-controls");
-      var r = el("button", "rcr-btn", "Restart");
-      r.type = "button";
-      r.disabled = !st.deployed && st.tab === "sync";
-      r.addEventListener("click", restart);
-      row.appendChild(r);
+      syncRestart();
+      var left = el("div", "rcr-navleft"), at = TABS.map(function (t) { return t[0]; }).indexOf(st.tab);
+      if (at > 0) {   // back to the step before, like its tab; disabled while a step animates, like Next
+        var pv = el("button", "rcr-btn rcr-prev", "← Previous: " + esc(TABS[at - 1][2].charAt(0).toLowerCase() + TABS[at - 1][2].slice(1)));
+        pv.type = "button";
+        pv.disabled = st.busy;
+        pv.addEventListener("click", function () { advance(TABS[at - 1][0]); });
+        left.appendChild(pv);
+      }
+      row.appendChild(left);   // kept even when empty, so the right-hand buttons stay on the right
+      /* On the right: the step's action or Next. */
+      var end = el("div", "rdi-next");
       if (primary) {
         /* `wait` keeps the button in view but disabled, with a hint saying why. */
-        var end = el("div", "rdi-next");
         if (primary.wait) end.appendChild(el("span", "rcr-faint", esc(primary.wait)));
         var b = el("button", "rcr-btn rcr-btn-primary", esc(primary.label));
         b.type = "button";
         b.disabled = st.busy || !!primary.wait;
         b.addEventListener("click", primary.fn);
         end.appendChild(b);
-        row.appendChild(end);
       }
+      if (end.children.length) row.appendChild(end);
       return row;
     }
     function remember(d, key, dflt) {
@@ -660,7 +679,7 @@
       var cfg = remember(el("details", "rdi-file"), "config");
       cfg.appendChild(el("summary", "", "Show " + code("config.yaml")));
       cfg.appendChild(el("pre", "rcr-code rdi-yaml", '<span class="rdi-yamlbody">' + configYaml(st.structure).split("\n").map(function (l) {
-        return '<span class="rdi-line">' + esc(l) + "</span>"; }).join("") + "</span>"));
+        return '<span class="rdi-line">' + window.DemoHL.yaml(l) + "</span>"; }).join("") + "</span>"));
       files.appendChild(cfg);
       if (st.deployed && ctx.done) {
         var stx = remember(el("details", "rdi-file"), "status");
@@ -801,7 +820,7 @@
         li.appendChild(el("div", "rdi-stephead", '<span class="rdi-stepnum">' + (i + 1) + '</span><span class="rdi-stepstage">' + esc(x.stage) +
           "</span>" + esc(x.title)));
         var body = el("div", "rdi-stepbody");
-        if (x.sql) body.appendChild(el("code", "rdi-stepsql", esc(x.sql)));
+        if (x.sql) body.appendChild(el("code", "rdi-stepsql", window.DemoHL.sql(x.sql)));
         if (x.text) body.appendChild(el("div", "rdi-steptext", x.text));
         if (x.diff.length) body.appendChild(el("div", "rdi-diff", x.diff.map(function (f) {
           return '<div><span class="rcr-mono rdi-dfield">' + esc(f.field) + '</span> <span class="rcr-mono rdi-from">' + esc(f.from) +
@@ -892,7 +911,7 @@
         "through the pipeline into Redis."));
       p.appendChild(pipelineCard(ctx));
       p.appendChild(optionsCard("Run a statement in PostgreSQL", STATEMENTS, function (s) { return st.ran.indexOf(s.key) >= 0; },
-        function (s) { return "<code>" + esc(sqlOf(s)) + "</code>"; }, runStatement));
+        function (s) { return "<code>" + window.DemoHL.sql(sqlOf(s)) + "</code>"; }, runStatement));
       var ran = st.ran.map(function (k) { return byKey(STATEMENTS, k); });
       if (ran.length) p.appendChild(changesCard(ctx, ran, STATEMENTS.length));
       p.appendChild(grid(sourceCard(ctx), redisCard(ctx)));
@@ -942,7 +961,7 @@
         var start = /^transform:/.test(line) ? 1 : /^      key:/.test(line) ? 2 : 0;
         if (start) block = start;
         else if (/^output:/.test(line)) block = 0;
-        html += '<span class="rdi-line' + (block ? " rdi-ann" : "") + '">' + (start ? '<span class="rdi-annmark">' + start + "</span>" : "") + esc(line) + "</span>";
+        html += '<span class="rdi-line' + (block ? " rdi-ann" : "") + '">' + (start ? '<span class="rdi-annmark">' + start + "</span>" : "") + window.DemoHL.yaml(line) + "</span>";
       });
       /* YAML depends on indentation, so lines never wrap: the file scrolls
          sideways instead, and the body spans the widest line so the

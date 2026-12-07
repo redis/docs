@@ -42,6 +42,13 @@ categories:
 command_flags:
 - write
 - fast
+compatibility:
+  software:
+    standard: supported
+    active_active: supported
+  cloud:
+    standard: supported
+    active_active: supported
 complexity: O(1) for IFEQ/IFNE, O(N) for IFDEQ/IFDNE where N is the length of the string value.
 description: Conditionally removes the specified key based on value or hash digest comparison.
 group: string
@@ -107,6 +114,27 @@ Delete the key only if its hash digest is not equal to `ifdne-digest`.
 
 In 8.4, keys must be of type string when using one of the options above. If no options are specified, the key is removed regardless of its type.
 
+## Examples
+
+{{% redis-cli %}}
+redis> SET key1 "Hello"
+OK
+redis> DELEX key1 IFEQ "World"
+(integer) 0
+redis> DELEX key1 IFEQ "Hello"
+(integer) 1
+redis> SET key2 "Hello"
+OK
+redis> DIGEST key2
+"38e23bf5a2a77616"
+redis> DELEX key2 IFDNE 38e23bf5a2a77616
+(integer) 0
+redis> DELEX key2 IFDEQ 38e23bf5a2a77616
+(integer) 1
+redis> EXISTS key2
+(integer) 0
+{{% /redis-cli %}}
+
 ## Details
 
 ### Hash Digest {#hash-digest}
@@ -115,9 +143,7 @@ A hash digest is a fixed-size numerical representation of a string value, comput
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> | <span title="Supported">&#x2705; Standard</span><br /><span title="Supported"><nobr>&#x2705; Active-Active</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

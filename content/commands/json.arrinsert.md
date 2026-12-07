@@ -23,6 +23,12 @@ categories:
 - oss
 - kubernetes
 - clients
+compatibility:
+  software:
+    general: supported
+  cloud:
+    pro: supported
+    essentials: supported
 complexity: O(N) when path is evaluated to a single value where N is the size of the
   array, O(N) when path is evaluated to multiple values, where N is the size of the
   key
@@ -68,6 +74,8 @@ is position in the array where you want to insert a value. The index must be in 
 <details open><summary><code>path</code></summary> 
 
 is JSONPath to specify. Default is root `$`.
+
+Starting with Redis 8.12, if the [`json-auto-create-deep-paths`](/content/develop/data-types/json/configuration.md#json-auto-create-deep-paths) configuration parameter is enabled and `path` doesn't exist, `JSON.ARRINSERT` creates the missing objects, starts the new location as an empty array, and inserts into it. This works only when `index` is `0`. With any other index, nothing is created. The key must already exist. See [Auto-create missing paths](/content/develop/data-types/json/configuration.md#auto-create-missing-paths).
 </details>
 
 ## Examples
@@ -120,9 +128,7 @@ redis> JSON.GET item:1 $.colors
 
 ## Redis Software and Redis Cloud compatibility
 
-| Redis<br />Software | Redis<br />Cloud | <span style="min-width: 9em; display: table-cell">Notes</span> |
-|:----------------------|:-----------------|:------|
-| <span title="Supported">&#x2705; Supported</span><br /> | <span title="Supported">&#x2705; Flexible & Annual</span><br /><span title="Supported">&#x2705; Free & Fixed</nobr></span> |  |
+{{< command-compatibility >}}
 
 ## Return information
 

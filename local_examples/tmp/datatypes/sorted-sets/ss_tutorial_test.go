@@ -107,7 +107,12 @@ func ExampleClient_zrange() {
 	fmt.Println(res4)
 	// >>> [Ford Sam-Bodden Norem Royce Castilla Prickett]
 
-	res5, err := rdb.ZRevRange(ctx, "racer_scores", 0, -1).Result()
+	res5, err := rdb.ZRangeArgs(ctx, redis.ZRangeArgs{
+		Key:   "racer_scores",
+		Start: 0,
+		Stop:  -1,
+		Rev:   true,
+	}).Result()
 
 	if err != nil {
 		panic(err)
@@ -194,9 +199,12 @@ func ExampleClient_zrangebyscore() {
 	}
 
 	// STEP_START zrangebyscore
-	res7, err := rdb.ZRangeByScore(ctx, "racer_scores",
-		&redis.ZRangeBy{Min: "-inf", Max: "10"},
-	).Result()
+	res7, err := rdb.ZRangeArgs(ctx, redis.ZRangeArgs{
+		Key:     "racer_scores",
+		Start:   "-inf",
+		Stop:    10,
+		ByScore: true,
+	}).Result()
 
 	if err != nil {
 		panic(err)
@@ -362,8 +370,11 @@ func ExampleClient_zaddlex() {
 	fmt.Println(res14)
 	// >>> [Castilla Ford Norem Prickett Royce Sam-Bodden]
 
-	res15, err := rdb.ZRangeByLex(ctx, "racer_scores", &redis.ZRangeBy{
-		Min: "[A", Max: "[L",
+	res15, err := rdb.ZRangeArgs(ctx, redis.ZRangeArgs{
+		Key:   "racer_scores",
+		Start: "[A",
+		Stop:  "[L",
+		ByLex: true,
 	}).Result()
 
 	if err != nil {
@@ -448,4 +459,70 @@ func ExampleClient_leaderboard() {
 	// 0
 	// 150
 	// 200
+}
+
+func ExampleClient_zmove() {
+	ctx := context.Background()
+
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     "localhost:6379",
+		Password: "", // no password docs
+		DB:       0,  // use default DB
+	})
+
+	// REMOVE_START
+	// start with fresh keys
+	rdb.Del(ctx, "bookmarks:{user:42}", "batch:{user:42}:001")
+	// REMOVE_END
+
+	// STEP_START zmove
+	res21, err := rdb.ZAdd(ctx, "bookmarks:{user:42}",
+		redis.Z{Member: "page:1", Score: 1699990000},
+		redis.Z{Member: "page:2", Score: 1699995000},
+		redis.Z{Member: "page:3", Score: 1700000500},
+	).Result()
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(res21) // >>> 3
+
+	res22, err := rdb.ZMoveByScoreCount(ctx,
+		"bookmarks:{user:42}", "batch:{user:42}:001",
+		"-inf", "(1700000000", 500,
+	).Result()
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(res22) // >>> [{1.69999e+09 page:1} {1.699995e+09 page:2}]
+
+	res23, err := rdb.ZRangeWithScores(ctx, "bookmarks:{user:42}", 0, -1).Result()
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(res23) // >>> [{1.7000005e+09 page:3}]
+
+	res24, err := rdb.ZRangeWithScores(ctx, "batch:{user:42}:001", 0, -1).Result()
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(res24) // >>> [{1.69999e+09 page:1} {1.699995e+09 page:2}]
+	// STEP_END
+
+	// REMOVE_START
+	rdb.Del(ctx, "bookmarks:{user:42}", "batch:{user:42}:001")
+	// REMOVE_END
+
+	// Output:
+	// 3
+	// [{1.69999e+09 page:1} {1.699995e+09 page:2}]
+	// [{1.7000005e+09 page:3}]
+	// [{1.69999e+09 page:1} {1.699995e+09 page:2}]
 }

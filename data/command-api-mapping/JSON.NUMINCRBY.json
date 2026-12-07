@@ -74,6 +74,30 @@
           "type": "Object",
           "description": ""
         }
+      },
+      {
+        "signature": "List<Number> jsonNumIncrByAsNumbers(String key, Path2 path, Number value)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "path",
+            "type": "Path2",
+            "description": ""
+          },
+          {
+            "name": "value",
+            "type": "Number",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "List<Number>",
+          "description": ""
+        }
       }
     ],
     "lettuce_sync": [
@@ -187,7 +211,7 @@
     ],
     "node_redis": [
       {
-        "signature": "NUMINCRBY(key: RedisArgument, path: RedisArgument, by: number)",
+        "signature": "client.json.numIncrBy(key: RedisArgument, path: RedisArgument, by: number)",
         "params": [
           {
             "name": "key",
@@ -206,7 +230,7 @@
           }
         ],
         "returns": {
-          "type": "Any",
+          "type": "ArrayReply<NumberReply | DoubleReply | NullReply>",
           "description": ""
         }
       }
@@ -338,6 +362,32 @@
         "returns": {
           "type": "Array<Numeric>, Numeric, nil",
           "description": "the new value(s): an Array for a JSONPath, a single number for a legacy path; nil (or nil element) for a non-numeric match"
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "NumIncrbyAsync(RedisKey key, string path, double value)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "description": ""
+          },
+          {
+            "name": "value",
+            "type": "double",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Task<double?[]>",
+          "description": ""
         }
       }
     ]

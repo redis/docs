@@ -41,7 +41,7 @@
             "description": ""
           },
           {
-            "name": "$value",
+            "name": "...$value",
             "type": "string",
             "description": ""
           }
@@ -256,6 +256,87 @@
         "returns": {
           "type": "*UintCmd",
           "description": ""
+        }
+      }
+    ],
+    "ioredis": [
+      {
+        "signature": "arring(...args: [key: RedisKey, size: number | string, ...values: (string | Buffer | number)[], callback: Callback<number>])",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "size",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "...values",
+            "type": "(string | Buffer | number)[]",
+            "description": ""
+          },
+          {
+            "name": "callback",
+            "type": "Callback<number>",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<number, Context>",
+          "description": ""
+        }
+      },
+      {
+        "signature": "arring(...args: [key: RedisKey, size: number | string, ...values: (string | Buffer | number)[]])",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": ""
+          },
+          {
+            "name": "size",
+            "type": "number | string",
+            "description": ""
+          },
+          {
+            "name": "...values",
+            "type": "(string | Buffer | number)[]",
+            "description": ""
+          }
+        ],
+        "returns": {
+          "type": "Result<number, Context>",
+          "description": ""
+        }
+      }
+    ],
+    "redis_rb": [
+      {
+        "signature": "arring(key, size, *values)",
+        "params": [
+          {
+            "name": "key",
+            "type": "String",
+            "description": ""
+          },
+          {
+            "name": "size",
+            "type": "Integer",
+            "description": "the size of the ring buffer window"
+          },
+          {
+            "name": "*values",
+            "type": "String",
+            "description": "one or more values to insert"
+          }
+        ],
+        "returns": {
+          "type": "Integer",
+          "description": "the last index where a value was inserted"
         }
       }
     ]

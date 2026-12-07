@@ -175,12 +175,13 @@
       var m = line.match(/^  - name: (\S+)/);
       if (m) cur = m[1];
       else if (!/^ {4}/.test(line)) cur = null;
-      return used.indexOf(cur) >= 0 ? '<span class="rvd-hl">' + esc(line) + "</span>" : esc(line);
+      var html = window.DemoHL.yaml(line);
+      return used.indexOf(cur) >= 0 ? '<span class="rvd-hl">' + html + "</span>" : html;
     }).join("\n");
   }
-  /* Code with "restaurants.yaml" as a link to the schema. */
+  /* The Python, highlighted, with "restaurants.yaml" as a link to the schema. */
   function withYamlLink(text) {
-    return esc(text).replace(/&quot;restaurants\.yaml&quot;/g, '<button type="button" class="rvd-yaml" title="Show restaurants.yaml">&quot;restaurants.yaml&quot;</button>');
+    return window.DemoHL.python(text).replace(/&quot;restaurants\.yaml&quot;/g, '<button type="button" class="rvd-yaml" title="Show restaurants.yaml">&quot;restaurants.yaml&quot;</button>');
   }
 
   /* --------------------------------------------------------------- the widget */
@@ -223,12 +224,21 @@
       panel.appendChild(controls(q));
       panel.appendChild(resultsCard(q, built));
       panel.appendChild(codeCard(q, built));
-      var i = STEPS.indexOf(step), nxt = STEPS[i + 1];
-      if (nxt) {
-        var row = el("div", "rcr-next"), b = el("button", "rcr-btn rcr-btn-primary", "Next: " + esc(nxt.label) + " →");
-        b.type = "button";
-        b.addEventListener("click", function () { st.tab = nxt.key; render(); root.scrollIntoView({ block: "start", behavior: "smooth" }); });
-        row.appendChild(b);
+      var i = STEPS.indexOf(step), nxt = STEPS[i + 1], prv = STEPS[i - 1];
+      if (nxt || prv) {
+        var row = el("div", "rcr-next"), go = function (to) { st.tab = to.key; render(); root.scrollIntoView({ block: "start", behavior: "smooth" }); };
+        if (prv) {
+          var pb = el("button", "rcr-btn rcr-prev", "← Previous: " + esc(prv.label));
+          pb.type = "button";
+          pb.addEventListener("click", function () { go(prv); });
+          row.appendChild(pb);
+        }
+        if (nxt) {
+          var b = el("button", "rcr-btn rcr-btn-primary", "Next: " + esc(nxt.label) + " →");
+          b.type = "button";
+          b.addEventListener("click", function () { go(nxt); });
+          row.appendChild(b);
+        }
         panel.appendChild(row);
       }
     }
@@ -373,7 +383,7 @@
       card.appendChild(head);
       var used = fieldsUsed(q, built);
       if (st.view !== "data") {
-        var pre = el("pre", "rcr-code rvd-pre", st.view === "python" ? withYamlLink(pythonFor(q, built)) : st.view === "redis" ? esc(commandFor(built)) : schemaHtml(used));
+        var pre = el("pre", "rcr-code rvd-pre", st.view === "python" ? withYamlLink(pythonFor(q, built)) : st.view === "redis" ? window.DemoHL.redis(commandFor(built)) : schemaHtml(used));
         pre.addEventListener("click", function (e) { if (e.target.closest(".rvd-yaml")) { st.view = "schema"; render(); } });
         card.appendChild(pre);
       }

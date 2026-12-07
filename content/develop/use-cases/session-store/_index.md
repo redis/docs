@@ -51,6 +51,11 @@ You can:
 
 In practice, each session is stored as a Redis hash — one hash per session ID — and the key is set to expire automatically so inactive sessions are cleaned up without any external job.
 
+The animation shows a user, Andrew, who logs in to a web app from a browser. The app runs on two
+servers, and each request can go to either one. Both servers store sessions in the same Redis database.
+
+{{< use-case-animation name="session-store" >}}
+
 Redis provides the following features that make it a good fit for session storage:
 
 -   [Hashes](/content/develop/data-types/hashes.md) for field-level session access without 
@@ -75,14 +80,13 @@ Redis provides the following features that make it a good fit for session storag
 The following libraries and frameworks provide Redis session store integrations:
 
 -   **Java**:
-    [Spring Session Data Redis](https://docs.spring.io/spring-session/reference/configuration/redis.html)
+    [Spring Session Data Redis](/content/integrate/spring-framework-cache/session.md)
 -   **Node.js**: [`connect-redis`](https://www.npmjs.com/package/connect-redis)
     ([express-session](https://www.npmjs.com/package/express-session) store)
--   **Python**: [Flask-Session](https://flask-session.readthedocs.io/en/latest/),
-    [django-redis](https://pypi.org/project/django-redis/)
--   **API gateways**: [Kong](https://docs.konghq.com/hub/kong-inc/session/),
-    [Envoy](https://www.envoyproxy.io/docs/envoy/latest/start/quick-start/configuration-dynamic-control-plane)
-    (Redis-backed session and token storage)
+-   **Python**: [Flask-Session](/content/integrate/flask/_index.md#store-sessions),
+    [django-redis](/content/integrate/django/_index.md#store-sessions)
+-   **API gateways**: [Apache APISIX](/content/integrate/apisix/_index.md#other-plugins)
+    (the `openid-connect` plugin can store sessions in Redis)
 
 ## Code examples to build your own Redis session store
 
@@ -99,3 +103,4 @@ web server for each of the following client libraries:
 * [Predis (PHP)](/content/develop/use-cases/session-store/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/session-store/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/session-store/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/session-store/ioredis/_index.md)
