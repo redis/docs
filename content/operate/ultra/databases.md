@@ -116,6 +116,21 @@ If you reach the database from your own virtual private cloud (VPC), the **Conne
 <!-- TODO: For databases reached over VPC peering, the connection string has <username> and <password> placeholders. Find out how a user gets the password, and add a step here. -->
 <!-- TODO: Confirm where the Prometheus endpoint is reachable from (peered VPCs only?) and whether it needs authentication. -->
 
+### Known limitation: go-redis on a public endpoint
+
+After some failovers, a go-redis client that connects through a public endpoint keeps sending requests to the old primary. Requests for the keys of that shard can fail for 30 to 40 seconds, until the client reloads the cluster topology. By default, go-redis reloads the topology every 60 seconds.
+
+To shorten this time to about 15 seconds, set `ClusterStateReloadInterval` to 1 second in the client's options:
+
+```go
+client := redis.NewClusterClient(&redis.ClusterOptions{
+    // Your other options, such as Addrs, Password, and TLSConfig.
+    ClusterStateReloadInterval: time.Second,
+})
+```
+
+With this setting, each client sends about 50 more `CLUSTER SHARDS` commands per minute.
+
 ## Delete a database
 
 Deleting a database can't be undone.
