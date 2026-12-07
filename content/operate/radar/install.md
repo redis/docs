@@ -75,7 +75,7 @@ How the KEK is created depends on the install method:
 - **RPM**: Radar creates the KEK at `/var/lib/mcm/kek` the first time the services start. The API server and the worker share that file.
 - **Helm**: You create the KEK and store it in a Kubernetes secret. See [Install on Kubernetes with Helm](#install-on-kubernetes-with-helm).
 
-The RPM also requires `CREDENTIAL_ENCRYPTION_KEY` in `/etc/mcm/mcm.env`. This is a separate, older key, not the KEK: 32 characters of text that Radar uses as-is. The two settings are independent, and neither one overrides the other. A Helm install doesn't need `CREDENTIAL_ENCRYPTION_KEY`.
+The RPM also requires `CREDENTIAL_ENCRYPTION_KEY` in `/etc/mcm/mcm.env`. This is a separate, older key, not the KEK: 32 ASCII characters that Radar uses as-is. Radar uses it to decrypt sign-in secrets stored by earlier versions. Don't change it after you install. The two settings are independent, and neither one overrides the other. A new Helm install doesn't need `CREDENTIAL_ENCRYPTION_KEY`. If you upgrade a Helm release that sets `credentials.encryptionKey`, keep that value.
 
 > [!WARNING]
 > Back up the KEK alongside the database and store the two backups separately. Neither is usable without the other. On an RPM install, also back up `/etc/mcm/mcm.env`, which holds `CREDENTIAL_ENCRYPTION_KEY`. Radar cannot decrypt stored credentials if the API server and the worker read different keys, or if a restored database is paired with the wrong key. It fails closed rather than losing them silently.
@@ -137,9 +137,11 @@ The RPM installs native binaries and needs no container runtime. It also install
    | Setting | Description |
    |---|---|
    | `DATABASE_URL` | Connection string for your PostgreSQL database, with runtime and migration privileges. |
-   | `CREDENTIAL_ENCRYPTION_KEY` | Exactly 32 characters, used as-is. This is not the KEK. |
+   | `CREDENTIAL_ENCRYPTION_KEY` | Exactly 32 ASCII characters, used as-is. This is not the KEK. |
 
    To generate a value, run `openssl rand -hex 16`. It prints 32 hexadecimal characters. Use those characters as the value, without decoding them.
+
+   If you use `sudo radar setup local-postgres`, it fills in `DATABASE_URL` and `CREDENTIAL_ENCRYPTION_KEY` for you while both still hold their placeholder values.
 
    Radar refuses to start while the placeholder values are still in place. The file is owned by `root:mcm`, redacted from logs and diagnostics, and kept across upgrades and removal. Include it and the KEK file in your backup plan.
 
@@ -151,7 +153,7 @@ The RPM installs native binaries and needs no container runtime. It also install
    | `CREDENTIAL_KEK_PATH` | `/var/lib/mcm/kek` |
    | `SESSION_COOKIE_SECURE` | `true` |
 
-   Restart `mcm-api.service` after changing API, UI, CORS, LDAP, session, or HTTP settings. Restart `mcm-worker.service` after changing worker, database, encryption, or collection settings. Restart both after changing `DATABASE_URL` or `CREDENTIAL_ENCRYPTION_KEY`.
+   Restart `mcm-api.service` after changing API, UI, CORS, LDAP, session, or HTTP settings. Restart `mcm-worker.service` after changing worker, database, encryption, or collection settings. Restart both after changing `DATABASE_URL`.
 
    <br>
 
