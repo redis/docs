@@ -21,7 +21,7 @@ You need a RedisEnterpriseCluster (REC) running a version of Redis Software that
 - Redis Software 8.0.2-17 or later for standalone (Enterprise cluster mode) connections.
 - Redis Software 8.0.16-29 or later for [OSS Cluster API]({{< relref "/operate/rs/databases/configure/oss-cluster-api" >}}) connections.
 
-You also need Redis Software for Kubernetes 8.2.2-TBD or later.
+You also need Redis Software for Kubernetes 8.2.6 or later.
 
 In your application code, you need a client library that supports SCH (see [SCH support in Redis client libraries]({{< relref "/develop/clients/sch#sch-support-in-redis-client-libraries" >}}) for
 more information).
