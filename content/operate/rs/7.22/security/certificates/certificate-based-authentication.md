@@ -106,18 +106,22 @@ POST /v1/users
 }
 ```
 
-Replace the placeholder values `<>` with your client certificate's subject values.
+Replace the placeholder values `<>` with your client certificate's subject values. This example uses the attribute order for REST API requests. Database connections require a different order.
 
 > [!NOTE]
 > The `certificate_subject_line` must:
 >
-> - Follow [RFC 2253](https://www.rfc-editor.org/rfc/rfc2253) format.
+> - Use [RFC 2253](https://www.rfc-editor.org/rfc/rfc2253) syntax: comma-separated `attribute=value` pairs.
 >
-> - List the attributes in reverse order, starting with the Common Name (`CN`).
+> - List the attributes in the order required for the connection the user authenticates:
+>
+>   - For REST API requests, list the attributes in reverse order, starting with the Common Name (`CN`), so the value exactly matches the certificate's RFC 2253 subject. For example: `CN=<Common Name>,OU=<Organizational Unit>,O=<Organization>,L=<Locality>,ST=<State/Province>,C=<Country>`. To print this value, run `openssl x509 -in <client-certificate>.pem -noout -subject -nameopt RFC2253` and remove the leading `subject=` and any space after it.
+>
+>   - For database connections, list the attributes in the order that `openssl x509 -in <client-certificate>.pem -noout -subject` prints by default. For example: `C=<Country>,ST=<State/Province>,L=<Locality>,O=<Organization>,OU=<Organizational Unit>,CN=<Common Name>`.
 >
 > - Not contain spaces after the commas that separate attributes.
 >
-> - Exactly match the certificate's RFC 2253 subject.
+> - Contain the same attributes and values as the certificate's subject.
 >
 > - Contain only one Organizational Unit (`OU`) value.
 
@@ -144,3 +148,5 @@ redis-cli -h <hostname-or-IP-address> -p <port> --tls --cacert <redis_cert>.pem 
 ## Limitations
 
 - Certificate-based authentication is not implemented for the Cluster Manager UI.
+
+- REST API requests and database connections require different attribute orders in `certificate_subject_line`. If the certificate subject has more than one attribute, a certificate-based user can authenticate either REST API requests or database connections, not both.
