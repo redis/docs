@@ -92,7 +92,9 @@ that version.
 Follow the steps below to upgrade an existing
 [Kubernetes](/content/integrate/redis-data-integration/installation/install-k8s.md)
 installation of RDI. In a DR setup, do them at the leader's site first, and then at the other
-site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
+site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup). In a cluster with several
+RDI installations, upgrade the `rdi-crds` chart first if needed, as described in
+[Upgrade](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md#upgrade).
 
 1.  If you are using a private registry, pull the new versions of all images listed in 
     [Using a private image registry](/content/integrate/redis-data-integration/installation/install-k8s.md#using-a-private-image-registry)
