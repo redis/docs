@@ -20,9 +20,10 @@ lets you authenticate your app to
 [Azure Managed Redis (AMR)](https://azure.microsoft.com/en-us/products/managed-redis)
 using [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/).
 You can authenticate using a system-assigned or user-assigned
-[managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview)
-or a [service principal](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals),
-letting `go-redis-entraid` fetch and renew the authentication tokens for you automatically.
+[managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview),
+a [service principal](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals),
+or any other `azcore.TokenCredential` that you supply.
+`go-redis-entraid` fetches and renews the authentication tokens for you automatically.
 
 ## Install
 
