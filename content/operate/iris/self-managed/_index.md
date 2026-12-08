@@ -225,9 +225,9 @@ kubectl create clusterrolebinding <namespace-name>-issuer-discovery \
 
 ### Use a separate HTTPS endpoint for signing keys
 
-If your cluster restricts anonymous access to the Kubernetes API server, use an HTTPS endpoint approved by your cluster administrator that serves the same cluster's JWKS. This setup works with anonymous authentication disabled on the Kubernetes API server and requires no anonymous issuer-discovery binding. Workers continue to use their projected ServiceAccount tokens. The configured URL changes where Iris fetches the public keys used to verify those tokens.
+If the Kubernetes API server denies anonymous reads of its signing keys, use an HTTPS endpoint approved by your cluster administrator that serves the same cluster's JWKS. With this setup, you can leave the anonymous issuer-discovery binding unset. Workers continue to use their projected ServiceAccount tokens. The configured URL changes where Iris fetches the public keys used to verify those tokens.
 
-1. Ask your cluster administrator for the exact ServiceAccount token issuer and the HTTPS JWKS URL for your cluster. The endpoint must be reachable from the Iris namespace without credentials. If you use a mirror, keep it synchronized with the cluster's signing keys and publish both the old and new public keys while tokens signed by either key are valid.
+1. Ask your cluster administrator for the exact ServiceAccount token issuer and the HTTPS JWKS URL for your cluster. The endpoint must be reachable from the Iris namespace without credentials. Keep it available. If refreshes fail, Iris can use cached keys for up to one hour from the last successful fetch by default. After that, Iris can't verify worker tokens until it fetches the keys again. If you use a mirror, publish the new public key before the cluster starts signing tokens with it. Keep the old public key available until the tokens it signed expire.
 2. Set both values in `iris-values.yaml`. Use the issuer from the tokens and the full URL of the key set.
 
    ```yaml
