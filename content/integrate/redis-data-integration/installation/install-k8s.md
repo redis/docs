@@ -113,9 +113,11 @@ In addition, the RDI Helm chart uses the following 3rd party images:
 -   [redislabs/debezium-server:3.5.0.Final-rdi.3](https://hub.docker.com/r/redislabs/debezium-server),
     based on `quay.io/debezium/server/3.5.0.Final` with minor modifications:
     [Debezium](https://debezium.io/), an open source distributed platform for change data capture.
--   [redis/reloader:v1.4.13](https://hub.docker.com/r/redis/reloader), originally `ghcr.io/stakater/reloader:v1.4.13`:
+-   [redis/reloader:v1.4.25](https://hub.docker.com/r/redis/reloader), originally `ghcr.io/stakater/reloader:v1.4.25`:
     [Reloader](https://github.com/stakater/Reloader), a K8s controller to watch changes to ConfigMaps
     and Secrets and do rolling upgrades.
+
+Before upgrading RDI, mirror `redis/reloader:v1.4.25` to your private registry.
 
 The example below shows how to specify the registry and image pull secret in your
 [`rdi-values.yaml`](#the-valuesyaml-file) file for the Helm chart:
@@ -136,12 +138,8 @@ global:
 
 # Configuration of the reloader.
 reloader:
-  reloader:
-    # ...
-    deployment:
-      image:
-        name: my-registry.com/my-repo/reloader
-        #...
+  image:
+    repository: <your-registry>/<your-repository>/reloader
 ```
 
 To pull images from a private image registry, you must provide the image pull secret and in some cases also set the permissions. Follow the links below to learn how to use a private registry with:
