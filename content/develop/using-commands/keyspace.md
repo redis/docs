@@ -33,9 +33,9 @@ as *key-value pair*.
 A key is typically a textual name that has some meaning within your
 data model. Unlike variable names in a programming language, Redis keys have few
 restrictions on their format, so keys with whitespace or punctuation characters
-are mostly fine (for example, "1st Attempt", or "% of price in $"). Redis doesn't
+are mostly fine (for example, "1st Attempt", or "% of price in $"). Within a database, Redis doesn't
 support namespaces or other categories for keys, so you must take care to avoid
-name collisions. However, there is a convention for using the colon ":"
+name collisions (see [Logical databases](#logical-databases) for the exception). However, there is a convention for using the colon ":"
 character to split keys into sections (for example, "person:1", "person:2",
 "office:London", "office:NewYork:1"). You can use this as a simple way to collect
 keys together into categories.
@@ -99,11 +99,61 @@ SINTER {group}:1 {group}:2
 
 will work because the hashtag ensures the two keys produce the same hash index.
 
+To check which hash slot a key maps to, run
+[`CLUSTER KEYSLOT`](/content/commands/cluster-keyslot.md) against a
+cluster-enabled server:
+
+```
+> CLUSTER KEYSLOT {person}:1
+(integer) 1838
+> CLUSTER KEYSLOT {person}:2
+(integer) 1838
+> CLUSTER KEYSLOT person:1
+(integer) 1603
+```
+
+The [multi-key operations](/content/develop/using-commands/multi-key-operations.md)
+page lists which commands need their keys in the same slot.
+
 Note that although hashtags are useful in certain cases, you shouldn't make
 a habit of using them generally. If you have too many keys mapped to the same
 hash slot then this will eventually harm the performance of your database.
 See [Database clustering](/content/operate/rs/databases/durability-ha/clustering.md)
 for more information about how to use hashtags.
+
+## Values
+
+The value stored at a key can be any of the Redis
+[data types](/content/develop/data-types/_index.md), such as
+[strings](/content/develop/data-types/strings/_index.md),
+[hashes](/content/develop/data-types/hashes.md),
+[lists](/content/develop/data-types/lists.md),
+[sets](/content/develop/data-types/sets.md),
+[sorted sets](/content/develop/data-types/sorted-sets.md), and
+[streams](/content/develop/data-types/streams/_index.md).
+Each key holds one value of one type, and you use the commands for that type to
+read and change it. If you run a command on a key that holds a different
+type, Redis returns a `WRONGTYPE` error. Use [`TYPE`](/content/commands/type.md)
+to check what a key holds.
+
+    > rpush mylist a b c
+    (integer) 3
+    > get mylist
+    (error) WRONGTYPE Operation against a key holding the wrong kind of value
+
+[`SET`](/content/commands/set.md) is the exception: it overwrites the key
+whatever type it held before.
+
+Redis creates a key when you add the first element to a list, set, sorted set, or
+hash, and deletes the key when you remove the last element. You never need to
+create an empty collection first.
+
+Values have size limits that depend on the type:
+
+* A string can be up to 512 MB.
+* A list, set, or hash can hold up to 2^32 - 1 (4,294,967,295) elements.
+
+See the page for each data type for details.
 
 ## Altering and querying the key space
 
@@ -140,6 +190,38 @@ of value stored at the specified key:
     (integer) 1
     > type mykey
     none
+
+Other commands that work on keys of any type include:
+
+| Task | Commands |
+| --- | --- |
+| Rename a key | [`RENAME`](/content/commands/rename.md) overwrites the destination key. [`RENAMENX`](/content/commands/renamenx.md) renames only if the new name doesn't exist. |
+| Copy a key | [`COPY`](/content/commands/copy.md) copies a value to a new key, optionally in another database. |
+| Delete a key without blocking | [`UNLINK`](/content/commands/unlink.md) removes the key immediately but frees its memory in the background, which is better than [`DEL`](/content/commands/del.md) for large values. |
+| Pick a key | [`RANDOMKEY`](/content/commands/randomkey.md) returns a random key name from the current database. |
+| Count keys | [`DBSIZE`](/content/commands/dbsize.md) returns the number of keys in the current database. |
+| Inspect a key | [`MEMORY USAGE`](/content/commands/memory-usage.md) estimates the bytes a key and its value use. [`OBJECT ENCODING`](/content/commands/object-encoding.md) shows how Redis stores the value internally. |
+| Check how recently a key was used | [`OBJECT IDLETIME`](/content/commands/object-idletime.md) and [`OBJECT FREQ`](/content/commands/object-freq.md) report access information, depending on the [eviction policy](/content/develop/reference/eviction/index.md). [`TOUCH`](/content/commands/touch.md) updates a key's last access time. |
+| Export and import a key | [`DUMP`](/content/commands/dump.md) serializes a value and [`RESTORE`](/content/commands/restore.md) recreates it, for example on another server. |
+
+In a clustered database, commands such as `RENAME` and `COPY` need both keys to be in the
+same hash slot. Use [hashtags](#hashtags) to make that happen.
+
+## Logical databases
+
+A Redis server can have several numbered databases. A new connection uses
+database 0. Keys in different databases are independent, so the same key name
+can exist in each one.
+
+* [`SELECT`](/content/commands/select.md) switches the database for the current connection.
+* [`MOVE`](/content/commands/move.md) moves a key to another database, and [`COPY`](/content/commands/copy.md) with the `DB` option copies one.
+* [`SWAPDB`](/content/commands/swapdb.md) swaps the contents of two databases.
+* [`FLUSHDB`](/content/commands/flushdb.md) deletes every key in the current database.
+
+Use databases to separate keys within one application. Don't use them to run
+unrelated applications on the same server. Redis Cluster supports only database 0,
+and Redis Software doesn't support multiple databases, so key name prefixes such as
+`app1:user:1000` are the portable way to group keys.
 
 ## Key expiration
 
@@ -182,6 +264,54 @@ remaining time to live for the key.
 In order to set and check expires in milliseconds, check the [`PEXPIRE`](/content/commands/pexpire.md) and
 the [`PTTL`](/content/commands/pttl.md) commands, and the full list of [`SET`](/content/commands/set.md) options.
 
+### Expiration commands
+
+| Task | Commands |
+| --- | --- |
+| Set a timeout relative to now | [`EXPIRE`](/content/commands/expire.md) (seconds) and [`PEXPIRE`](/content/commands/pexpire.md) (milliseconds). The `NX`, `XX`, `GT`, and `LT` options make the change conditional on the key's current expiration. |
+| Set an absolute expiration time | [`EXPIREAT`](/content/commands/expireat.md) and [`PEXPIREAT`](/content/commands/pexpireat.md) take a Unix timestamp. |
+| Set a timeout while writing | [`SET`](/content/commands/set.md) with `EX`, `PX`, `EXAT`, or `PXAT`. [`GETEX`](/content/commands/getex.md) reads a string and sets its expiration. |
+| Check the remaining time | [`TTL`](/content/commands/ttl.md) and [`PTTL`](/content/commands/pttl.md) return -1 if the key has no expiration and -2 if the key doesn't exist. [`EXPIRETIME`](/content/commands/expiretime.md) and [`PEXPIRETIME`](/content/commands/pexpiretime.md) return the absolute expiration time. |
+| Remove the timeout | [`PERSIST`](/content/commands/persist.md) makes the key permanent. |
+
+Commands that overwrite a key, such as [`SET`](/content/commands/set.md) and
+[`DEL`](/content/commands/del.md), also clear its expiration. Pass `KEEPTTL` to
+`SET` to keep the existing expiration. Commands that change a value without
+replacing it, such as [`INCR`](/content/commands/incr.md),
+[`LPUSH`](/content/commands/lpush.md), and [`HSET`](/content/commands/hset.md), leave
+the expiration unchanged.
+
+To expire individual fields of a hash instead of the whole key, see
+[`HEXPIRE`](/content/commands/hexpire.md).
+
+### How Redis expires keys
+
+Redis removes expired keys in two ways:
+
+* **Passively**: when a command accesses a key that has expired, Redis deletes
+  it and treats it as missing.
+* **Actively**: Redis periodically samples keys that have an expiration and deletes
+  the expired ones, so keys that nobody reads still go away.
+
+An expired key can therefore stay in memory for a short time after its timeout, but
+you never read it. Redis stores the expiration as an absolute Unix timestamp
+and saves it in RDB and AOF files, so the time keeps passing while a server is stopped.
+Replicas don't expire keys on their own: the primary sends them a
+[`DEL`](/content/commands/del.md) command when a key expires. If a replica is promoted to
+primary, it starts expiring keys itself. For more detail, see the
+[`EXPIRE`](/content/commands/expire.md#appendix-redis-expires) command page.
+
+To react when a key expires or changes, see
+[Keyspace notifications](/content/develop/pubsub/keyspace-notifications.md).
+
+### Expiration and eviction
+
+Expiration and eviction are different. Expiration deletes keys that you gave a time to
+live, when that time passes. [Eviction](/content/develop/reference/eviction/index.md)
+deletes keys that the server chooses, according to the `maxmemory-policy` setting,
+when memory use reaches the `maxmemory` limit. Depending on the policy, eviction
+can remove any key or only keys that have an expiration.
+
 ## Navigating the keyspace
 
 ### Scan
@@ -192,6 +322,19 @@ Since [`SCAN`](/content/commands/scan.md) allows for incremental iteration, retu
 
 However while blocking commands like [`SMEMBERS`](/content/commands/smembers.md) are able to provide all the elements that are part of a Set in a given moment.
 The [`SCAN`](/content/commands/scan.md) family of commands only offer limited guarantees about the returned elements since the collection that we incrementally iterate can change during the iteration process.
+
+You can filter the keys that `SCAN` returns with the `MATCH` option (a glob-style
+pattern, described in [Keys](#keys)) and the `TYPE` option. The `COUNT` option sets how much
+work Redis does per call. For example, to find hashes whose names start with `user:`:
+
+```
+> SCAN 0 MATCH user:* COUNT 100 TYPE hash
+```
+
+Start with cursor `0` and keep calling `SCAN` with the cursor from the previous reply
+until the cursor is `0` again. A call can return no keys even if the iteration isn't
+finished, and `SCAN` can return the same key more than once, so your code
+must handle both cases. See [`SCAN`](/content/commands/scan.md) for the full details.
 
 ### Keys
 
