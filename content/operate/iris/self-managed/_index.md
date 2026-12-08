@@ -216,12 +216,30 @@ kubectl preflight secret/<namespace-name>/iris-preflight
 
 On Amazon EKS, set both `global.iris.workloadIdentity` fields from the cluster's OIDC issuer: `issuer` from `aws eks describe-cluster --query cluster.identity.oidc.issuer`, and `jwksURI` as `<issuer>/keys`.
 
-On clusters that refuse anonymous access to the ServiceAccount issuer, such as kubeadm clusters, the workload identity check fails and prints the binding to create. The chart creates no cluster-scoped permissions:
+If the Kubernetes API server allows anonymous authentication but denies reads of the signing keys, the workload identity preflight can print the following command. A cluster administrator can create this cluster-wide binding if the cluster's security policy permits it. The binding grants anonymous read access to the ServiceAccount issuer metadata and public signing keys. The chart creates no cluster-scoped permissions.
 
 ```bash
 kubectl create clusterrolebinding <namespace-name>-issuer-discovery \
   --clusterrole=system:service-account-issuer-discovery --group=system:unauthenticated
 ```
+
+### Use a separate HTTPS endpoint for signing keys
+
+If the Kubernetes API server denies anonymous reads of its signing keys, use an HTTPS endpoint approved by your cluster administrator that serves the same cluster's JWKS. With this setup, you can leave the anonymous issuer-discovery binding unset. Workers continue to use their projected ServiceAccount tokens. The configured URL changes where Iris fetches the public keys used to verify those tokens.
+
+1. Ask your cluster administrator for the exact ServiceAccount token issuer and the HTTPS JWKS URL for your cluster. The endpoint must be reachable from the Iris namespace without credentials. Keep it available. If refreshes fail, Iris can use cached keys for up to one hour from the last successful fetch by default. After that, Iris can't verify worker tokens until it fetches the keys again. If you use a mirror, publish the new public key before the cluster starts signing tokens with it. Keep the old public key available until the tokens it signed expire.
+2. Set both values in `iris-values.yaml`. Use the issuer from the tokens and the full URL of the key set.
+
+   ```yaml
+   global:
+     iris:
+       workloadIdentity:
+         issuer: "<service-account-token-issuer>"
+         jwksURI: "https://<jwks-host>/<jwks-path>"
+   ```
+
+3. If the endpoint uses a private certificate authority (CA), include that CA in the PEM bundle stored under `ca.crt` in the Secret you configure with `global.tls.caCertSecret`. Keep any other certificates your deployment needs in that bundle. See [Create the shared Secrets](#2-create-the-shared-secrets).
+4. [Run the preflight](#4-run-the-preflight) again. Confirm the workload identity issuer and JWKS checks pass for your enabled products.
 
 ## 5. Install
 
