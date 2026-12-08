@@ -77,7 +77,7 @@ The example below shows how to import the required modules and call
 
 ```go
 import (
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
     "github.com/redis/go-redis-entraid/identity"
         ...
 )
@@ -114,7 +114,7 @@ object (principal) ID, not its client ID.
 
 ```go
 import (
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
     "github.com/redis/go-redis-entraid/identity"
         ...
 )
@@ -211,12 +211,11 @@ package main
 
 import (
     "context"
-    "fmt"
     "log"
     "os"
-    "strings"
 
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
+    "github.com/redis/go-redis-entraid/identity"
     "github.com/redis/go-redis/v9"
 )
 
@@ -225,7 +224,7 @@ func main() {
     redisEndpoint := os.Getenv("REDIS_ENDPOINT")
     if redisEndpoint == "" {
         log.Fatal(
-            "REDIS_ENDPOINT environment variable is required"
+            "REDIS_ENDPOINT environment variable is required",
         )
     }
 
@@ -235,7 +234,7 @@ func main() {
 		    ManagedIdentityProviderOptions: identity.ManagedIdentityProviderOptions{
 			    ManagedIdentityType: identity.SystemAssignedIdentity,
 		    },
-        }
+        },
     )
     if err != nil {
         log.Fatalf("Failed to create credentials provider: %v", err)
@@ -243,8 +242,8 @@ func main() {
 
     // Create Redis client
     // Note: AMR databases have clustering enabled by default.
-    client := redis.NewClusterClient(&redis.Options{
-        Addr: redisEndpoint,
+    client := redis.NewClusterClient(&redis.ClusterOptions{
+        Addrs: []string{redisEndpoint},
         StreamingCredentialsProvider: provider,
     })
     defer client.Close()
