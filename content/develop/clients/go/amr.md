@@ -130,6 +130,50 @@ provider, err := entraid.NewManagedIdentityCredentialsProvider(
 )
 ```
 
+### `StreamingCredentialsProvider` for any `azcore.TokenCredential`
+
+Use the `NewTokenCredentialCredentialsProvider()` function when none of the
+built-in providers creates the credential you need. For example, the default
+Azure credential always uses the identity in the `AZURE_CLIENT_ID` environment
+variable. To use Workload Identity with a different client ID, create the
+credential yourself and return it from the `NewCredential` field:
+
+```go
+import (
+    "os"
+
+    "github.com/Azure/azure-sdk-for-go/sdk/azcore"
+    "github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+    "github.com/redis/go-redis-entraid"
+    "github.com/redis/go-redis-entraid/identity"
+        ...
+)
+    .
+    .
+provider, err := entraid.NewTokenCredentialCredentialsProvider(
+    entraid.TokenCredentialCredentialsProviderOptions{
+        TokenCredentialIdentityProviderOptions: identity.TokenCredentialIdentityProviderOptions{
+            NewCredential: func() (azcore.TokenCredential, error) {
+                return azidentity.NewWorkloadIdentityCredential(
+                    &azidentity.WorkloadIdentityCredentialOptions{
+                        ClientID: os.Getenv("REDIS_CLIENT_ID"),
+                    },
+                )
+            },
+        },
+    },
+)
+```
+
+The provider calls `NewCredential` on every token request. If you return a
+long-lived credential that caches its token, make sure it refreshes the token
+before `ExpirationRefreshRatio` of the token's lifetime has elapsed (see
+[Custom configuration](#custom-configuration)). Otherwise, each refresh returns
+the same token and the client sends an unneeded `AUTH` command.
+
+By default, the provider requests the `https://redis.azure.com/.default` scope.
+Set the `Scopes` field of `TokenCredentialIdentityProviderOptions` to override it.
+
 ### Custom configuration
 
 The examples above use a default configuration but you can also provide a custom
