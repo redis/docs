@@ -178,8 +178,11 @@ RDI refuses to start if these constraints aren't met. Remove or raise an existin
    If it shows `<none>`, the Helm `standbyMode` value applies.
 1. [Set pipeline secrets and deploy pipelines](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#deploy-pipelines-and-secrets).
    Set each pipeline's secrets on all four installations before deploying its configuration
-   on the leader. Use the source and target endpoints for each region. Do not deploy a
-   separate pipeline configuration on followers.
+   on the leader. Keep regional source and target endpoints in per-instance `HOST` secrets,
+   with the same regional values on both instances in that region. For a source named `mysql`,
+   reference `${MYSQL_DB_HOST}` for the source host and `${TARGET_DB_HOST}` for the target host
+   in the shared pipeline configuration. Do not put different regional host literals in
+   separate copies of that configuration or deploy a separate configuration on followers.
 1. On the leader, run `redis-di --context "<leader-context>" describe "<pipeline>"` and verify
    that a source change reaches the target. Repeat the check after each takeover.
 
@@ -232,10 +235,31 @@ secrets. Follow the readiness checks in
 1. Wait until exactly one instance in region B reports `Leader Election Mode: leader`.
    The primary lease expires after no region A instance renews it. A standby transition
    releases only the secondary lease, so a region handover waits for the remaining primary
-   lease lifetime. Lease-store delays and pipeline startup add to this wait.
+   lease lifetime. Lease-store delays and pipeline startup add to this wait. Set an operational
+   deadline of the configured primary `ttl` plus your tested pipeline startup allowance.
+   For example, with `ttl: 90s` and a five-minute startup allowance, start diagnosis after
+   six and a half minutes if leadership or pipeline health is still missing. This deadline
+   starts an investigation; it is not a guaranteed recovery time. RDI continues retrying.
 1. Verify the new leader's pipeline health and target data delivery. Keep region A in standby
    for a manually controlled failback. To return to region A, repeat the procedure with
    the regions exchanged.
+
+If the deadline passes, keep region A in standby and check both region B installations:
+
+- Inspect the operator logs for lease access, credential, or renewal errors. Check that the
+  configured primary and secondary lease resources and their permissions match.
+- Check the operators' connections to region B's RDI database. An instance that can't read
+  its runtime settings does not participate in leader election.
+- Run `redis-di --context b1 get-setting standby_mode` and
+  `redis-di --context b2 get-setting standby_mode`. Both must return `false` for this
+  handover. After a leader appears, use `describe` to diagnose pipeline startup separately.
+
+Correct the destination's lease, database, or configuration problem and let it retry. To
+abandon the handover, first put both destination instances in standby and verify their
+pipeline components have stopped. Repeat the readiness checks for region A, including source
+capture readiness, database and target synchronization, and secrets, before enabling region A.
+If you can't confirm that the destination has stopped, keep region A in standby until you can
+make a deliberate recovery decision. Never delete either lease record to force a takeover.
 
 For automatic regional failover, all four instances must participate in leader election,
 and either region's source must be ready for capture without a manual promotion step.
