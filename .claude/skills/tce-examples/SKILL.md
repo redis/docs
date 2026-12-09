@@ -87,6 +87,11 @@ Fill in `assets/brief-template.md` per agent. Each brief must carry:
 - The relevant `data/command-api-mapping/<COMMAND>.json` entries — the real signatures. Do not
   let an agent guess a method name.
 - The client's `assets/<assets>/*_TEST_PATTERNS.md` **and** its working sample.
+- **The page's `redis-cli` transcript** (the `clients-example` body) as the spec for what each
+  step does: same keys, values and arguments. Existing client files drift from it. DOC-7421 found
+  node-redis `ltrim` using `LPUSH` where the page uses `RPUSH`, a `zAdd` `nx` option that
+  node-redis ignores, and a `geosearch` from a different point. Where they disagree, follow the
+  page, and note the other file as a defect rather than copying it.
 - **The most complete existing version of the file**, per the lifecycle table above, with an
   explicit instruction to extend rather than replace.
 - For C#: which flavor. See "The two C# clients" below — this is not optional context.
@@ -125,7 +130,9 @@ Fix, then re-run Phases 3–4 for touched clients only.
 
 ### Phase 6 — Wire into the docs
 
-1. Place files at `local_examples/<set>/<client>/<filename>` per `clients.tsv`.
+1. Place files at `local_examples/<set>/<client>/<filename>` per `clients.tsv`. The harness finds
+   them by that convention, so a new set needs no entry in `run.sh`; only the older sets with
+   files under `local_examples/tmp/` and similar have explicit entries.
 2. Add or update the shortcode. Use **named** parameters:
    `set`, `step`, `description`, `difficulty`, `buildsUpon`. The guidance in
    `for-ais-only/tcedocs/README.md` on writing descriptions and choosing difficulty is current
@@ -135,9 +142,16 @@ Fix, then re-run Phases 3–4 for touched clients only.
    python3 build/make.py
    jq '.<set> | keys' data/examples.json
    ```
+   A full run clones every client repo and calls the GitHub API, which rate-limits after a few
+   repeats and then retries for minutes. To rebuild from the clones already on disk, run
+   `python3 build/make.py --skip-clone --tempdir <the temp directory that holds them>`.
+   Run it once per batch, not once per file. Then check every `step=` the page uses against
+   `.<set>."<Client>".named_steps`.
 
-**Gate:** `hugo serve`, open the page, confirm the right tabs appear, the correct step is
-highlighted, and no `REMOVE`/`HIDE` scaffolding is visible.
+**Gate:** render the page, confirm the right tabs appear, the correct step is highlighted, and
+no `REMOVE`/`HIDE` scaffolding is visible. `reference/testing.md` has a one-shot build and a
+script-checkable test for "visible". Passing tests and a clean `make.py` do not prove this:
+a `HIDE` block inside a step passes both and still renders.
 
 ## Using the samples as templates
 
@@ -166,6 +180,13 @@ EXAMPLE marker  →  HIDE: imports + connection  →  REMOVE: pre-test cleanup
 →  STEP: the example code, with `>>>` output comments
 →  REMOVE: assertions  →  REMOVE: post-test cleanup  →  HIDE: disconnect
 ```
+
+**`HIDE` only works between steps. `REMOVE` works anywhere.** The build strips `REMOVE` lines
+before it works out where each step starts and ends, but it folds away only `HIDE` blocks that
+sit outside every step. A `HIDE` block inside a step still renders, so setup the page's
+transcript doesn't show goes in a `HIDE` block *before* `STEP_START`, and test-only code that
+has to run inside a step (a timing wait, say) goes in a `REMOVE` block. Existing files such as
+`local_examples/sets_tutorial/ioredis/dt-set.js` still put `HIDE` inside steps, and it renders.
 
 **Step naming:** one example per command page → the command name (`hmget`). Multiple → numbered
 (`scan1`, `scan2`). Lowercase, concise, and **identical across every client in the set**.
@@ -196,6 +217,7 @@ want in the brief, and check it in review.
 - [ ] Markers placed so no scaffolding or banner text reaches the rendered page
 - [ ] Expected-output comments (`>>>`) match what the client actually returns
 - [ ] Assertions and cleanup inside `REMOVE` blocks
+- [ ] No `HIDE` block inside a `STEP` (use one before `STEP_START`, or `REMOVE`)
 - [ ] Test keys deleted both before and after
 - [ ] C# files carry the intended flavor
 

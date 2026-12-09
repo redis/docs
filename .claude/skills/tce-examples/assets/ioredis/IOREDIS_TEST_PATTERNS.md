@@ -136,6 +136,27 @@ redis.disconnect();
 | Methods | lowercase: `hset`, `hget` | camelCase: `hSet`, `hGet` |
 | Disconnect | `redis.disconnect()` | `await client.quit()` |
 
+## Traps for data type pages (DOC-7421)
+
+- **Check the typings before you call a method.** ioredis 6.1.0 types most commands, with the
+  options as literal tokens: `set(key, value, 'NX')`, `hexpire(key, 60, 'FIELDS', 2, 'a', 'b')`,
+  `xread('COUNT', 2, 'STREAMS', key, 0)`. The declarations are in
+  `node_modules/ioredis/built/utils/RedisCommander.d.ts` under the harness's `work/ioredis/`.
+  A command with no typed method, or a form the overloads don't allow, goes through
+  `redis.call('DELEX', ...)`, with a one-line comment saying why. In 6.1.0, `DELEX` is untyped,
+  and `BITFIELD` allows one operation per call, so several operations in one atomic command
+  need `call()`. Plain JavaScript runs either way, so only the typings catch this.
+- **Replies are raw.** `hgetall` returns an object, but `zrange ... WITHSCORES`, `xread`,
+  `xrange`, `xinfo` and `brpop` return flat or nested arrays, `zincrby` returns a string, and a
+  missing `hmget` field is `null`. Don't copy the `>>>` comments from the node-redis file.
+- **Binary values** (`BITOP` results, for example) need `getBuffer()`. `get()` decodes the bytes
+  as UTF-8 and corrupts them.
+- **Stream IDs are timestamps.** Capture them from the `xadd` results and reuse the variables.
+  `XAUTOCLAIM` skips an entry that is still younger than its minimum idle time, so a fast script
+  needs a short wait first; put it in a `REMOVE` block, not a `HIDE` block inside the step.
+- Variadic arguments are spread, not wrapped in an array: `lpush(key, 'a', 'b')`,
+  `pfadd(key, 'a', 'b')`, `bitop('AND', dest, 'A', 'B', 'C')`.
+
 ## Setup
 
 ```bash
