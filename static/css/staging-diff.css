@@ -249,7 +249,7 @@ html[data-sdiff-mode] .sdiff-focus {
   background: var(--sdiff-ink);
   color: #fff;
   font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: normal;
@@ -362,6 +362,7 @@ body.rwb-docked .sdiff-bar { --sdiff-bottom: 2.25rem; }
   border-radius: 8px;
   background: var(--sdiff-ink);
   color: #fff;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.45;
   white-space: normal;
@@ -446,7 +447,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    with a count in the hundreds. The part for the comments has widths of its
    own, and a bar with the "behind main" warning gives things up sooner (see
    "review comments"). */
-@media (max-width: 780px) {
+@media (max-width: 810px) {
   .sdiff-key { display: none; }
 }
 
@@ -458,11 +459,11 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
      hanging off the button. */
   .sdiff-warn { position: static; }
   .sdiff-warn-btn { gap: 0; padding: 0 9px; font-size: 0; }
-  .sdiff-warn-btn::before { font-size: 13px; }
+  .sdiff-warn-btn::before { font-size: 14px; }
   .sdiff-pop { left: 0; right: 0; width: auto; transform: none; }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 510px) {
   .sdiff-bar { gap: 6px; }
   .sdiff-count-long {
     position: absolute;
@@ -514,7 +515,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    measures: the width that 100% stands for changes when the scrollbar goes
    (see fit() in the script). */
 .sdiff-bar.sdiff-paged {
-  --sdiff-usual: 910px;
+  --sdiff-usual: 945px;
   --sdiff-left: max(8px, calc((var(--sdiff-win, 100%) - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
   align-self: flex-start;
   margin-left: var(--sdiff-left);
@@ -640,6 +641,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
   border-radius: 12px;
   background: var(--sdiff-ink);
   color: #fff;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.35;
   white-space: normal;
@@ -706,7 +708,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
   .sdiff-list { width: max(100%, 320px); }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 510px) {
   .sdiff-bar-rows .sdiff-main { gap: 6px; }
 }
 
@@ -1027,7 +1029,7 @@ html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt svg {
 .sdiff-cmts-none .sdiff-cmts-icon { background: rgba(255, 255, 255, .22); }
 /* A bar that only has a message is as tall with the part as a bar with
    controls. Not in a window so narrow that the part is hidden. */
-@media (min-width: 481px) {
+@media (min-width: 511px) {
   .sdiff-bar.sdiff-bar-quiet.sdiff-bar-cmts { padding: 5px 6px 5px 16px; }
   .sdiff-bar.sdiff-paged.sdiff-bar-quiet.sdiff-bar-cmts { padding: 6px; }
 }
@@ -1036,31 +1038,39 @@ html[data-sdiff-mode] .sdiff-ui.sdiff-cmt-at .sdiff-cmt svg {
    widths go with the ones in "the bar", which are set for a bar that has
    this part. A bar with the "behind main" warning is wider by the warning,
    so it gives things up sooner: the key, the label, and the warning's
-   words, in that order. Beside the docked AI pane the page can be as narrow
-   as 760px in a wide window, which is enough for the whole bar without the
-   warning. */
-@media (max-width: 950px) {
+   words, in that order. */
+@media (max-width: 1030px) {
   .sdiff-bar-behind .sdiff-key { display: none; }
 }
-@media (max-width: 800px) {
+@media (max-width: 840px) {
   .sdiff-bar-behind .sdiff-cmts-slot { display: none; }
 }
-@media (max-width: 700px) {
+@media (max-width: 740px) {
   .sdiff-bar-behind .sdiff-warn { position: static; }
   .sdiff-bar-behind .sdiff-warn-btn { gap: 0; padding: 0 9px; font-size: 0; }
-  .sdiff-bar-behind .sdiff-warn-btn::before { font-size: 13px; }
+  .sdiff-bar-behind .sdiff-warn-btn::before { font-size: 14px; }
   .sdiff-bar-behind .sdiff-pop { left: 0; right: 0; width: auto; transform: none; }
 }
-@media (max-width: 580px) {
+@media (max-width: 610px) {
   .sdiff-cmts-slot { display: none; }
 }
-@media (max-width: 520px) {
+@media (max-width: 550px) {
   .sdiff-bar-behind .sdiff-cmts { display: none; }
 }
-@media (max-width: 480px) {
+@media (max-width: 510px) {
   .sdiff-cmts { display: none; }
 }
+/* Beside the docked AI pane the page can be as narrow as 760px in a wide
+   window, which is too little for the whole bar. A bar with the warning
+   gives up the key and the label there. A bar without it keeps everything:
+   in the windows where the page can get that narrow, its parts are a little
+   closer together beside the pane, as they are in a narrow window. */
 html.ai-pane-docked .sdiff-bar-behind :is(.sdiff-key, .sdiff-cmts-slot) { display: none; }
+@media (max-width: 1530px) {
+  html.ai-pane-docked .sdiff-bar:not(.sdiff-bar-rows),
+  html.ai-pane-docked .sdiff-bar-rows .sdiff-main { gap: 8px; }
+  html.ai-pane-docked .sdiff-mode { padding: 0 9px; }
+}
 
 /* In the list of the branch's pages: the pages that have comments. The
    number has a column of its own at the end of the row, after "New". */
