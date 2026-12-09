@@ -47,7 +47,7 @@ human-triggered pre-merge step, not an automated merge hook.
   If they differ, read the PR's commit directly
   (`git log -1 <oid> --format='%(trailers:only,unfold)'`) and don't switch the user's
   checkout. Check that the trailers' `Ticket:` matches the PR before trusting them.
-- **Author-side notes:** `git log --reverse main..HEAD --format='%(trailers:only,unfold)'` for
+- **Author-side notes:** `git log --reverse origin/main..HEAD --format='%(trailers:only,unfold)'` for
   the trailers, plus the commit bodies for the prose. **`--reverse` is required** — the arc
   walk in Step 2 is oldest-first, and the default `git log` order (newest-first) would invert
   the timeline and let stale, overturned notes win. (Drop the deliberate no-note commits.)

@@ -40,6 +40,13 @@ An example lives in up to three places, and **which one you read from matters**:
 > **Read `local_examples/` first.** If the file exists there it supersedes the client repo copy.
 > Starting from the client repo — or from a blank file — silently drops the pending steps. This
 > is the single most common way TCE work goes wrong.
+>
+> **A local file hides the whole upstream file.** For a given set and client, the local file
+> replaces the upstream one, so it must contain every upstream step. To add one step, fetch the
+> upstream file and extend it; never author a new file that holds only your step, or the page
+> loses every other tab for that client (DOC-7294 hid the Python bitmap tabs this way). The
+> sandbox blocks `raw.githubusercontent.com`, so fetch through the web-fetch agent. Check with
+> `jq '.<set>."<Client>".named_steps' data/examples.json`.
 
 ## Phases
 
