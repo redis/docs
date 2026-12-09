@@ -3854,7 +3854,7 @@
   });
   var fontRead = Promise.race([
     ready,
-    document.fonts && document.fonts.load ? document.fonts.load('500 13px "Space Grotesk"').catch(function () {}) : ready
+    document.fonts && document.fonts.load ? document.fonts.load('500 14px "Space Grotesk"').catch(function () {}) : ready
   ]);
 
   function build() {
