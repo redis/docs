@@ -172,6 +172,12 @@
 | redis_server_sets_items_under_1M | gauge | count | Number of set keys with under 1 million elements |
 | redis_server_sets_items_1M_to_8M | gauge | count | Number of set keys with an element count between 1 million and 8 million |
 | redis_server_sets_items_over_8M | gauge | count | Number of set keys with over 8 million elements |
+| <span class="break-all">redis_server_slowlog_commands_count</span> | gauge | count | Total number of commands written to the [slow log](/content/operate/rs/clusters/logging/redis-slow-log.md), including entries the slow log no longer retains. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_commands_time_ms_sum</span> | gauge | milliseconds | Total execution time of all commands written to the slow log. To calculate the average execution time of a slow command, divide this value by <span class="break-all">redis_server_slowlog_commands_count</span>. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_commands_time_ms_max</span> | gauge | milliseconds | Longest execution time of a single command written to the slow log. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_count</span> | gauge | count | Number of times each command was written to the slow log. The `cmd` label identifies the command. Returned only for commands that were written to the slow log at least once. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_time_ms_sum</span> | gauge | milliseconds | Total execution time of each command's slow log entries. The `cmd` label identifies the command. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_time_ms_max</span> | gauge | milliseconds | Longest execution time of each command written to the slow log. The `cmd` label identifies the command. <sup>[5](#tnote-5)</sup> |
 | redis_server_repl_touch_bytes | gauge | bytes | Number of bytes sent to replicas as TOUCH commands by the shard as a result of a READ command that was processed; calculate the throughput for a time period by comparing the value at different times |
 | <span class="break-all">redis_server_total_commands_processed</span> | gauge | count | Number of commands processed by the shard; calculate the number of commands for a time period by comparing the value at different times |
 | <span class="break-all">redis_server_total_connections_received</span> | gauge | count | Number of connections received by the shard; calculate the number of connections for a time period by comparing the value at different times |
@@ -282,3 +288,4 @@
 2. <a name="tnote-2"></a> Available since RediSearch 2.8.
 3. <a name="tnote-3"></a> Available since RediSearch 2.10.
 4. <a name="tnote-4"></a> Available since RediSearch 8.0.
+5. <a name="tnote-5"></a> Available as of Redis Software version 8.2.6. Requires Redis database version 8.8 or later.
