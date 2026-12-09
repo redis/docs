@@ -15,6 +15,9 @@
      5. When the build has listed the pages that the branch changes, the bar
         also goes from one of those pages to the next, so a reviewer can go
         through the whole branch from one link.
+     6. When the build has listed the lines that the branch changes, a click
+        on a change opens the branch's diff on GitHub at the line that made
+        it.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -1136,7 +1139,11 @@
       if (!el.isConnected || !drawn || !drawn.svg) return;
       var ghost = scrub(el.cloneNode(false));
       ghost.className = 'mermaid sdiff-ghost sdiff-m';
-      ghost.removeAttribute('data-processed');
+      /* Mermaid draws every .mermaid element when the page has loaded, and
+         leaves alone the ones with this attribute. Without it, a page whose
+         load comes after this drawing gets the drawing read as a diagram's
+         source, and an error picture in its place. */
+      ghost.setAttribute('data-processed', 'true');
       ghost.innerHTML = drawn.svg;
       el.parentNode.insertBefore(ghost, el);
       el.classList.remove('sdiff-changed');
@@ -2041,32 +2048,629 @@
   }
   if (DEBUG) api.where = function () { return { index: jump.index, y: jump.y, shown: shown }; };
 
-  /* One shared tooltip for the notes on changed links and formatting. */
+  /* One shared tooltip: for the notes on changed links and formatting, and
+     for the hint that a change leads to its source (see "from a change to
+     its source"). */
+  function showTip(el, text, at) {
+    tip.textContent = text;
+    tip.hidden = false;
+    placeTip(el, at);
+  }
+
+  /* Above the element's first line, or above the point `at` when the
+     pointer is somewhere inside a change. */
+  function placeTip(el, at) {
+    var r = at ? { left: at.x - 12, top: at.y - 10, bottom: at.y + 18 } : el.getClientRects()[0] || el.getBoundingClientRect();
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
+    var topPx = r.top - h - 8;
+    if (topPx < 78) topPx = r.bottom + 8;
+    tip.style.left = left + 'px';
+    tip.style.top = topPx + 'px';
+  }
+
   function setUpTip() {
     tip = make('div', 'sdiff-ui sdiff-tip');
     tip.setAttribute('role', 'tooltip');
     tip.hidden = true;
     document.body.appendChild(tip);
-    function show(el) {
-      tip.textContent = el.getAttribute('data-sdiff-note');
-      tip.hidden = false;
-      var r = el.getClientRects()[0] || el.getBoundingClientRect();
-      var w = tip.offsetWidth, h = tip.offsetHeight;
-      var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
-      var topPx = r.top - h - 8;
-      if (topPx < 78) topPx = r.bottom + 8;
-      tip.style.left = left + 'px';
-      tip.style.top = topPx + 'px';
-    }
     liveRoot.addEventListener('mouseover', function (ev) {
       var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
-      if (el && mode === 'changes') show(el);
+      var mark = el && mode === 'changes' && leadsToSource(ev.target);
+      if (el && mode === 'changes') showTip(el, el.getAttribute('data-sdiff-note') + (mark ? '\n' + sourceHint(mark) : ''));
     });
     liveRoot.addEventListener('mouseout', function (ev) {
       var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
       if (el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) tip.hidden = true;
     });
     window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+  }
+
+  /* ------------------------------------------- from a change to its source --
+     A click on a change opens the place on GitHub where the branch made it:
+     the line in the "Files changed" of the branch's pull request or, when the
+     branch has no pull request yet, in the comparison of the branch with
+     main.
+
+     The page has rendered text, and GitHub wants a file and a line. So the
+     build lists the lines that the branch changes in the files that pages
+     are made from (build/staging_changed_lines.py, published by
+     layouts/partials/staging-diff-lines.html), and the script looks for the
+     listed line that holds the words of the change: among the added lines
+     for what the branch adds, among the removed lines for what it removes.
+     Markdown and the page differ in their punctuation and agree in their
+     words, so only words are compared (see bestLine()).
+
+     A change that no listed line accounts for (text that comes from a
+     layout, or a change that main made on a page where the branch is behind
+     main) opens the diff of the page's own file, or the top of the diff
+     when the branch doesn't change that file.
+
+     A link, a button or a tab inside a change keeps its own job: a reviewer
+     must be able to try a new link. Removed text is not part of the page any
+     more, so a link in it leads to the source like the rest of it. */
+
+  var LINES_URL = opts.lines || '';
+  var REPO = (opts.repo || '').replace(/\/+$/, '');
+  var BRANCH = opts.branch || '';
+  var MAIN = opts.main || 'main';
+  var PULL_KEY = 'sdiff-pull';
+  var SOURCE_HINT = 'Click to see this change on GitHub';
+  var sourceOn = !!(LINES_URL && REPO && BRANCH);
+  /* The build's list, once it is here: for each file, its anchor on GitHub
+     and its removed (old) and added (new) lines. */
+  var sourceFiles = null;
+  /* The number of the branch's pull request, or 0. */
+  var pull = Number(opts.pr) || 0;
+  /* Where each change was found, and what the page was like then (see
+     whereOf()). */
+  var places = new WeakMap(), placed = null;
+  /* The change that the pointer is on, when a hint is for it, the change
+     whose hint is showing, and where the pointer was last seen. */
+  var hintTimer = 0, hintMark = null, hintOn = null, hintAt = null;
+  /* How long the pointer is on a change before the hint shows, in ms: long
+     enough that a pointer on its way across the page sets off no hint at the
+     changes it passes, and short enough to feel like at once. */
+  var HINT_AFTER = 150;
+  /* How long a click waits for a second one, in ms (see setUpSource()). */
+  var OPEN_AFTER = 250, openTimer = 0;
+  /* How many of a change's first words are looked for, and how far from the
+     line that it starts on: so many lines, or so many words. */
+  var FIRST_WORDS = 12, RUN = { lines: 8, words: 36 };
+  /* The same for the longer look that tells two like blocks apart, and how
+     many lines get that look. */
+  var LONG_WORDS = 40, LONG_RUN = { lines: 24, words: 120 }, KEPT = 12;
+  /* How many lines apart two changed lines with words can be and still be
+     one run. Between them are lines that are unchanged or have no words,
+     such as the tags that close a block of HTML. */
+  var GAP = 8;
+  var HTML_TAG = set('a abbr article aside audio b blockquote br button caption center circle code col colgroup dd del details div dl dt em ' +
+    'figcaption figure font footer form g h1 h2 h3 h4 h5 h6 header hr i iframe img input ins kbd label li line link main mark meta nav ' +
+    'nobr ol option p path picture pre rect s script section select small source span strong style sub summary sup svg table tbody td ' +
+    'textarea tfoot th thead tr u ul var video wbr');
+  /* Blocks that hold other blocks, as a rule (see sourceOf()). */
+  var CONTAINER = set('address article aside details dialog div dl fieldset figure footer form header hgroup main nav ol section table tbody tfoot thead ul');
+
+  function wordsOf(s) {
+    return s.toLowerCase().match(RE_WORDS) || [];
+  }
+
+  /* A line of Markdown as the page has it: without the addresses of its
+     links and without tags, which the page doesn't show. Of a shortcode
+     call, only the values that it is given can end up on the page (the
+     description of an example, the title of a tab). A placeholder such as
+     <cluster-name> is not a tag, and the page shows it. */
+  function lineWords(text) {
+    return wordsOf(text.replace(/\]\((?:\{\{.*?\}\}|[^)])*\)/g, '] ')
+      .replace(/\{\{[<%].*?[%>]\}\}/g, function (call) { return ' ' + (call.match(/"[^"]*"/g) || []).join(' ') + ' '; })
+      .replace(/<\/?([A-Za-z][\w-]*)[^>]*>/g, function (tag, name) { return HTML_TAG[name.toLowerCase()] ? ' ' : tag; }));
+  }
+
+  function indexSource(data) {
+    var out = Object.create(null);
+    ((data && data.files) || []).forEach(function (f) {
+      var o = { id: f.id, old: [], new: [] };
+      function add(list, texts, first, hunk) {
+        (texts || []).forEach(function (text, i) {
+          var w = lineWords(text);
+          if (!w.length) return;
+          /* What is weighed against the block: the words of three letters
+             and more, when the line has any. The rest is mostly Markdown's
+             own (the "a" and "b" that name the boxes of a diagram). */
+          var long = w.filter(function (x) { return x.length > 2; });
+          list.push({ n: first + i, hunk: hunk, w: w, set: new Set(w), body: new Set(long.length ? long : w) });
+        });
+      }
+      (f.hunks || []).forEach(function (h, i) {
+        add(o.old, h.del, h.old, i);
+        add(o.new, h.add, h.new, i);
+      });
+      out[f.path] = o;
+    });
+    return out;
+  }
+
+  /* The text under `node` as one side of the diff has it: `old` leaves out
+     what the branch adds and reads the removed words from their marks, `new`
+     leaves out what the branch removes. */
+  function sideText(node, side, out) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { out.push(c.nodeValue); continue; }
+      if (c.nodeType !== 1) continue;
+      var cl = c.classList;
+      if (cl.contains('sdiff-ui')) continue;
+      if (side === 'new' ? cl.contains('sdiff-del') || cl.contains('sdiff-ghost') : cl.contains('sdiff-ins') || cl.contains('sdiff-added')) continue;
+      if (c.hasAttribute('data-sdiff-t')) { out.push(c.getAttribute('data-sdiff-t')); continue; }
+      if (c.localName === 'style' || c.localName === 'script') continue;
+      /* The words on a control are a layout's, not the source's: the
+         "Language:" list and the buttons at the top of a code example. */
+      if (CONTROL[c.localName] || c.localName === 'label') continue;
+      if (c.localName === 'img') out.push(c.getAttribute('alt') || '');
+      sideText(c, side, out);
+    }
+    return out;
+  }
+
+  /* This page's file, as the list of lines names it: content/…/page.md. The
+     list of the branch's pages has it (see "the pages the branch changes").
+     A page that the branch doesn't change has none. */
+  function ownFile() {
+    if (opts.source) return opts.source;
+    var at = pages ? placeOf() : -1;
+    return at >= 0 ? pages[at].file : '';
+  }
+
+  function sideOf(mark) {
+    return mark.classList.contains('sdiff-del') || mark.classList.contains('sdiff-ghost') ? 'old' : 'new';
+  }
+
+  /* The length of the longest run of words that `a` and `b` share, in order
+     and not necessarily next to each other. */
+  function inOrder(a, b) {
+    var prev = new Array(b.length + 1).fill(0), cur = new Array(b.length + 1).fill(0), i, j;
+    for (i = 1; i <= a.length; i++) {
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+      }
+      var t = prev; prev = cur; cur = t;
+    }
+    return prev[b.length];
+  }
+
+  function bitsOf(n) {
+    var c = 0;
+    while (n) { n &= n - 1; c++; }
+    return c;
+  }
+
+  /* Whether the listed line at j goes on from the one before it: in the
+     same hunk, or a few unchanged lines further (a removed block comes in
+     several hunks when some of its lines are the same as lines of what
+     took its place). */
+  function goesOn(lines, j) {
+    return lines[j].hunk === lines[j - 1].hunk || lines[j].n - lines[j - 1].n <= GAP;
+  }
+
+  /* The words of a listed line and of the listed lines that go on from it.
+     The source may break a sentence or a block of code over several lines,
+     and a change that starts on a line can run on over the next ones. */
+  function runWords(lines, i, far) {
+    var most = far ? LONG_RUN : RUN, out = lines[i].w, j = i + 1;
+    if (j >= lines.length || !goesOn(lines, j)) return out;
+    out = out.slice();
+    for (; j < lines.length && goesOn(lines, j) && j - i < most.lines && out.length < most.words; j++) {
+      Array.prototype.push.apply(out, lines[j].w);
+    }
+    return out;
+  }
+
+  /* The best of `lines` for a change with these first words, in a block with
+     these words: the line that the change starts on. Four things are
+     weighed. Cover: how many of the first words the line and the lines after
+     it have, in their order. Within: how much of the line is in the block,
+     which tells apart two lines that got the same word. Lead: how many of
+     the first words follow each other from a place on the line itself,
+     which tells the line that the change starts on from the one before it.
+     Long: the same as cover for more of the change's words (`all`) and
+     more lines, which tells apart two blocks of code that start with the
+     same lines. A line with none of the first words is not where a change
+     starts.
+
+     `after` is the line that the change before this one was found on: of
+     two equal lines, the first one from there on wins, because the changes
+     on the page come in the order of the lines. */
+  function bestLine(first, block, lines, after, all) {
+    var n = lines.length, count = first.length, masks = new Array(n), top = [], i, j, k, c;
+    var more = all && all.length > count ? all.slice(0, LONG_WORDS) : null;
+    for (i = 0; i < n; i++) {
+      var m = 0, has = lines[i].set;
+      for (j = 0; j < count; j++) if (has.has(first[j])) m |= 1 << j;
+      masks[i] = m;
+    }
+    for (i = 0; i < n; i++) {
+      if (count && !masks[i]) continue;
+      var L = lines[i], run = masks[i], shared = 0;
+      for (j = i + 1; j < n && j - i < RUN.lines && goesOn(lines, j); j++) run |= masks[j];
+      L.body.forEach(function (w) { if (block.has(w)) shared++; });
+      c = { line: L, at: i, cover: count ? bitsOf(run) / count : 0, within: shared / L.body.size, lead: 0, long: 0 };
+      c.score = c.cover * 2 + c.within + (masks[i] & 1 ? 0.05 : 0) + (L.n >= after ? 0.01 : 0);
+      /* Keep the best few, the earlier line first among equals. */
+      for (k = top.length; k > 0 && top[k - 1].score < c.score; k--);
+      if (k < KEPT) {
+        top.splice(k, 0, c);
+        if (top.length > KEPT) top.pop();
+      }
+    }
+    var best = null;
+    for (i = 0; i < top.length; i++) {
+      c = top[i];
+      if (count) {
+        var words = runWords(lines, c.at), own = c.line.w.length;
+        c.cover = inOrder(first, words) / count;
+        for (j = 0; j < own; j++) {
+          for (k = 0; k < count && j + k < words.length && words[j + k] === first[k]; k++);
+          if (k / count > c.lead) c.lead = k / count;
+        }
+        c.long = more ? inOrder(more, runWords(lines, c.at, true)) / more.length : c.cover;
+      }
+      c.score = c.cover * 2 + c.within + c.lead * 0.1 + c.long * 0.5 + (c.line.n >= after ? 0.01 : 0);
+      if (!best || c.score > best.score || (c.score === best.score && c.line.n < best.line.n)) best = c;
+    }
+    if (DEBUG) bestLine.seen = top;
+    return best;
+  }
+
+  /* Whether a line accounts for a change. A change of one or two words needs
+     the rest of its block to agree with the line, and so does one with no
+     words at all (a change of punctuation or of formatting). A line of
+     another file than the page's own (`strict`) needs more: two code
+     examples can start with the same lines. */
+  function accounts(c, count, strict) {
+    if (!c) return false;
+    if (strict) return count >= 3 ? c.cover >= 0.8 && c.within >= 0.5 && c.long >= 0.5 : count > 0 && c.cover === 1 && c.within >= 0.8;
+    if (count >= 3) return c.cover >= 0.6 && (c.within >= 0.3 || c.cover >= 0.9);
+    if (count >= 1) return c.cover === 1 && c.within >= 0.5;
+    return c.within >= 0.7;
+  }
+
+  /* A diagram, or a part that is only flagged as changed, shows more than
+     what changed. It has no first words to go by, only its block. */
+  function isWhole(mark) {
+    return mark.classList.contains('sdiff-changed') || mark.classList.contains('mermaid') || mark.matches(OPAQUE);
+  }
+
+  /* The picture that a mark is about, when it is about nothing else: the
+     element itself, or the only thing in a mark with no words. */
+  function pictureOf(mark) {
+    if (mark.localName === 'img') return mark;
+    var imgs = mark.querySelectorAll('img');
+    return imgs.length === 1 && !RE_WORDCHAR.test(mark.textContent) && !mark.querySelector('[data-sdiff-t]') ? imgs[0] : null;
+  }
+
+  /* The changed file that a picture on the page comes from: the site serves
+     static/images/… as …/images/…. */
+  function pictureFile(img) {
+    var at = (img.getAttribute('src') || '').split(/[?#]/)[0].lastIndexOf('/images/');
+    if (at < 0) return '';
+    var path = 'static' + (img.getAttribute('src') || '').split(/[?#]/)[0].slice(at);
+    return sourceFiles[path] ? path : '';
+  }
+
+  /* Where the branch made the change that `mark` shows: a file's anchor,
+     the side of the diff (L is the old one, R the new) and a line. Without a
+     line when no listed line accounts for the change, and null when the
+     branch doesn't change the page's file either. */
+  function sourceOf(mark, after) {
+    if (!sourceFiles) return null;
+    if (places.has(mark)) return places.get(mark);
+    var side = sideOf(mark), S = side === 'old' ? 'L' : 'R';
+    var file = ownFile(), own = sourceFiles[file], place = null, c;
+
+    /* A picture whose file changed has no changed line: the line that names
+       it is as it was. */
+    var img = pictureOf(mark), drawn = img && pictureFile(img);
+    if (drawn) place = { path: drawn, id: sourceFiles[drawn].id, side: '', line: 0 };
+
+    var all = wordsOf(sideText(mark, side, mark.localName === 'img' ? [mark.getAttribute('alt') || ''] : []).join(' '));
+    var first = isWhole(mark) ? [] : all.slice(0, FIRST_WORDS);
+    var box = mark.closest('td,th') ? mark.closest('tr') : mark.closest(BLOCK_SEL);
+    /* A section or a div that holds other blocks says nothing about where
+       in the file a change is: every line is in it. The change then stands
+       for its own block. */
+    if (box && box !== mark && CONTAINER[box.localName] && box.querySelector(BLOCK_SEL)) box = mark;
+    var block = new Set(wordsOf(sideText(box || mark, side, []).join(' ')));
+    all.forEach(function (w) { block.add(w); });
+
+    if (!place && own) {
+      c = bestLine(first, block, own[side], after || 0, all);
+      if (accounts(c, first.length, false)) place = { path: file, id: own.id, side: S, line: c.line.n };
+    }
+    if (!place) {
+      /* Text that the page takes from another file: an embed, a code
+         example, a data file. The best line of all of them and, of two
+         equal ones, the one in the file with fewer changed lines (a file
+         that is put together from others has the same lines as they do). */
+      var other = null;
+      Object.keys(sourceFiles).forEach(function (path) {
+        if (path === file) return;
+        var lines = sourceFiles[path][side];
+        c = bestLine(first, block, lines, 0, all);
+        if (!accounts(c, first.length, true)) return;
+        if (!other || c.score > other.c.score || (c.score === other.c.score && lines.length < other.size)) other = { c: c, path: path, size: lines.length };
+      });
+      if (other) place = { path: other.path, id: sourceFiles[other.path].id, side: S, line: other.c.line.n };
+    }
+    if (!place && own) place = { path: file, id: own.id, side: '', line: 0 };
+    places.set(mark, place);
+    return place;
+  }
+
+  /* Every change's place, in the order of the page, so that each one can go
+     by where the one before it was found. */
+  function placeAll() {
+    var marks = Array.prototype.slice.call(liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)')), after = { L: 0, R: 0 }, i, p;
+    for (i = 0; i < marks.length; i++) {
+      p = sourceOf(marks[i], after[sideOf(marks[i]) === 'old' ? 'L' : 'R']);
+      if (p && p.line) after[p.side] = p.line;
+    }
+    var file = ownFile(), own = sourceFiles[file];
+    if (own && !api.behind) pairOff(marks, file, own);
+    /* The old drawing of a changed diagram stands in front of the new one
+       (see drawOldDiagram()). It is the same change, so it leads to the
+       same place. */
+    marks.forEach(function (m) {
+      var twin = m.classList.contains('sdiff-ghost') && m.classList.contains('mermaid') && m.nextElementSibling;
+      p = twin && twin.classList.contains('mermaid') && places.get(twin);
+      if (p && p.line && !(places.get(m) || {}).line) places.set(m, p);
+    });
+  }
+
+  /* The diagrams and the other parts that are flagged as a whole, when no
+     line accounts for them, are paired off in their order with the hunks
+     that no change was found in: a diagram with one more arrow may have no
+     words in common with the line that draws the arrow, but it is the one
+     change left over, and that line is the one hunk left over. A change is
+     only paired with a hunk that lies between the hunks of the changes
+     around it. A change with words of its own is never paired: if no line
+     has its words, the branch didn't write them here.
+
+     Not on a page that is behind main (see placeAll()): many of its changes
+     are main's, and no hunk of the branch is theirs. */
+  function pairOff(marks, file, own) {
+    var p;
+    /* The hunk of every listed line, and the first listed line on each side
+       of every hunk. */
+    var hunkAt = Object.create(null), hunks = [], taken = new Set();
+    ['old', 'new'].forEach(function (side) {
+      own[side].forEach(function (L) {
+        hunkAt[(side === 'old' ? 'L' : 'R') + L.n] = L.hunk;
+        var h = hunks[L.hunk] || (hunks[L.hunk] = {});
+        if (!h[side]) h[side] = L.n;
+      });
+    });
+    var at = marks.map(function (m) {
+      p = places.get(m);
+      return p && p.line && p.path === file ? hunkAt[p.side + p.line] : -1;
+    });
+    at.forEach(function (h) { if (h >= 0) taken.add(h); });
+    marks.forEach(function (m, n) {
+      p = places.get(m);
+      if (!p || p.line || p.path !== file || !isWhole(m)) return;
+      var low = -1, high = hunks.length, side = sideOf(m), other = side === 'old' ? 'new' : 'old', found = -1, k;
+      for (k = n - 1; k >= 0; k--) if (at[k] >= 0) { low = at[k]; break; }
+      for (k = n + 1; k < marks.length; k++) if (at[k] >= 0) { high = at[k]; break; }
+      /* The first free hunk in between that has lines on the change's side.
+         Failing that, the first free one: a diagram that lost an arrow is
+         on the page as it is now, and its hunk has removed lines only. */
+      for (k = low + 1; k < high && found < 0; k++) if (hunks[k] && !taken.has(k) && hunks[k][side]) found = k;
+      for (k = low + 1; k < high && found < 0; k++) if (hunks[k] && !taken.has(k)) found = k;
+      if (found < 0) return;
+      taken.add(found);
+      at[n] = found;
+      var on = hunks[found][side] ? side : other;
+      places.set(m, { path: file, id: own.id, side: on === 'old' ? 'L' : 'R', line: hunks[found][on], guess: true });
+    });
+  }
+
+  /* The place of one change, for a click or for a hint. The places are
+     worked out when the first one is asked for, all of them at once (see
+     placeAll()), and again when the page isn't what it was: when it has
+     finished loading, because a diagram is drawn only then, and when a
+     change has come or gone, such as the old drawing of a changed diagram. */
+  function whereOf(mark) {
+    if (!sourceFiles) return null;
+    var count = liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)').length, done = document.readyState === 'complete';
+    if (!placed || placed.count !== count || placed.done !== done) {
+      var t0 = performance.now();
+      places = new WeakMap();
+      placeAll();
+      placed = { count: count, done: done };
+      if (DEBUG) api.sourceTime = performance.now() - t0;
+    }
+    return sourceOf(mark, 0);
+  }
+
+  function sourceUrl(place) {
+    var base = pull ? REPO + '/pull/' + pull + '/files' : REPO + '/compare/' + MAIN + '...' + BRANCH;
+    return base + (place ? '#diff-' + place.id + (place.line ? place.side + place.line : '') : '');
+  }
+
+  /* What a click on `mark` opens, in words: the change's own line, the diff
+     of the page's file when no line was found, or the whole diff. */
+  function sourceHint(mark) {
+    var p = whereOf(mark);
+    if (!p) return 'Click to see the branch’s changes on GitHub';
+    return p.line || p.path !== ownFile() ? SOURCE_HINT : 'Click to see this page’s changes on GitHub';
+  }
+
+  function hasSelection() {
+    var picked = window.getSelection && window.getSelection();
+    return !!picked && !picked.isCollapsed;
+  }
+
+  /* The mark that a click or a pointer on `target` is about, when that leads
+     to the source. */
+  function leadsToSource(target) {
+    if (!sourceOn || mode !== 'changes' || !target.closest) return null;
+    var mark = target.closest('.sdiff-m');
+    if (!mark || mark.closest('.sdiff-ui')) return null;
+    var busy = target.closest('a[href],button,summary,label,input,select,textarea,video,audio,[role="tab"],[role="button"],[onclick],[contenteditable]');
+    if (busy && liveRoot.contains(busy) && sideOf(mark) === 'new') return null;
+    return mark;
+  }
+
+  function setUpSource() {
+    if (!sourceOn) return;
+    document.documentElement.setAttribute('data-sdiff-source', '');
+    fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      sourceFiles = indexSource(data);
+    }).catch(function () { /* a click then opens the top of the diff */ });
+
+    /* The branch's pull request, asked for once in a tab. GitHub answers
+       anyone for a public repository, some sixty times an hour. Without an
+       answer the links go to the comparison with main, which shows the same
+       diff. */
+    if (!pull) {
+      var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
+      try {
+        /* "None" is believed for ten minutes: a pull request may be opened
+           while the reviewer has the page open. */
+        var kept = JSON.parse(sessionStorage.getItem(PULL_KEY));
+        if (kept && kept.branch === BRANCH && (kept.pull || Date.now() - kept.at < 600000)) { pull = kept.pull; repo = null; }
+      } catch (e) { /* ask */ }
+      if (repo) {
+        fetch('https://api.github.com/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
+              encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+          return res.ok ? res.json() : Promise.reject(res.status);
+        }).then(function (list) {
+          pull = (list && list[0] && list[0].number) || 0;
+          try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
+        }).catch(function () { /* the comparison with main, then */ });
+      }
+    }
+
+    /* A click opens the source a moment later, not at once: a double click
+       must still select a word, and its first click is a click like any
+       other. The second press comes within that moment and calls it off. */
+    liveRoot.addEventListener('mousedown', function () {
+      clearTimeout(openTimer);
+      /* A press is a click or the start of a selection, and the hint is in
+         the way of both. */
+      noHint();
+      if (hintOn && hintOn === hintMark) tip.hidden = true;
+    });
+    liveRoot.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0) return;
+      var mark = leadsToSource(ev.target);
+      if (!mark) return;
+      ev.preventDefault();
+      /* The site opens a picture that is clicked, in this tab (a listener on
+         the document in static/js/index.js). A changed picture leads to its
+         source like any other change, so the click stops here. */
+      if (ev.target.localName === 'img') ev.stopPropagation();
+      clearTimeout(openTimer);
+      /* Text that the reader has just selected, by dragging or with a
+         second or third click. */
+      if (ev.detail > 1 || hasSelection()) return;
+      if (tip) tip.hidden = true;
+      var url = sourceUrl(whereOf(mark));
+      openTimer = setTimeout(function () {
+        if (!hasSelection()) window.open(url, '_blank', 'noopener');
+      }, OPEN_AFTER);
+    });
+
+    /* A hint, for a pointer that is on a change. It shows every time: a hint
+       that stopped after its first few showings read as a fault. A change
+       with a note shows the note at once, and the hint with it (see
+       setUpTip()).
+
+       It is the pointer that sets off a hint, by coming onto a change or by
+       moving on one, and not the page. After a scroll the browser says what
+       is under the pointer now, with a mouseover that has the pointer where
+       it was. A hint for that would come and go all the way down a page that
+       is scrolled with the pointer over its text. */
+    function hintSoon() {
+      var mark = hintMark;
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(function () {
+        hintTimer = 0;
+        if (mark !== hintMark || !mark.isConnected || mode !== 'changes') return;
+        showTip(mark, sourceHint(mark), hintAt);
+        hintOn = mark;
+      }, HINT_AFTER);
+    }
+    function noHint() {
+      clearTimeout(hintTimer);
+      hintTimer = 0;
+    }
+    function hintShows() {
+      return !!hintMark && hintOn === hintMark && !tip.hidden;
+    }
+    function pointerMoved(ev) {
+      var moved = !hintAt || ev.clientX !== hintAt.x || ev.clientY !== hintAt.y;
+      hintAt = hintAt || {};
+      hintAt.x = ev.clientX;
+      hintAt.y = ev.clientY;
+      return moved;
+    }
+    liveRoot.addEventListener('mouseover', function (ev) {
+      var moved = pointerMoved(ev), mark = leadsToSource(ev.target);
+      if (mark && ev.target.closest('[data-sdiff-note]')) mark = null;
+      /* From one part of a change to another: its hint is on its way, or
+         it is showing and goes with the pointer. */
+      if (mark && mark === hintMark && (hintTimer || hintShows())) {
+        if (moved && hintShows()) placeTip(mark, hintAt);
+        return;
+      }
+      noHint();
+      /* Onto another change, or onto a link or a button in this one, whose
+         click is its own: this hint would say the wrong thing there. */
+      if (hintShows() && !ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
+      hintMark = mark;
+      if (mark && moved) hintSoon();
+    });
+    liveRoot.addEventListener('mousemove', function (ev) {
+      if (!pointerMoved(ev) || !hintMark || ev.buttons) return;
+      /* The hint stays with the pointer. In a change of many lines, a hint
+         that stayed where it first showed would soon be far from what the
+         pointer is on. */
+      if (hintShows()) placeTip(hintMark, hintAt);
+      /* A scroll or a click took the hint away, the pointer is still on the
+         change, and now it moves: the hint comes back. */
+      else if (!hintTimer) hintSoon();
+    }, { passive: true });
+    liveRoot.addEventListener('mouseout', function (ev) {
+      var mark = ev.target.closest && ev.target.closest('.sdiff-m');
+      if (mark && !(ev.relatedTarget && mark.contains(ev.relatedTarget))) {
+        noHint();
+        hintMark = hintOn = null;
+        if (!ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
+      }
+    });
+    /* A hint that was on its way doesn't show while the page scrolls. */
+    window.addEventListener('scroll', noHint, { passive: true });
+  }
+  if (DEBUG) {
+    api.source = function (mark) {
+      var p = whereOf(mark);
+      return p ? { path: p.path, side: p.side, line: p.line, guess: !!p.guess, url: sourceUrl(p) } : { url: sourceUrl(null) };
+    };
+    /* The lines that were weighed for a mark in its page's own file. */
+    api.sourceWhy = function (mark) {
+      bestLine.seen = null;
+      var own = sourceFiles && sourceFiles[ownFile()];
+      if (own) {
+        var side = sideOf(mark), all = wordsOf(sideText(mark, side, mark.localName === 'img' ? [mark.getAttribute('alt') || ''] : []).join(' '));
+        bestLine(isWhole(mark) ? [] : all.slice(0, FIRST_WORDS), new Set(all), own[side], 0, all);
+      }
+      return (bestLine.seen || []).map(function (c) {
+        return { line: c.line.n, cover: c.cover, within: c.within, lead: c.lead, long: c.long, score: c.score, words: c.line.w.slice(0, 14).join(' ') };
+      });
+    };
+    api.sourceReady = function () { return !!sourceFiles; };
+    api.sourceFile = ownFile;
   }
 
   /* ----------------------------------------------- changes you can't see */
@@ -2271,7 +2875,7 @@
     var out = [];
     list.forEach(function (p) {
       if (p && typeof p.url === 'string' && p.url.indexOf(NEW_ROOT) === 0) {
-        out.push({ url: p.url, title: collapse(String(p.title || '')), status: p.status });
+        out.push({ url: p.url, title: collapse(String(p.title || '')), status: p.status, file: typeof p.file === 'string' ? p.file : '' });
       }
     });
     return out;
@@ -2527,6 +3131,7 @@
       api.state = 'changed';
       showControls();
       setUpTip();
+      setUpSource();
       watchWidth();
     }
     addNotes();

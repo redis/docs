@@ -156,6 +156,14 @@ jobs:
             # the script fails there is no file, and the bar has no page
             # buttons.
             python3 build/staging_changed_pages.py "$merge_base" > staging-changed-pages || rm -f staging-changed-pages
+
+            # List the lines that this branch changes in the files that
+            # pages are made from (content, code examples, data). With the
+            # list, a click on a change on a staging page opens the branch's
+            # diff on GitHub at the line that made the change
+            # (layouts/partials/staging-diff-lines.html reads the file). If
+            # the script fails there is no file, and a click does nothing.
+            python3 build/staging_changed_lines.py "$merge_base" > staging-changed-lines.json || rm -f staging-changed-lines.json
           fi
         fi
 
