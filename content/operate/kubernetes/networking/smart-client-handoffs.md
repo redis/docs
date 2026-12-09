@@ -5,7 +5,7 @@ categories:
 - docs
 - operate
 - kubernetes
-description: Enable smart client handoffs (SCH) to avoid client disruptions during cluster maintenance and upgrades on Redis Software for Kubernetes.
+description: Enable smart client handoffs (SCH) to reduce the likelihood of client disruptions during cluster maintenance and upgrades on Redis Software for Kubernetes.
 linkTitle: Smart client handoffs
 weight: 98
 ---
@@ -16,12 +16,7 @@ This page describes how to enable SCH on Redis Software for Kubernetes when your
 
 ## Prerequisites
 
-You need a RedisEnterpriseCluster (REC) running a version of Redis Software that supports SCH:
-
-- Redis Software 8.0.2-17 or later for standalone (Enterprise cluster mode) connections.
-- Redis Software 8.0.16-29 or later for [OSS Cluster API]({{< relref "/operate/rs/databases/configure/oss-cluster-api" >}}) connections.
-
-You also need Redis Software for Kubernetes 8.2.6 or later.
+You need Redis Software for Kubernetes [8.2.6-21]({{< relref "/operate/kubernetes/release-notes/8-2-6-releases/8-2-6-21-october2026" >}}) or later. That release added the `clientMaintenanceNotifications` field to the RedisEnterpriseCluster (REC) custom resource, and each operator release bundles a specific Redis Software version that supports SCH.
 
 In your application code, you need a client library that supports SCH (see [SCH support in Redis client libraries]({{< relref "/develop/clients/sch#sch-support-in-redis-client-libraries" >}}) for
 more information).
