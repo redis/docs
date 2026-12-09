@@ -6,7 +6,7 @@ categories:
 - integrate
 - rs
 - rdi
-description: Configure disaster recovery for Redis Data Integration with GCS or DynamoDB leader election.
+description: Configure disaster recovery for Redis Data Integration with an external leader election lease.
 group: di
 hideListLinks: true
 linkTitle: Disaster recovery (DR)
@@ -29,8 +29,9 @@ a database instance at each site, so this state replicates between the sites. Ea
 connects to the database instance at its own site.
 
 For [Kubernetes installations](/content/integrate/redis-data-integration/installation/install-k8s.md),
-RDI supports leases in Google Cloud Storage (GCS), since RDI 1.15.0, and in Amazon DynamoDB,
-since RDI 2.2.0. DR requires a Kubernetes installation and one of these lease stores.
+RDI supports leases in Google Cloud Storage (GCS) from RDI 1.15.0, Amazon DynamoDB from
+RDI 2.2.0, and Azure Cosmos DB from RDI 2.4.0. DR requires a Kubernetes installation and one
+of these lease stores.
 
 DR differs from the
 [high availability (HA) pair](/content/integrate/redis-data-integration/installation/install-vm.md#installing-with-high-availability)
@@ -150,15 +151,15 @@ set up both sites as described here, and deploy the pipelines. RDI then takes a 
 ### Configure a lease
 
 RDI needs a lease store that allows at most one leader and stays available when any one site or
-region fails. The lease is one record that the instances at every site read and write. Both
+region fails. The lease is one record that the instances at every site read and write. The
 supported stores meet these requirements:
 
-| Requirement | GCS lease | DynamoDB lease |
-| :-- | :-- | :-- |
-| All sites of a DR setup use one record. | The object that `gcsLease.objectName` names. | The item that `dynamoDBLease.keyName` names. |
-| Each write is conditional. It succeeds only if the lease is free, expired, or held by the writing instance, so two sites can't both acquire it. | Conditional object creation and metadata updates. | Conditional `PutItem` and `DeleteItem` requests. |
-| The store checks each condition against the latest write from any site, not a local copy. | Cloud Storage is strongly consistent. It writes object metadata, which holds the lease, synchronously across the bucket's regions. | Only a global table with multi-Region strong consistency (MRSC) does this. In the default eventual consistency mode, each Region checks its own copy. |
-| The lease survives the loss of any one site or region. | Use a dual-region or multi-region bucket. | Use an MRSC table, which spans three Amazon Web Services (AWS) Regions. A replica Region that can reach neither of the other two rejects writes, so its site stops leading. |
+| Requirement | GCS lease | DynamoDB lease | Cosmos DB lease |
+| :-- | :-- | :-- | :-- |
+| All sites of a DR setup use one record. | The object that `gcsLease.objectName` names. | The item that `dynamoDBLease.keyName` names. | The item that `cosmosLease.itemID` names. |
+| Each write is conditional. It succeeds only if the lease is free, expired, or held by the writing instance, so two sites can't both acquire it. | Conditional object creation and metadata updates. | Conditional `PutItem` and `DeleteItem` requests. | Conditional item creation, replacement, and deletion using the item entity tag (ETag). |
+| The store checks each condition against the latest write from any site, not a local copy. | Cloud Storage is strongly consistent. It writes object metadata, which holds the lease, synchronously across the bucket's regions. | Only a global table with multi-Region strong consistency (MRSC) does this. In the default eventual consistency mode, each Region checks its own copy. | Use an account with Strong consistency. |
+| The lease survives the loss of any one site or region. | Use a dual-region or multi-region bucket. | Use an MRSC table, which spans three Amazon Web Services (AWS) Regions. A replica Region that can reach neither of the other two rejects writes, so its site stops leading. | Use several regions and enable per-partition automatic failover. Lease writes can pause during the failover. |
 
 The lease holds the leader's `instanceID` and an expiry time. If no site can reach the store, no
 instance can become the leader, and the pipelines stop.
@@ -168,14 +169,15 @@ access. Return to [Prepare both sites](#prepare-both-sites) before configuring o
 
 - [Create the GCS bucket](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#create-the-bucket)
 - [Create the DynamoDB table](/content/integrate/redis-data-integration/installation/disaster-recovery/dynamodb.md#create-the-table)
+- [Prepare the Cosmos DB account and container](/content/integrate/redis-data-integration/installation/disaster-recovery/cosmos.md#prepare-the-account-and-container)
 
 With more than two sites, sites can share a replica Region of the DynamoDB table.
 
 > [!WARNING]
-> Set `operator.leaderElection.leaseType` to `gcs` or `dynamodb`, as the provider guides show.
-> RDI uses the `redsync` lease for any other value, and `redsync` can't be used with an
-> Active-Active RDI database. After installing, check that the operator log at each site
-> contains `Creating GCS lease` or `Creating DynamoDB lease`.
+> Set `operator.leaderElection.leaseType` explicitly to `gcs`, `dynamodb`, or `cosmos`, as
+> the provider guides show. If you omit it, RDI uses `redsync`, which can't be used with an
+> Active-Active RDI database. After installing, check leadership and the lease access logs
+> at every site as described in the provider guide.
 
 #### Protect the lease
 
@@ -186,13 +188,17 @@ With more than two sites, sites can share a replica Region of the DynamoDB table
 > For GCS, don't apply an Object Lifecycle Management rule that deletes the lease object,
 > such as a rule that deletes objects by age. RDI creates the object once and then only
 > updates it, so such a rule eventually deletes it.
+>
+> For Cosmos DB, do not enable a container time to live (TTL) that deletes the lease item.
+> RDI manages the lease expiry itself.
 
 #### Share a lease store between DR setups
 
 A DR setup uses one lease for all its pipelines. Separate DR setups, such as a production
-setup and a test setup, can share one GCS bucket or DynamoDB table. Give each setup its own
-lease with `gcsLease.objectName` or `dynamoDBLease.keyName`, and use the same value at every
-site of that setup. For example, in the DynamoDB values files of the production setup:
+setup and a test setup, can share one GCS bucket, DynamoDB table, or Cosmos DB container. Give
+each setup its own lease with `gcsLease.objectName`, `dynamoDBLease.keyName`, or
+`cosmosLease.itemID`, and use the same value at every site of that setup. For example, in
+the DynamoDB values files of the production setup:
 
 ```yaml
 operator:
