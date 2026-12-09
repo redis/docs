@@ -204,9 +204,8 @@ targets:
       password: ${TARGET_DB_PASSWORD}
 ```
 
-RDI 1.19.1 and RDI 2.0.0 bundle Debezium 3.5. The comparison and connector
-notes in this section apply to those releases. RDI 2.2.0 is planned to use
-Debezium 3.7.
+RDI 2.2.2 bundles Debezium 3.5.0. The comparison and connector notes in this
+section apply to this release.
 
 {{< embed-md "rdi-snapshot-modes-2-2-2.md" >}}
 
