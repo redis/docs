@@ -15,133 +15,120 @@ type: integration
 weight: 61
 ---
 
-RDI API v1 is deprecated as of RDI 1.19.0. Existing v1 endpoints remain available for backward compatibility, but Redis recommends moving all integrations to API v2. API v1 will not be extended with new RDI features and may be removed in a future RDI version. See the [RDI API reference](/content/integrate/redis-data-integration/reference/api-reference.md) for the current request and response schemas.
+Redis Data Integration (RDI) 2.4.0 removes most version 1 application programming interface (API) endpoints. Migrate clients to API v2 before upgrading. Removed routes return `404 Not Found`.
+
+API v1 was deprecated in RDI 1.19.0. Only the [retained v1 endpoints](#retained-v1-endpoints) are available in RDI 2.4.0. See the [API reference](/content/integrate/redis-data-integration/reference/api-reference.md) for request and response models.
 
 ## What changes in API v2
 
-API v2 uses the pipeline resource to represent the current state of a pipeline. Operations update that resource and return its current state, so applications no longer need to poll a separate action ID. API v2 scopes related operations under a pipeline name in the request path.
+API v2 scopes pipeline operations by name. Use `default` for an existing default pipeline, or the name of another pipeline. See [Multiple pipelines](/content/integrate/redis-data-integration/data-pipelines/multiple-pipelines.md) for naming rules and [Multiple sources](/content/integrate/redis-data-integration/data-pipelines/multiple-sources.md) for source names.
 
-> [!NOTE]
-> RDI 2.2.0 supports multiple pipelines. A pipeline name must be 3 to 20 characters long, start
-> with a lowercase letter, end with a letter or a digit, contain only lowercase letters, digits,
-> and dashes, and not contain consecutive dashes. The name `rdi` is reserved. Requests for a
-> non-default pipeline include its name in the path, and its ingress and metrics paths also start
-> with that name. API v1 manages only the `default` pipeline. See
-> [Multiple pipelines in one RDI installation](/content/integrate/redis-data-integration/data-pipelines/multiple-pipelines.md).
-
-The API version is part of the URL. Update `/api/v1` requests to use `/api/v2` where a corresponding v2 endpoint is available. You should also review the request and response models, because they can differ between versions.
-
-## API v1 and multiple sources
-
-API v1 handles single-source pipelines only, so
-you must use API v2 to manage [a pipeline with several sources](/content/integrate/redis-data-integration/data-pipelines/multiple-sources.md). In particular:
-
-- `POST /api/v1/pipelines`, `PATCH /api/v1/pipelines`, and `POST /api/v1/pipelines/sources/dry-run` reject a configuration with more than one source with `422 Unprocessable Content` and `Only a single source per pipeline is supported`.
-- `PUT /api/v1/secrets`, `PUT /api/v1/secrets/{secret_name}`, and the v1 source management endpoints only handle a pipeline whose single source still uses the legacy `source` names, which covers a pipeline created before RDI supported multiple sources and one that you create through v1. They reject any other pipeline with `Use API v2 to manage sources and secrets of this pipeline.`
-- `GET /api/v1/status` and `GET /api/v1/monitoring/statistics` report the first source of the pipeline only.
+Operations return the current pipeline state instead of an action ID. Poll the pipeline's status to wait for an operation. Review request and response models when changing endpoints; replacing `/api/v1` with `/api/v2` alone is not enough.
 
 ## Endpoint mapping
 
-| API v1                                                                           | API v2                                                                                            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/pipelines`                                                          | `GET /api/v2/pipelines`                                                                           |
-| `POST /api/v1/pipelines`                                                         | `POST /api/v2/pipelines`                                                                          |
-| `PATCH /api/v1/pipelines`                                                        | `PATCH /api/v2/pipelines/{name}`                                                                  |
-| `GET /api/v1/status`                                                             | `GET /api/v2/pipelines/{name}/status`                                                             |
-| `POST /api/v1/pipelines/start`                                                   | `POST /api/v2/pipelines/{name}/start`                                                             |
-| `POST /api/v1/pipelines/stop`                                                    | `POST /api/v2/pipelines/{name}/stop`                                                              |
-| `POST /api/v1/pipelines/reset`                                                   | `POST /api/v2/pipelines/{name}/reset`                                                             |
-| `GET /api/v1/monitoring/statistics`                                              | `GET /api/v2/pipelines/{name}/metric-collections/{collection_name}`                               |
-| `GET /api/v1/pipelines/config/schemas`                                           | `GET /api/v2/schemas/config`                                                                      |
-| `GET /api/v1/pipelines/jobs/functions`                                           | `GET /api/v2/functions`                                                                           |
-| `GET /api/v1/pipelines/jobs/schemas`                                             | `GET /api/v2/schemas/jobs`                                                                        |
-| `PUT /api/v1/pipelines/sources` and source subresources                          | `PATCH /api/v2/pipelines/{name}` with `sources` in the payload                                    |
-| `PUT /api/v1/pipelines/targets` and target subresources                          | `PATCH /api/v2/pipelines/{name}` with `targets` in the payload                                    |
-| `PUT /api/v1/pipelines/processors` and `PUT /api/v1/pipelines/processors/{prop}` | `PATCH /api/v2/pipelines/{name}` with `processors` in the payload                                 |
-| `PUT /api/v1/secrets` and `PUT /api/v1/secrets/{secret_name}`                    | `POST`, `PUT`, or `DELETE /api/v2/pipelines/{name}/secrets[/{key}]` with the `db` query parameter |
-| `POST`, `PUT`, or `DELETE /api/v1/pipelines/secret-providers/{name}`             | `PATCH /api/v2/pipelines/{name}` with `secret-providers` in the payload                           |
-| Source metadata, schemas, databases, tables, and columns endpoints               | `GET /api/v2/pipelines/{name}/source-schemas/{source_name}` with the appropriate filters          |
-| `POST /api/v1/pipelines/sources/dry-run`                                         | `POST /api/v2/pipelines?dry_run=true`                                                             |
-| `POST /api/v1/pipelines/targets/dry-run`                                         | `POST /api/v2/pipelines?dry_run=true`                                                             |
-| `POST /api/v1/pipelines/undeploy`                                                | `PUT /api/v2/pipelines/{name}` with an empty configuration                                        |
-| `POST /api/v1/trace/start`                                                       | `POST /api/v2/pipelines/{name}/traces`                                                            |
+The v1 endpoints in this table are removed in RDI 2.4.0.
 
-API v2 also adds endpoints for DLQ inspection, target flushing, metric collections, and API information. See the [API reference](/content/integrate/redis-data-integration/reference/api-reference.md) for the complete list.
+| Removed API v1 endpoint | API v2 replacement |
+| --- | --- |
+| `GET /api/v1/pipelines` | `GET /api/v2/pipelines` |
+| `POST /api/v1/pipelines` | `POST /api/v2/pipelines` |
+| `PATCH /api/v1/pipelines` | `PATCH /api/v2/pipelines/{name}` |
+| `GET /api/v1/status` | `GET /api/v2/pipelines/{name}/status` |
+| `POST /api/v1/pipelines/start` | `POST /api/v2/pipelines/{name}/start` |
+| `POST /api/v1/pipelines/stop` | `POST /api/v2/pipelines/{name}/stop` |
+| `POST /api/v1/pipelines/reset` | `POST /api/v2/pipelines/{name}/reset` |
+| `GET /api/v1/monitoring/statistics` | `GET /api/v2/pipelines/{name}/metric-collections/{collection_name}` |
+| `PUT /api/v1/pipelines/sources` and source subresources | `PATCH /api/v2/pipelines/{name}` with `config.sources` |
+| `PUT /api/v1/pipelines/targets` and target subresources | `PATCH /api/v2/pipelines/{name}` with `config.targets` |
+| `PUT /api/v1/pipelines/processors` and `PUT /api/v1/pipelines/processors/{prop}` | `PATCH /api/v2/pipelines/{name}` with `config.processors` |
+| `PUT /api/v1/secrets` and `PUT /api/v1/secrets/{secret_name}` | `POST /api/v2/pipelines/{name}/secrets` to create a secret; `PUT` or `DELETE /api/v2/pipelines/{name}/secrets/{key}` to update or delete it |
+| `PUT`, `PATCH`, or `DELETE /api/v1/pipelines/secret-providers/{name}` | `PATCH /api/v2/pipelines/{name}` with `config.secret-providers` |
+| Source schemas, tables, columns, and metadata endpoints | `GET /api/v2/pipelines/{name}/source-schemas/{source_name}` with `schemas`, `tables`, and `details` query parameters |
+| `POST /api/v1/pipelines/undeploy` | `PUT /api/v2/pipelines/{name}` with `{"config": {}}` |
 
-To delete a pipeline in RDI 2.2.0, use `DELETE /api/v2/pipelines/{name}`. The operation removes
-the pipeline components and RDI database keys, but keeps its secrets and target records. To keep
-an empty pipeline for a later deployment, use `PUT /api/v2/pipelines/{name}` with an empty
-configuration instead.
+Use the source metadata endpoint to inspect a configured source. Set `details` to `schemas`, `tables`, or `columns`. This endpoint does not replace the former [database discovery endpoint](#removed-endpoints-without-a-direct-replacement).
 
-## v1 endpoints without a v2 equivalent
+API v2 also provides dead-letter queue (DLQ) inspection, target flushing, and installation information. To delete a pipeline, use `DELETE /api/v2/pipelines/{name}`. This removes its components and RDI database keys, but keeps secrets and target records. Use `PUT /api/v2/pipelines/{name}` with `{"config": {}}` to keep an empty pipeline instead.
 
-Most v1 endpoints have a v2 replacement. However, the following endpoints remain available under v1 because the current API v2 design does not define a corresponding endpoint:
+## Retained v1 endpoints
 
-| v1 endpoint                                               | Notes                                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /api/v1/me`                                          | Returns the authenticated user.                                               |
-| `GET /api/v1/pipelines/strategies`                        | Returns pipeline strategies.                                                  |
-| `POST /api/v1/login`                                      | API v2 continues to use this endpoint for authentication.                     |
-| `GET /api/v1/pipelines/config/templates/ingest/{db_type}` | Used by the CLI to scaffold pipeline configuration and will remain available. |
-| `GET /api/v1/pipelines/jobs/templates/ingest`             | Used to scaffold jobs and will remain available.                              |
+Keep these request paths when migrating to RDI 2.4.0. They have no API v2 equivalents.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/login` | Authenticate and obtain an access token when authentication is enabled. |
+| `GET /api/v1/pipelines/config/templates/ingest/{db_type}` | Get a pipeline configuration template. |
+| `GET /api/v1/pipelines/jobs/templates/ingest` | Get a job template. |
+| `GET /api/v1/pipelines/config/schemas` | Get the pipeline configuration schema. |
+| `GET /api/v1/pipelines/jobs/schemas` | Get the job schema. |
+| `GET /api/v1/pipelines/jobs/functions` | List JMESPath functions. |
+| `GET /api/v1/pipelines/strategies` | List pipeline strategies. |
+| `POST /api/v1/pipelines/jobs/dry-run` | Test job transformations with supplied input data. |
+
+Job dry runs remain available. The removed source and target connection tests are different operations.
+
+## Removed endpoints without a direct replacement
+
+| Removed endpoint | Migration action |
+| --- | --- |
+| `GET /api/v1/me` | Remove the request. API v2 has no endpoint that returns the authenticated user. |
+| `GET /api/v1/actions/{action_id}` | [Poll pipeline status](#replace-action-polling-with-pipeline-status-polling). |
+| `GET /api/v1/pipelines/sources/{source_name}/databases` | Obtain the database name from your database administrator. API v2 has no equivalent, including for Oracle pluggable database (PDB) discovery. |
+| `POST /api/v1/pipelines/sources/dry-run`, `POST /api/v1/pipelines/targets/dry-run`, and `POST /api/v1/pipelines/target/dry-run` | Replace standalone connection tests with [validation of proposed pipeline changes](#validate-proposed-pipeline-changes), where applicable. |
+| `POST /api/v1/trace/start` | Remove the request. API v2 has no tracing endpoint. |
+
+### Validate proposed pipeline changes
+
+To validate configuration changes without applying them, send `PUT /api/v2/pipelines/{name}?dry_run=true` or `PATCH /api/v2/pipelines/{name}?dry_run=true` with the proposed configuration in `config`. Keep `validate_tables=true` to check against source and target databases through the pipeline's Collector API. Use `validate_cdc=true` if you also need change data capture (CDC) checks.
+
+These requests are not standalone connection tests. Database checks require an existing pipeline with its Collector API available. Creating a pipeline, including with `POST /api/v2/pipelines?dry_run=true`, checks the configuration itself but does not check it against the databases. An unchanged configuration can return without revalidation. See [Deploy a pipeline](/content/integrate/redis-data-integration/reference/cli/redis-di-deploy.md) for the corresponding command-line behavior.
 
 ## Replace action polling with pipeline-status polling
 
-In API v1, a pipeline operation returns an action ID. The client then repeatedly requests that action until it finishes:
+Remove calls to `GET /api/v1/actions/{action_id}`. With API v2, start an operation on a named pipeline, then poll `GET /api/v2/pipelines/{name}/status`. Accept a terminal status only when `current` is `true`.
+
+This Bash example starts a pipeline and waits for `started` or `error`, with a polling timeout. It requires `curl` and `jq`. Set the installation address, access token, and pipeline name first.
 
 ```bash
-# Start a pipeline with API v1
-action=$(curl -sS -X POST "$RDI_URL/api/v1/pipelines/start" \
-  -H "Authorization: Bearer $RDI_TOKEN" \
-  | jq -r '.action_id')
+RDI_URL='https://<rdi-api-host>'
+RDI_TOKEN='<your-access-token>'
+pipeline='<your-pipeline-name>'
 
-# Poll the action until it completes
-curl -sS "$RDI_URL/api/v1/actions/$action" \
-  -H "Authorization: Bearer $RDI_TOKEN"
-```
+curl --fail-with-body --silent --show-error --max-time 10 -X POST \
+  "$RDI_URL/api/v2/pipelines/$pipeline/start" \
+  -H "Authorization: Bearer $RDI_TOKEN" || exit 1
 
-With API v2, you should instead include the pipeline name in the operation URL to read its status. The operation response contains the current pipeline state. You can check the pipeline's status by polling its status endpoint, as shown below:
-
-```bash
-pipeline=default
-
-# Start the pipeline with API v2
-curl -sS -X POST "$RDI_URL/api/v2/pipelines/$pipeline/start" \
-  -H "Authorization: Bearer $RDI_TOKEN"
-
-# Poll the pipeline status while the operation is in progress
-while true; do
-  status=$(curl -sS "$RDI_URL/api/v2/pipelines/$pipeline/status" \
-    -H "Authorization: Bearer $RDI_TOKEN")
-  phase=$(printf '%s' "$status" | jq -r '.status')
-  current=$(printf '%s' "$status" | jq -r '.current')
+deadline=$((SECONDS + 120))
+while (( SECONDS < deadline )); do
+  status=$(curl --fail-with-body --silent --show-error --max-time 10 \
+    "$RDI_URL/api/v2/pipelines/$pipeline/status" \
+    -H "Authorization: Bearer $RDI_TOKEN") || exit 1
+  phase=$(printf '%s' "$status" | jq -r '.status') || exit 1
+  current=$(printf '%s' "$status" | jq -r '.current') || exit 1
   printf '%s\n' "$status"
 
   case "$current:$phase" in
-    true:started|true:error) break ;;
+    true:started) exit 0 ;;
+    true:error) exit 1 ;;
     *) sleep 2 ;;
   esac
 done
+
+printf 'Timed out waiting for the pipeline to start\n' >&2
+exit 1
 ```
 
-Note:
-
-- The successful state depends on the operation. For a stop, reset, update, or create operation, wait for the corresponding successful state returned by the API. For example, wait for `stopped` instead of `started` for a stop operation.
-- Only accept a terminal status when `current` is `true`. When it is `false`, the status is outdated, so continue polling.
-- Always handle `error` as a failed operation. Use the status values documented by the API response for the operation you are performing to check for errors.
-- Do not expect an action ID from API v2.
+A stop operation finishes at `stopped`. For create, update, and reset operations, wait for the state that matches whether the pipeline is active. Handle `error` as a failure, and set a timeout suitable for your operation. API v2 does not return an action ID.
 
 ## Migration steps
 
-1. Find the applications, scripts, and SDKs in your environment that use `/api/v1`.
-2. Add the pipeline name to each v2 request. Use `default` for the default pipeline, or use the
-   name of another pipeline that follows the naming rules above.
-3. Check the pipeline response, or call `GET /api/v2/pipelines/{name}/status`, instead of polling an action ID.
-4. Use `POST /api/v2/pipelines`, `PUT /api/v2/pipelines/{name}`, or `PATCH /api/v2/pipelines/{name}` to update source, target, processor, and secret-provider settings as needed. When using `PATCH`, omit the configuration sections that you do not want to change.
-5. Change secret requests to address a secret by a database-independent key and a `db` parameter. Where a v1 request set `SOURCE_DB_PASSWORD`, a v2 request sets the `PASSWORD` key with `db` naming the source, and `TARGET_DB_PASSWORD` becomes the `PASSWORD` key with `db=target`. See [Set secrets](/content/integrate/redis-data-integration/data-pipelines/deploy.md#set-secrets). The environment variable that `config.yaml` references is unchanged for a source that existed before RDI supported multiple sources; see [Existing names are kept after an upgrade](/content/integrate/redis-data-integration/data-pipelines/multiple-sources.md#existing-names-are-kept-after-an-upgrade).
-6. Use `GET /api/v2/pipelines/{name}/metric-collections/{collection_name}` for monitoring and `GET /api/v2/pipelines/{name}/source-schemas/{source_name}` for source metadata.
-7. Test creating, updating, validating, starting, stopping, and resetting a pipeline on a
-   non-production RDI 1.19.0 or later installation before updating production applications.
-   Use RDI 2.2.0 or later to test pipeline deletion and named pipelines.
+1. Find applications, scripts, and software development kits (SDKs) that use `/api/v1`.
+2. Replace removed endpoints using the [endpoint mapping](#endpoint-mapping). Keep the [retained v1 paths](#retained-v1-endpoints) unchanged.
+3. Add the pipeline name to pipeline-scoped requests. Use `default` for an existing default pipeline.
+4. Check operation responses and poll pipeline status instead of an action ID.
+5. Put source, target, processor, and secret-provider changes inside the request's `config` object. When using `PATCH`, omit sections that you do not want to change.
+6. Address each secret by its key and the `db` query parameter. For example, replace `SOURCE_DB_PASSWORD` with `PASSWORD` and `db` naming the source. Replace `TARGET_DB_PASSWORD` with `PASSWORD` and `db=target`. The environment-variable references in an upgraded pipeline's configuration stay unchanged. See [Set secrets](/content/integrate/redis-data-integration/data-pipelines/deploy.md#set-secrets) and [Existing names are kept after an upgrade](/content/integrate/redis-data-integration/data-pipelines/multiple-sources.md#existing-names-are-kept-after-an-upgrade).
+7. Test creating, updating, validating, starting, stopping, and resetting pipelines on a non-production RDI 2.4.0 installation before upgrading production applications. Include named pipelines, multiple sources, and deletion if your applications use them.
 
-Authentication and the API base URL do not change. The migration requires updates to the endpoint paths, pipeline scoping, request models, and operation status handling.
+Authentication and the API base address do not change.
