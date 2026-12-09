@@ -245,6 +245,8 @@ If the feature set version is old, as indicated by the `OLD CRDB FEATURESET VERS
 
 ## Upgrade limitations
 
+- If an Active-Active database has Redis Search indexes on JSON documents, don't upgrade it to Redis database version 8.8 on Redis Software 8.2.6-58 or earlier. Replica shards can crash during the full sync, and the upgrade doesn't complete. Upgrade Redis Software to a version later than 8.2.6-58 first. If a database upgrade has already stopped, [contact Redis support](https://redis.io/support/).
+
 - When upgrading an Active-Active database from Redis 7.4 or earlier to version 8.0 or later, if you add a module to the database during the upgrade, you cannot use that module's commands, such as [Redis Search](https://redis.io/docs/latest/commands/?group=search) and [JSON](https://redis.io/docs/latest/commands/?group=json) commands, until the database has been upgraded on all participating clusters. These commands are not blocked automatically, and running these commands before finishing the upgrade process can cause syncer crashes.
 
     This limitation applies only when you add modules to a database during the upgrade. If the database already had modules configured before the upgrade, this limitation does not apply.
