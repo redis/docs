@@ -342,6 +342,7 @@ using the guide for your provider:
 
 - [Configure both instances for GCS](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#configure-both-instances)
 - [Configure both instances for DynamoDB](/content/integrate/redis-data-integration/installation/disaster-recovery/dynamodb.md#configure-both-instances)
+- [Configure both instances for Cosmos DB](/content/integrate/redis-data-integration/installation/disaster-recovery/cosmos.md#configure-both-instances)
 
 ## Deploy pipelines and secrets
 

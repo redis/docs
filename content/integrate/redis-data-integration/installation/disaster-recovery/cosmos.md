@@ -65,7 +65,8 @@ sites can reach.
    az cosmosdb show \
      --resource-group "$RDI_LEASE_RESOURCE_GROUP" \
      --name "$RDI_LEASE_ACCOUNT" \
-     --query '{state:provisioningState,consistency:consistencyPolicy.defaultConsistencyLevel,regions:locations[].{name:locationName,state:provisioningState}}'
+     --query '{state:provisioningState,consistency:consistencyPolicy.defaultConsistencyLevel,regions:locations[].{name:locationName,state:provisioningState}}' \
+     --output json
    ```
 
    Wait for `Succeeded` for the account and every region. Confirm `Strong` consistency.
@@ -116,7 +117,8 @@ identities, grant access to each identity.
 
 ### Use a service principal file
 
-1. Set a credentials file path outside your repository, in an existing directory:
+1. Set a new credentials file path outside your repository, in an existing directory.
+   The file must not already exist:
 
    ```bash
    RDI_LEASE_CREDENTIALS="<absolute-path>/rdi-lease-credentials.json"
@@ -126,12 +128,19 @@ identities, grant access to each identity.
 
    ```bash
    (umask 077
-    az ad sp create-for-rbac --name "<rdi-lease-application>" \
-     > "$RDI_LEASE_CREDENTIALS")
+    set -o noclobber
+    az ad sp create-for-rbac --name "<new-rdi-lease-application>" --output json \
+      > "$RDI_LEASE_CREDENTIALS")
    ```
 
    The file must contain the `appId`, `password`, and `tenant` fields from this command's
-   JavaScript Object Notation (JSON) output. Keep it private. Do not commit it or put its contents in a values file.
+   JavaScript Object Notation (JSON) output. Keep it private. Do not commit it or put its
+   contents in a values file. The command refuses to overwrite an existing file.
+
+   Do not rerun `create-for-rbac` for an application already in use. To replace credentials,
+   use a distinct application name and a new file. Grant the new principal access and
+   update both RDI installations. Verify lease access at both sites before retiring the
+   old principal's credentials.
 
 1. Find the service principal's object ID:
 
@@ -160,9 +169,26 @@ On Azure Kubernetes Service (AKS), you can omit the credentials file and use
 [Microsoft Entra Workload ID](https://learn.microsoft.com/en-us/azure/aks/workload-identity-deploy-cluster).
 Enable workload identity on each cluster. Federate the managed identity with the cluster's
 issuer and the subject `system:serviceaccount:rdi:rdi-operator`. If you use another RDI
-namespace, change the subject to match it. Grant the Cosmos DB data plane role to the
-managed identity's principal ID with the role assignment command in
-[Use a service principal file](#use-a-service-principal-file).
+namespace, change the subject to match it.
+
+Get the federated managed identity's principal ID:
+
+```bash
+RDI_LEASE_PRINCIPAL_ID="$(az identity show \
+  --resource-group "<managed-identity-resource-group>" \
+  --name "<managed-identity-name>" --query principalId --output tsv)"
+```
+
+Grant that identity the Cosmos DB data plane role:
+
+```bash
+az cosmosdb sql role assignment create \
+  --resource-group "$RDI_LEASE_RESOURCE_GROUP" \
+  --account-name "$RDI_LEASE_ACCOUNT" \
+  --scope / \
+  --role-definition-name "Cosmos DB Built-in Data Contributor" \
+  --principal-id "$RDI_LEASE_PRINCIPAL_ID"
+```
 
 Add the following to each site's Helm values, using that identity's client ID:
 
