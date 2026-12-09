@@ -61,6 +61,8 @@ Redis Software offers several database security controls to help protect your da
 
 - **Configure Transport Layer Security (TLS)**: Similar to the control plane, you can also [configure TLS protocols](/content/operate/rs/security/encryption/tls/tls-protocols.md) to help support your security and compliance needs.
 
+- **Enable data internode encryption**: Data internode encryption is disabled by default, so the database's internal password crosses the cluster network in cleartext. If the network between your cluster nodes isn't fully trusted, [enable data internode encryption](/content/operate/rs/security/encryption/internode-encryption.md#enable-data-internode-encryption) for each database, or [change the cluster policy](/content/operate/rs/security/encryption/internode-encryption.md#change-cluster-policy) to enable it for new databases.
+
 - **Enable client certificate authentication**: To prevent unauthorized access to your data, Redis Software databases support the [TLS protocol](/content/operate/rs/security/encryption/tls/_index.md#client-certificate-authentication), which includes authentication and encryption. Client certificate authentication can be used to ensure only authorized hosts can access the database.
 
 - **Install trusted certificates**: Redis implements self-signed certificates for the database proxy and replication service, but many organizations prefer to [use their own certificates](/content/operate/rs/security/certificates/create-certificates.md).
