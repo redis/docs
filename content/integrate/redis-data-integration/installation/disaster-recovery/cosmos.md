@@ -19,7 +19,7 @@ Use an Azure Cosmos DB for NoSQL account to coordinate leader election between R
 Integration (RDI) disaster recovery (DR) sites. This lease store requires RDI 2.4.0 or later.
 All sites use the same account, database, container, and lease item identifier (ID).
 
-Before you begin, [prepare both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites).
+Before you create the lease, [create the RDI database at both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites).
 This guide configures Kubernetes installations with Helm. You need the Azure command-line
 interface (CLI), `jq`, and an Azure identity that can create Cosmos DB resources and grant
 access. Creating a service principal also requires Microsoft Entra permissions. The RDI
@@ -69,11 +69,12 @@ sites can reach.
      --output json
    ```
 
-   Wait for `Succeeded` for the account and every region. Confirm `Strong` consistency.
+   Wait until the account and all regions report `Succeeded`. Confirm `Strong` consistency.
 
 1. In the Azure portal, open the account and select **Settings > Features > Per-partition
-   automatic failover**. Enable PPAF and wait until the update finishes. Confirm that the
-   feature is enabled before starting RDI. See [Configure PPAF](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-configure-per-partition-automatic-failover).
+   automatic failover**. Enable PPAF. Before you create the database and container,
+   confirm that the feature shows as enabled and that the account reports `Succeeded`
+   again.
 
 1. Create the database:
 
@@ -165,11 +166,11 @@ identities, grant access to each identity.
 
 ### Use AKS workload identity
 
-On Azure Kubernetes Service (AKS), you can omit the credentials file and use
-[Microsoft Entra Workload ID](https://learn.microsoft.com/en-us/azure/aks/workload-identity-deploy-cluster).
-Enable workload identity on each cluster. Federate the managed identity with the cluster's
-issuer and the subject `system:serviceaccount:rdi:rdi-operator`. If you use another RDI
-namespace, change the subject to match it.
+On each Azure Kubernetes Service (AKS) cluster, [enable the OpenID Connect (OIDC) issuer and Microsoft Entra Workload ID](https://learn.microsoft.com/en-us/azure/aks/workload-identity-deploy-cluster#enable-oidc-issuer-and-microsoft-entra-workload-id-on-an-aks-cluster).
+[Create a federated credential](https://learn.microsoft.com/en-us/azure/aks/workload-identity-deploy-cluster#create-the-federated-identity-credential)
+on a user-assigned managed identity for each cluster issuer, even if both clusters share
+the identity. Use the audience `api://AzureADTokenExchange` and the subject
+`system:serviceaccount:<rdi-namespace>:rdi-operator`. Use `rdi` for the default namespace.
 
 Get the federated managed identity's principal ID:
 
@@ -190,7 +191,8 @@ az cosmosdb sql role assignment create \
   --principal-id "$RDI_LEASE_PRINCIPAL_ID"
 ```
 
-Add the following to each site's Helm values, using that identity's client ID:
+Add the following to each site's Helm values. Use `clientId` from `az identity show` for the
+annotation. The role assignment uses `principalId`.
 
 ```yaml
 operator:
@@ -206,15 +208,19 @@ RDI uses the default Azure credential provider when no credentials file is suppl
 
 ## Allow network access
 
-Each RDI operator pod needs outbound Hypertext Transfer Protocol Secure (HTTPS) access on port 443 to
-the Cosmos DB account endpoint, its regional endpoints, and `login.microsoftonline.com`
-for Microsoft Entra authentication. Allow the RDI sites through the account's network
-access rules, including name resolution and routing if you use private endpoints.
+Each RDI operator pod needs outbound Hypertext Transfer Protocol Secure (HTTPS) access on
+port 443 to the Cosmos DB account endpoint, its regional endpoints, and
+`login.microsoftonline.com` for Microsoft Entra authentication. Allow both RDI sites
+through the account's network access rules.
 
 Keep `connectionMode: direct` for this DR setup. In addition to HTTPS, Direct mode needs
 outbound Transmission Control Protocol (TCP) ports 10000 to 20000 for public or service
-endpoints. Private endpoints can use the full TCP port range, 0 to 65535. See
-[Cosmos DB connection modes](https://learn.microsoft.com/en-us/azure/cosmos-db/sdk-connection-modes).
+endpoints. See [Cosmos DB connection modes](https://learn.microsoft.com/en-us/azure/cosmos-db/sdk-connection-modes).
+
+For private-only access, [configure Azure Private Link](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-configure-private-endpoints)
+and disable public network access. Allow outbound TCP ports 0 to 65535 to the Cosmos DB
+private endpoint IP addresses. From the pod network at each site, check that the account
+hostname and every regional hostname resolve to reachable private IP addresses.
 
 ## Configure both instances
 
@@ -254,7 +260,17 @@ give each setup its own `itemID`. Use the same ID at every site of one setup.
 
 ## Install and verify RDI
 
-1. Install RDI at both sites, using the [downloaded RDI Helm chart](/content/integrate/redis-data-integration/installation/install-k8s.md#install-the-rdi-helm-chart):
+> [!WARNING]
+> Both sites can lead if they use different leases during a change. For an
+> existing DR setup, use a maintenance window and record each site's `standby_mode` setting.
+> Run `redis-di set-setting standby_mode true` on the follower first, then on the leader.
+> Use `redis-di get-setting standby_mode` to confirm that both settings are `true` and
+> check that the pipeline components have stopped. Keep both sites in standby until you
+> verify that they use the same new lease. Restore the recorded standby settings and
+> [verify the new leader and its pipelines](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#verify-a-takeover).
+
+1. For a new DR setup, install RDI at both sites using the
+   [downloaded RDI Helm chart](/content/integrate/redis-data-integration/installation/install-k8s.md#install-the-rdi-helm-chart).
 
    ```bash
    helm upgrade --install rdi "rdi-<tag>.tgz" \
@@ -292,8 +308,12 @@ give each setup its own `itemID`. Use the same ID at every site of one setup.
    consistency causes the sidecar to exit. The operator stays a follower until you correct
    the configuration.
 
-Test the complete setup using [Test a takeover](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#test-a-takeover).
-A Cosmos DB regional failover can interrupt lease writes while Azure redirects them. RDI
-stops leading if it cannot extend its lease; takeover waits until the store is writable
-and the lease can be acquired. Include this delay in your recovery tests. Do not delete the
-lease item to force a takeover.
+Follow [Test a takeover](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#test-a-takeover)
+to verify that RDI can move leadership between sites.
+
+In a test environment, [simulate a Cosmos DB write-region failure](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-configure-per-partition-automatic-failover#test-the-ppaf-setup-simulate-a-fault)
+on the lease container. Verify that lease writes resume in a surviving region, at most
+one site leads at any time, and a new source change reaches the target after leadership
+recovers. Both sites can briefly report `follower` while Cosmos DB redirects writes.
+Stop the simulation, then check leadership and data delivery again after Cosmos DB
+fails back. Do not delete the lease item to force a takeover.

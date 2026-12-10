@@ -18,7 +18,7 @@ weight: 110
 <!-- TODO(human-friendly, since 2026-11-12): AI-readable; needs a human readability review. -->
 
 Redis Data Integration (RDI) can run across two or more sites so that another site takes over
-when the active site fails. Each site runs its own RDI installation, an *instance*, in a
+when the active site fails. In this guide, each site runs its own RDI *instance* in a
 separate Kubernetes cluster. The instances use an external lease to elect one of them, the
 *leader*, to run the pipelines. The other instances are *followers* and wait to take over.
 The examples in this guide use two sites, A and B.
@@ -30,14 +30,11 @@ connects to the database instance at its own site.
 
 For [Kubernetes installations](/content/integrate/redis-data-integration/installation/install-k8s.md),
 RDI supports leases in Google Cloud Storage (GCS) from RDI 1.15.0, Amazon DynamoDB from
-RDI 2.2.0, and Azure Cosmos DB from RDI 2.4.0. DR requires a Kubernetes installation and one
-of these lease stores.
+RDI 2.2.0, and Azure Cosmos DB from RDI 2.4.0. VM installations can also use GCS or DynamoDB
+from RDI 2.4.0.
 
-DR differs from the
-[high availability (HA) pair](/content/integrate/redis-data-integration/installation/install-vm.md#installing-with-high-availability)
-for the VM installations, where two instances share one RDI database and use it for leader
-election. Use an HA pair to survive the failure of one RDI instance, and DR to survive the
-loss of a site.
+Use a [high availability (HA) pair](/content/integrate/redis-data-integration/installation/install-vm.md#installing-with-high-availability)
+to recover from the failure of one RDI instance. Use DR to recover from the loss of a site.
 
 ## Understand the topology
 
@@ -164,12 +161,13 @@ supported stores meet these requirements:
 The lease holds the leader's `instanceID` and an expiry time. If no site can reach the store, no
 instance can become the leader, and the pipelines stop.
 
-Choose one provider and follow its guide to create the lease resource and grant operator
-access. Return to [Prepare both sites](#prepare-both-sites) before configuring or installing RDI:
+Choose one provider. Create the lease resource and grant the operator access using the
+provider guide. Then return to [Prepare both sites](#prepare-both-sites) to finish
+the remaining steps.
 
 - [Create the GCS bucket](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#create-the-bucket)
 - [Create the DynamoDB table](/content/integrate/redis-data-integration/installation/disaster-recovery/dynamodb.md#create-the-table)
-- [Prepare the Cosmos DB account and container](/content/integrate/redis-data-integration/installation/disaster-recovery/cosmos.md#prepare-the-account-and-container)
+- [Prepare the Cosmos DB lease](/content/integrate/redis-data-integration/installation/disaster-recovery/cosmos.md)
 
 With more than two sites, sites can share a replica Region of the DynamoDB table.
 
