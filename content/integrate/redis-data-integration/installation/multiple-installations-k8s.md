@@ -92,14 +92,15 @@ three separate steps. The pipelines keep running during these steps.
 > and `operator.crd.enabled` to `false` deletes the CRDs, and with them the pipelines of every
 > installation in the cluster.
 
-1.  Add the following to the `rdi-values.yaml` file of the existing installation, and upgrade
-    the installation with the chart of its current RDI version.
+1.  Add the following to the `rdi-values.yaml` file of the existing installation:
 
     ```yaml
     operator:
       crd:
         keep: true
     ```
+
+    Then, upgrade the installation with the chart of its current RDI version:
 
     ```bash
     helm upgrade rdi rdi-<current-version>.tgz -f rdi-values.yaml -n team-a --wait
@@ -115,8 +116,7 @@ three separate steps. The pipelines keep running during these steps.
     until each RDI CRD has the annotation. The next upgrade deletes a CRD without the
     annotation, and with it the pipelines of every installation in the cluster.
 
-    Add `operator.crd.enabled: false` to the values, and upgrade the installation again with the
-    same chart. The CRDs stay in the cluster.
+    Add `operator.crd.enabled: false` to the values:
 
     ```yaml
     operator:
@@ -124,6 +124,8 @@ three separate steps. The pipelines keep running during these steps.
         keep: true
         enabled: false
     ```
+
+    Then, upgrade the installation again with the same chart. The CRDs stay in the cluster.
 
     ```bash
     helm upgrade rdi rdi-<current-version>.tgz -f rdi-values.yaml -n team-a --wait
@@ -185,13 +187,18 @@ Installations in the same cluster need separate values for the following setting
 
 - **RDI database**: Each installation needs its own RDI database, set in its `connection`
   values.
+- **API signing key**: Give each installation its own `api.jwtKey` value. RDI signs the login
+  tokens of the API with this key, so an installation accepts a token from another installation
+  that has the same key, even if their RDI databases and passwords differ. See
+  [The `values.yaml` file](/content/integrate/redis-data-integration/installation/install-k8s.md#the-valuesyaml-file)
+  for how to generate a key.
 - **Ingress hosts**: If the installations use the same ingress controller or load balancer,
   give each installation its own host for every ingress that it enables. The top-level
   `ingress.hosts` sets the host of the API ingress only. The other ingresses each have their own
   `hosts` setting: the operator metrics ingress in `operator.ingress`, and the pipeline
   ingresses under `operator.dataPlane`, in `collector.ingress`, `flinkCollector.ingress`,
   `flinkProcessor.ingress`, `metricsExporter.ingress`, and `riotxCollector.riotx.ingress`. For
-  example, with the API ingress and the Flink processor ingress enabled:
+  example, with the API ingress and the Debezium collector metrics ingress enabled:
 
   ```yaml
   ingress:
@@ -200,12 +207,16 @@ Installations in the same cluster need separate values for the following setting
       - team-a.rdi.example.com
   operator:
     dataPlane:
-      flinkProcessor:
+      collector:
         ingress:
           enabled: true
           hosts:
             - team-a.rdi.example.com
   ```
+
+  The `flinkCollector.ingress` and `flinkProcessor.ingress` ingresses also expose the REST API
+  of the Flink JobManager, which doesn't authenticate requests, as described in
+  [Restrict network traffic](#restrict-network-traffic).
 
   Alternatively, use a separate ingress class or load balancer for each installation.
 - **Leader election lease**: If several installations use leader election with the same
@@ -338,13 +349,13 @@ All pods of a pipeline have the labels `app.kubernetes.io/name: pipeline` and
 `app.kubernetes.io/instance: <pipeline-name>`. The pods of the operator, the API, and Reloader
 don't belong to any pipeline. Their usage, which is the usage of the namespace without that of
 its pipelines, is the overhead of the installation of the team. To break down the usage per
-pipeline, configure kube-state-metrics to export these pod labels:
+pipeline, export these pod labels, for example with this kube-state-metrics flag:
 
 ```bash
 --metric-labels-allowlist=pods=[app.kubernetes.io/name,app.kubernetes.io/instance]
 ```
 
-For example, this query then returns the CPU usage of each pipeline:
+This query then returns the CPU usage of each pipeline:
 
 ```promql
 sum by (namespace, label_app_kubernetes_io_instance) (
@@ -359,10 +370,13 @@ sum by (namespace, label_app_kubernetes_io_instance) (
 RDI doesn't create any NetworkPolicy resources. The cluster administrator creates and maintains
 them.
 
-To isolate teams at the network level, add NetworkPolicy resources to each team namespace that
-allow all traffic between the pods of the namespace, and the traffic into and out of the
-namespace that the following table lists. You can then deny all other traffic from and to other
-namespaces.
+To isolate teams at the network level, add NetworkPolicy resources to each team namespace. These
+should allow:
+
+- All traffic between the pods of the namespace.
+- The traffic into and out of the namespace that the following table lists.
+
+You can then deny all other traffic from and to other namespaces.
 
 > [!WARNING]
 > The Collector API and the REST API of the Flink JobManagers don't authenticate requests. Do
