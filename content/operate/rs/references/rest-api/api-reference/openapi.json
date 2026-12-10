@@ -1304,7 +1304,7 @@
               "resource_claim": "resource",
               "scope": "bound_databases",
               "token_max_lifetime_seconds": 3600,
-              "typ": "JWT",
+              "typ": "",
               "uid": 1
             }
           ]
@@ -1503,7 +1503,7 @@
           "resource_claim": "resource",
           "scope": "bound_databases",
           "token_max_lifetime_seconds": 3600,
-          "typ": "JWT",
+          "typ": "",
           "uid": 1
         }
       },
@@ -1641,8 +1641,8 @@
             "type": "integer"
           },
           "typ": {
-            "default": "JWT",
-            "description": "The typ the token header must carry, for example JWT or at+jwt. Empty means it is not checked.",
+            "default": "",
+            "description": "The typ the token header must carry, for example JWT or at+jwt. Empty, the default, means it is not checked.",
             "pattern": "^$|^[A-Za-z0-9!#$%\u0026'*+.^_|~-]{1,255}(/[A-Za-z0-9!#$%\u0026'*+.^_|~-]{1,255})?$",
             "type": "string"
           }

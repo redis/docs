@@ -223,7 +223,7 @@ Redis supports three popular distance metrics to measure the degree of similarit
 
 | Distance metric | Description | Mathematical representation |
 |:--------------- |:----------- |:--------------------------- |
-| `L2` | Euclidean distance between two vectors. | $d(u, v) = \sqrt{ \displaystyle\sum_{i=1}^n{(u_i - v_i)^2}}$ |
+| `L2` | Squared Euclidean distance between two vectors. | $d(u, v) = \displaystyle\sum_{i=1}^n{(u_i - v_i)^2}$ |
 | `IP` | Inner product of two vectors. | $d(u, v) = 1 -u\cdot v$ |
 | `COSINE` | Cosine distance of two vectors. | $d(u, v) = 1 -\frac{u \cdot v}{\lVert u \rVert \lVert v  \rVert}$ |
 

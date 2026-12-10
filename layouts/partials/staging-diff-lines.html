@@ -1,0 +1,25 @@
+{{- /*
+  Staging diff: the lines that the branch changes in the files that pages
+  are made from (content, code examples, data). With this list a click on a
+  change on a staging page opens the place in the branch's diff on GitHub
+  where that change was made (see "from a change to its source" in
+  static/js/staging-diff.js).
+
+  CI writes the file `staging-changed-lines.json` in the repository root
+  before a staging build (see "Build latest" in .github/workflows/main.yml and
+  build/staging_changed_lines.py). This partial publishes it as it is and
+  returns its address. The file's name holds a hash of its content, so a new
+  build never reads an old list from a cache. The list is the same for every
+  page, so call this with partialCached.
+
+  It returns nothing when CI wrote no file, and a click on a change then does
+  nothing.
+*/ -}}
+{{- $url := "" -}}
+{{- $file := "staging-changed-lines.json" -}}
+{{- if fileExists $file -}}
+  {{- with strings.TrimSpace (os.ReadFile $file) -}}
+    {{- $url = (resources.FromString (printf "staging-lines.%s.json" (md5 .)) .).RelPermalink -}}
+  {{- end -}}
+{{- end -}}
+{{- return $url -}}

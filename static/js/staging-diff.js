@@ -15,6 +15,11 @@
      5. When the build has listed the pages that the branch changes, the bar
         also goes from one of those pages to the next, so a reviewer can go
         through the whole branch from one link.
+     6. When the build has listed the lines that the branch changes, a click
+        on a change opens the branch's diff on GitHub at the line that made
+        it.
+     7. The comments that reviewers leave on lines of the branch's pull
+        request are shown on the page, at the text that the line makes.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -1136,7 +1141,11 @@
       if (!el.isConnected || !drawn || !drawn.svg) return;
       var ghost = scrub(el.cloneNode(false));
       ghost.className = 'mermaid sdiff-ghost sdiff-m';
-      ghost.removeAttribute('data-processed');
+      /* Mermaid draws every .mermaid element when the page has loaded, and
+         leaves alone the ones with this attribute. Without it, a page whose
+         load comes after this drawing gets the drawing read as a diagram's
+         source, and an error picture in its place. */
+      ghost.setAttribute('data-processed', 'true');
       ghost.innerHTML = drawn.svg;
       el.parentNode.insertBefore(ghost, el);
       el.classList.remove('sdiff-changed');
@@ -1406,6 +1415,8 @@
 
   function show(next) {
     var root = document.documentElement, from = root.getAttribute(MODE_ATTR);
+    /* A card of review comments is placed for the mode it was opened in. */
+    closeCard();
     /* The first mode is set while the page is loading, and it must not scroll:
        the browser puts a reloaded page back where it was only if nothing else
        has moved it. */
@@ -1468,6 +1479,7 @@
     if (there) jump.y = window.pageYOffset;
     else jump.index = -1;
     refreshCount();
+    refreshComments();
   }
 
   function icon(d) {
@@ -1615,6 +1627,7 @@
   function showMessage(text, withLink) {
     countEl.textContent = text;
     if (withLink) barMain.appendChild(liveLink());
+    addCommentsPart();
     fit();
   }
 
@@ -1696,7 +1709,12 @@
     nav.appendChild(next);
     barMain.appendChild(nav);
 
-    if (api.behind) barMain.appendChild(behindWarning(api.behind));
+    if (api.behind) {
+      barMain.appendChild(behindWarning(api.behind));
+      /* A bar with the warning is wider, and gives things up sooner in a
+         narrow window (see the style sheet). */
+      bar.classList.add('sdiff-bar-behind');
+    }
 
     var key = make('span', 'sdiff-key');
     key.innerHTML = '<span class="sdiff-key-add">Added</span><span class="sdiff-key-del">Removed</span>';
@@ -1718,6 +1736,7 @@
       group.appendChild(b);
     });
     barMain.appendChild(group);
+    addCommentsPart();
     fit();
   }
 
@@ -2041,32 +2060,1358 @@
   }
   if (DEBUG) api.where = function () { return { index: jump.index, y: jump.y, shown: shown }; };
 
-  /* One shared tooltip for the notes on changed links and formatting. */
+  /* One shared tooltip: for the notes on changed links and formatting, and
+     for the hint that a change leads to its source (see "from a change to
+     its source"). */
+  function showTip(el, text, at) {
+    tip.textContent = text;
+    tip.hidden = false;
+    placeTip(el, at);
+  }
+
+  /* Above the element's first line, or above the point `at` when the
+     pointer is somewhere inside a change. */
+  function placeTip(el, at) {
+    var r = at ? { left: at.x - 12, top: at.y - 10, bottom: at.y + 18 } : el.getClientRects()[0] || el.getBoundingClientRect();
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
+    var topPx = r.top - h - 8;
+    if (topPx < 78) topPx = r.bottom + 8;
+    tip.style.left = left + 'px';
+    tip.style.top = topPx + 'px';
+  }
+
   function setUpTip() {
     tip = make('div', 'sdiff-ui sdiff-tip');
     tip.setAttribute('role', 'tooltip');
     tip.hidden = true;
     document.body.appendChild(tip);
-    function show(el) {
-      tip.textContent = el.getAttribute('data-sdiff-note');
-      tip.hidden = false;
-      var r = el.getClientRects()[0] || el.getBoundingClientRect();
-      var w = tip.offsetWidth, h = tip.offsetHeight;
-      var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
-      var topPx = r.top - h - 8;
-      if (topPx < 78) topPx = r.bottom + 8;
-      tip.style.left = left + 'px';
-      tip.style.top = topPx + 'px';
-    }
     liveRoot.addEventListener('mouseover', function (ev) {
-      var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
-      if (el && mode === 'changes') show(el);
+      var el = ev.target.closest && !ev.target.closest('.sdiff-ui') && ev.target.closest('[data-sdiff-note]');
+      var mark = el && mode === 'changes' && leadsToSource(ev.target);
+      if (el && mode === 'changes') showTip(el, el.getAttribute('data-sdiff-note') + (mark ? '\n' + sourceHint(mark) : ''));
     });
     liveRoot.addEventListener('mouseout', function (ev) {
       var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
       if (el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) tip.hidden = true;
     });
     window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+  }
+
+  /* ------------------------------------------- from a change to its source --
+     A click on a change opens the place on GitHub where the branch made it:
+     the line in the "Files changed" of the branch's pull request or, when the
+     branch has no pull request yet, in the comparison of the branch with
+     main.
+
+     The page has rendered text, and GitHub wants a file and a line. So the
+     build lists the lines that the branch changes in the files that pages
+     are made from (build/staging_changed_lines.py, published by
+     layouts/partials/staging-diff-lines.html), and the script looks for the
+     listed line that holds the words of the change: among the added lines
+     for what the branch adds, among the removed lines for what it removes.
+     Markdown and the page differ in their punctuation and agree in their
+     words, so only words are compared (see bestLine()).
+
+     A change that no listed line accounts for (text that comes from a
+     layout, or a change that main made on a page where the branch is behind
+     main) opens the diff of the page's own file, or the top of the diff
+     when the branch doesn't change that file.
+
+     A link, a button or a tab inside a change keeps its own job: a reviewer
+     must be able to try a new link. Removed text is not part of the page any
+     more, so a link in it leads to the source like the rest of it. */
+
+  var LINES_URL = opts.lines || '';
+  var REPO = (opts.repo || '').replace(/\/+$/, '');
+  var BRANCH = opts.branch || '';
+  var MAIN = opts.main || 'main';
+  /* Where GitHub is asked. Another address is for a test, which answers
+     from saved replies. */
+  var API = (opts.api || 'https://api.github.com').replace(/\/+$/, '');
+  var PULL_KEY = 'sdiff-pull';
+  var SOURCE_HINT = 'Click to see this change on GitHub';
+  var sourceOn = !!(LINES_URL && REPO && BRANCH);
+  /* The build's list, once it is here: for each file, its anchor on GitHub
+     and its removed (old) and added (new) lines. */
+  var sourceFiles = null, linesRequest = null;
+  /* The number of the branch's pull request, or 0, and the question that
+     finds it (see findPull()). */
+  var pull = Number(opts.pr) || 0, pullAsked = null, pullFailed = false;
+  /* Where each change was found, and what the page was like then (see
+     whereOf()). */
+  var places = new WeakMap(), placed = null;
+  /* The change that the pointer is on, when a hint is for it, the change
+     whose hint is showing, and where the pointer was last seen. */
+  var hintTimer = 0, hintMark = null, hintOn = null, hintAt = null;
+  /* How long the pointer is on a change before the hint shows, in ms: long
+     enough that a pointer on its way across the page sets off no hint at the
+     changes it passes, and short enough to feel like at once. */
+  var HINT_AFTER = 150;
+  /* How long a click waits for a second one, in ms (see setUpSource()). */
+  var OPEN_AFTER = 250, openTimer = 0;
+  /* How many of a change's first words are looked for, and how far from the
+     line that it starts on: so many lines, or so many words. */
+  var FIRST_WORDS = 12, RUN = { lines: 8, words: 36 };
+  /* The same for the longer look that tells two like blocks apart, and how
+     many lines get that look. */
+  var LONG_WORDS = 40, LONG_RUN = { lines: 24, words: 120 }, KEPT = 12;
+  /* How many lines apart two changed lines with words can be and still be
+     one run. Between them are lines that are unchanged or have no words,
+     such as the tags that close a block of HTML. */
+  var GAP = 8;
+  var HTML_TAG = set('a abbr article aside audio b blockquote br button caption center circle code col colgroup dd del details div dl dt em ' +
+    'figcaption figure font footer form g h1 h2 h3 h4 h5 h6 header hr i iframe img input ins kbd label li line link main mark meta nav ' +
+    'nobr ol option p path picture pre rect s script section select small source span strong style sub summary sup svg table tbody td ' +
+    'textarea tfoot th thead tr u ul var video wbr');
+  /* Blocks that hold other blocks, as a rule (see sourceOf()). */
+  var CONTAINER = set('address article aside details dialog div dl fieldset figure footer form header hgroup main nav ol section table tbody tfoot thead ul');
+
+  function wordsOf(s) {
+    return s.toLowerCase().match(RE_WORDS) || [];
+  }
+
+  /* A line of Markdown as the page has it: without the addresses of its
+     links and without tags, which the page doesn't show. Of a shortcode
+     call, only the values that it is given can end up on the page (the
+     description of an example, the title of a tab). A placeholder such as
+     <cluster-name> is not a tag, and the page shows it. */
+  function lineWords(text) {
+    return wordsOf(text.replace(/\]\((?:\{\{.*?\}\}|[^)])*\)/g, '] ')
+      .replace(/\{\{[<%].*?[%>]\}\}/g, function (call) { return ' ' + (call.match(/"[^"]*"/g) || []).join(' ') + ' '; })
+      .replace(/<\/?([A-Za-z][\w-]*)[^>]*>/g, function (tag, name) { return HTML_TAG[name.toLowerCase()] ? ' ' : tag; }));
+  }
+
+  function indexSource(data) {
+    var out = Object.create(null);
+    ((data && data.files) || []).forEach(function (f) {
+      var o = { id: f.id, old: [], new: [] };
+      function add(list, texts, first, hunk) {
+        (texts || []).forEach(function (text, i) {
+          var w = lineWords(text);
+          if (!w.length) return;
+          /* What is weighed against the block: the words of three letters
+             and more, when the line has any. The rest is mostly Markdown's
+             own (the "a" and "b" that name the boxes of a diagram). */
+          var long = w.filter(function (x) { return x.length > 2; });
+          list.push({ n: first + i, hunk: hunk, w: w, set: new Set(w), body: new Set(long.length ? long : w) });
+        });
+      }
+      (f.hunks || []).forEach(function (h, i) {
+        add(o.old, h.del, h.old, i);
+        add(o.new, h.add, h.new, i);
+      });
+      out[f.path] = o;
+    });
+    return out;
+  }
+
+  /* The text under `node` as one side of the diff has it: `old` leaves out
+     what the branch adds and reads the removed words from their marks, `new`
+     leaves out what the branch removes. */
+  function sideText(node, side, out) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { out.push(c.nodeValue); continue; }
+      if (c.nodeType !== 1) continue;
+      var cl = c.classList;
+      if (cl.contains('sdiff-ui')) continue;
+      if (side === 'new' ? cl.contains('sdiff-del') || cl.contains('sdiff-ghost') : cl.contains('sdiff-ins') || cl.contains('sdiff-added')) continue;
+      if (c.hasAttribute('data-sdiff-t')) { out.push(c.getAttribute('data-sdiff-t')); continue; }
+      if (c.localName === 'style' || c.localName === 'script') continue;
+      /* The words on a control are a layout's, not the source's: the
+         "Language:" list and the buttons at the top of a code example. */
+      if (CONTROL[c.localName] || c.localName === 'label') continue;
+      if (c.localName === 'img') out.push(c.getAttribute('alt') || '');
+      sideText(c, side, out);
+    }
+    return out;
+  }
+
+  /* This page's file, as the list of lines names it: content/…/page.md. The
+     list of the branch's pages has it (see "the pages the branch changes").
+     A page that the branch doesn't change has none. */
+  function ownFile() {
+    if (opts.source) return opts.source;
+    var at = pages ? placeOf() : -1;
+    return at >= 0 ? pages[at].file : '';
+  }
+
+  function sideOf(mark) {
+    return mark.classList.contains('sdiff-del') || mark.classList.contains('sdiff-ghost') ? 'old' : 'new';
+  }
+
+  /* The length of the longest run of words that `a` and `b` share, in order
+     and not necessarily next to each other. */
+  function inOrder(a, b) {
+    var prev = new Array(b.length + 1).fill(0), cur = new Array(b.length + 1).fill(0), i, j;
+    for (i = 1; i <= a.length; i++) {
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+      }
+      var t = prev; prev = cur; cur = t;
+    }
+    return prev[b.length];
+  }
+
+  function bitsOf(n) {
+    var c = 0;
+    while (n) { n &= n - 1; c++; }
+    return c;
+  }
+
+  /* Whether the listed line at j goes on from the one before it: in the
+     same hunk, or a few unchanged lines further (a removed block comes in
+     several hunks when some of its lines are the same as lines of what
+     took its place). */
+  function goesOn(lines, j) {
+    return lines[j].hunk === lines[j - 1].hunk || lines[j].n - lines[j - 1].n <= GAP;
+  }
+
+  /* The words of a listed line and of the listed lines that go on from it.
+     The source may break a sentence or a block of code over several lines,
+     and a change that starts on a line can run on over the next ones. */
+  function runWords(lines, i, far) {
+    var most = far ? LONG_RUN : RUN, out = lines[i].w, j = i + 1;
+    if (j >= lines.length || !goesOn(lines, j)) return out;
+    out = out.slice();
+    for (; j < lines.length && goesOn(lines, j) && j - i < most.lines && out.length < most.words; j++) {
+      Array.prototype.push.apply(out, lines[j].w);
+    }
+    return out;
+  }
+
+  /* The best of `lines` for a change with these first words, in a block with
+     these words: the line that the change starts on. Four things are
+     weighed. Cover: how many of the first words the line and the lines after
+     it have, in their order. Within: how much of the line is in the block,
+     which tells apart two lines that got the same word. Lead: how many of
+     the first words follow each other from a place on the line itself,
+     which tells the line that the change starts on from the one before it.
+     Long: the same as cover for more of the change's words (`all`) and
+     more lines, which tells apart two blocks of code that start with the
+     same lines. A line with none of the first words is not where a change
+     starts.
+
+     `after` is the line that the change before this one was found on: of
+     two equal lines, the first one from there on wins, because the changes
+     on the page come in the order of the lines. */
+  function bestLine(first, block, lines, after, all) {
+    var n = lines.length, count = first.length, masks = new Array(n), top = [], i, j, k, c;
+    var more = all && all.length > count ? all.slice(0, LONG_WORDS) : null;
+    for (i = 0; i < n; i++) {
+      var m = 0, has = lines[i].set;
+      for (j = 0; j < count; j++) if (has.has(first[j])) m |= 1 << j;
+      masks[i] = m;
+    }
+    for (i = 0; i < n; i++) {
+      if (count && !masks[i]) continue;
+      var L = lines[i], run = masks[i], shared = 0;
+      for (j = i + 1; j < n && j - i < RUN.lines && goesOn(lines, j); j++) run |= masks[j];
+      L.body.forEach(function (w) { if (block.has(w)) shared++; });
+      c = { line: L, at: i, cover: count ? bitsOf(run) / count : 0, within: shared / L.body.size, lead: 0, long: 0 };
+      c.score = c.cover * 2 + c.within + (masks[i] & 1 ? 0.05 : 0) + (L.n >= after ? 0.01 : 0);
+      /* Keep the best few, the earlier line first among equals. */
+      for (k = top.length; k > 0 && top[k - 1].score < c.score; k--);
+      if (k < KEPT) {
+        top.splice(k, 0, c);
+        if (top.length > KEPT) top.pop();
+      }
+    }
+    var best = null;
+    for (i = 0; i < top.length; i++) {
+      c = top[i];
+      if (count) {
+        var words = runWords(lines, c.at), own = c.line.w.length;
+        c.cover = inOrder(first, words) / count;
+        for (j = 0; j < own; j++) {
+          for (k = 0; k < count && j + k < words.length && words[j + k] === first[k]; k++);
+          if (k / count > c.lead) c.lead = k / count;
+        }
+        c.long = more ? inOrder(more, runWords(lines, c.at, true)) / more.length : c.cover;
+      }
+      c.score = c.cover * 2 + c.within + c.lead * 0.1 + c.long * 0.5 + (c.line.n >= after ? 0.01 : 0);
+      if (!best || c.score > best.score || (c.score === best.score && c.line.n < best.line.n)) best = c;
+    }
+    if (DEBUG) bestLine.seen = top;
+    return best;
+  }
+
+  /* Whether a line accounts for a change. A change of one or two words needs
+     the rest of its block to agree with the line, and so does one with no
+     words at all (a change of punctuation or of formatting). A line of
+     another file than the page's own (`strict`) needs more: two code
+     examples can start with the same lines. */
+  function accounts(c, count, strict) {
+    if (!c) return false;
+    if (strict) return count >= 3 ? c.cover >= 0.8 && c.within >= 0.5 && c.long >= 0.5 : count > 0 && c.cover === 1 && c.within >= 0.8;
+    if (count >= 3) return c.cover >= 0.6 && (c.within >= 0.3 || c.cover >= 0.9);
+    if (count >= 1) return c.cover === 1 && c.within >= 0.5;
+    return c.within >= 0.7;
+  }
+
+  /* A diagram, or a part that is only flagged as changed, shows more than
+     what changed. It has no first words to go by, only its block. */
+  function isWhole(mark) {
+    return mark.classList.contains('sdiff-changed') || mark.classList.contains('mermaid') || mark.matches(OPAQUE);
+  }
+
+  /* The picture that a mark is about, when it is about nothing else: the
+     element itself, or the only thing in a mark with no words. */
+  function pictureOf(mark) {
+    if (mark.localName === 'img') return mark;
+    var imgs = mark.querySelectorAll('img');
+    return imgs.length === 1 && !RE_WORDCHAR.test(mark.textContent) && !mark.querySelector('[data-sdiff-t]') ? imgs[0] : null;
+  }
+
+  /* The changed file that a picture on the page comes from: the site serves
+     static/images/… as …/images/…. */
+  function pictureFile(img) {
+    var at = (img.getAttribute('src') || '').split(/[?#]/)[0].lastIndexOf('/images/');
+    if (at < 0) return '';
+    var path = 'static' + (img.getAttribute('src') || '').split(/[?#]/)[0].slice(at);
+    return sourceFiles[path] ? path : '';
+  }
+
+  /* Where the branch made the change that `mark` shows: a file's anchor,
+     the side of the diff (L is the old one, R the new) and a line. Without a
+     line when no listed line accounts for the change, and null when the
+     branch doesn't change the page's file either. */
+  function sourceOf(mark, after) {
+    if (!sourceFiles) return null;
+    if (places.has(mark)) return places.get(mark);
+    var side = sideOf(mark), S = side === 'old' ? 'L' : 'R';
+    var file = ownFile(), own = sourceFiles[file], place = null, c;
+
+    /* A picture whose file changed has no changed line: the line that names
+       it is as it was. */
+    var img = pictureOf(mark), drawn = img && pictureFile(img);
+    if (drawn) place = { path: drawn, id: sourceFiles[drawn].id, side: '', line: 0 };
+
+    var all = wordsOf(sideText(mark, side, mark.localName === 'img' ? [mark.getAttribute('alt') || ''] : []).join(' '));
+    var first = isWhole(mark) ? [] : all.slice(0, FIRST_WORDS);
+    var box = mark.closest('td,th') ? mark.closest('tr') : mark.closest(BLOCK_SEL);
+    /* A section or a div that holds other blocks says nothing about where
+       in the file a change is: every line is in it. The change then stands
+       for its own block. */
+    if (box && box !== mark && CONTAINER[box.localName] && box.querySelector(BLOCK_SEL)) box = mark;
+    var block = new Set(wordsOf(sideText(box || mark, side, []).join(' ')));
+    all.forEach(function (w) { block.add(w); });
+
+    if (!place && own) {
+      c = bestLine(first, block, own[side], after || 0, all);
+      if (accounts(c, first.length, false)) place = { path: file, id: own.id, side: S, line: c.line.n };
+    }
+    if (!place) {
+      /* Text that the page takes from another file: an embed, a code
+         example, a data file. The best line of all of them and, of two
+         equal ones, the one in the file with fewer changed lines (a file
+         that is put together from others has the same lines as they do). */
+      var other = null;
+      Object.keys(sourceFiles).forEach(function (path) {
+        if (path === file) return;
+        var lines = sourceFiles[path][side];
+        c = bestLine(first, block, lines, 0, all);
+        if (!accounts(c, first.length, true)) return;
+        if (!other || c.score > other.c.score || (c.score === other.c.score && lines.length < other.size)) other = { c: c, path: path, size: lines.length };
+      });
+      if (other) place = { path: other.path, id: sourceFiles[other.path].id, side: S, line: other.c.line.n };
+    }
+    if (!place && own) place = { path: file, id: own.id, side: '', line: 0 };
+    places.set(mark, place);
+    return place;
+  }
+
+  /* Every change's place, in the order of the page, so that each one can go
+     by where the one before it was found. */
+  function placeAll() {
+    var marks = Array.prototype.slice.call(liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)')), after = { L: 0, R: 0 }, i, p;
+    for (i = 0; i < marks.length; i++) {
+      p = sourceOf(marks[i], after[sideOf(marks[i]) === 'old' ? 'L' : 'R']);
+      if (p && p.line) after[p.side] = p.line;
+    }
+    var file = ownFile(), own = sourceFiles[file];
+    if (own && !api.behind) pairOff(marks, file, own);
+    /* The old drawing of a changed diagram stands in front of the new one
+       (see drawOldDiagram()). It is the same change, so it leads to the
+       same place. */
+    marks.forEach(function (m) {
+      var twin = m.classList.contains('sdiff-ghost') && m.classList.contains('mermaid') && m.nextElementSibling;
+      p = twin && twin.classList.contains('mermaid') && places.get(twin);
+      if (p && p.line && !(places.get(m) || {}).line) places.set(m, p);
+    });
+  }
+
+  /* The diagrams and the other parts that are flagged as a whole, when no
+     line accounts for them, are paired off in their order with the hunks
+     that no change was found in: a diagram with one more arrow may have no
+     words in common with the line that draws the arrow, but it is the one
+     change left over, and that line is the one hunk left over. A change is
+     only paired with a hunk that lies between the hunks of the changes
+     around it. A change with words of its own is never paired: if no line
+     has its words, the branch didn't write them here.
+
+     Not on a page that is behind main (see placeAll()): many of its changes
+     are main's, and no hunk of the branch is theirs. */
+  function pairOff(marks, file, own) {
+    var p;
+    /* The hunk of every listed line, and the first listed line on each side
+       of every hunk. */
+    var hunkAt = Object.create(null), hunks = [], taken = new Set();
+    ['old', 'new'].forEach(function (side) {
+      own[side].forEach(function (L) {
+        hunkAt[(side === 'old' ? 'L' : 'R') + L.n] = L.hunk;
+        var h = hunks[L.hunk] || (hunks[L.hunk] = {});
+        if (!h[side]) h[side] = L.n;
+      });
+    });
+    var at = marks.map(function (m) {
+      p = places.get(m);
+      return p && p.line && p.path === file ? hunkAt[p.side + p.line] : -1;
+    });
+    at.forEach(function (h) { if (h >= 0) taken.add(h); });
+    marks.forEach(function (m, n) {
+      p = places.get(m);
+      if (!p || p.line || p.path !== file || !isWhole(m)) return;
+      var low = -1, high = hunks.length, side = sideOf(m), other = side === 'old' ? 'new' : 'old', found = -1, k;
+      for (k = n - 1; k >= 0; k--) if (at[k] >= 0) { low = at[k]; break; }
+      for (k = n + 1; k < marks.length; k++) if (at[k] >= 0) { high = at[k]; break; }
+      /* The first free hunk in between that has lines on the change's side.
+         Failing that, the first free one: a diagram that lost an arrow is
+         on the page as it is now, and its hunk has removed lines only. */
+      for (k = low + 1; k < high && found < 0; k++) if (hunks[k] && !taken.has(k) && hunks[k][side]) found = k;
+      for (k = low + 1; k < high && found < 0; k++) if (hunks[k] && !taken.has(k)) found = k;
+      if (found < 0) return;
+      taken.add(found);
+      at[n] = found;
+      var on = hunks[found][side] ? side : other;
+      places.set(m, { path: file, id: own.id, side: on === 'old' ? 'L' : 'R', line: hunks[found][on], guess: true });
+    });
+  }
+
+  /* The place of one change, for a click or for a hint. The places are
+     worked out when the first one is asked for, all of them at once (see
+     placeAll()), and again when the page isn't what it was: when it has
+     finished loading, because a diagram is drawn only then, and when a
+     change has come or gone, such as the old drawing of a changed diagram. */
+  function whereOf(mark) {
+    if (!sourceFiles) return null;
+    var count = liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)').length, done = document.readyState === 'complete';
+    if (!placed || placed.count !== count || placed.done !== done) {
+      var t0 = performance.now();
+      places = new WeakMap();
+      placeAll();
+      placed = { count: count, done: done };
+      if (DEBUG) api.sourceTime = performance.now() - t0;
+    }
+    return sourceOf(mark, 0);
+  }
+
+  function sourceUrl(place) {
+    var base = pull ? REPO + '/pull/' + pull + '/files' : REPO + '/compare/' + MAIN + '...' + BRANCH;
+    return base + (place ? '#diff-' + place.id + (place.line ? place.side + place.line : '') : '');
+  }
+
+  /* What a click on `mark` opens, in words: the change's own line, the diff
+     of the page's file when no line was found, or the whole diff. */
+  function sourceHint(mark) {
+    var p = whereOf(mark);
+    if (!p) return 'Click to see the branch’s changes on GitHub';
+    return p.line || p.path !== ownFile() ? SOURCE_HINT : 'Click to see this page’s changes on GitHub';
+  }
+
+  function hasSelection() {
+    var picked = window.getSelection && window.getSelection();
+    return !!picked && !picked.isCollapsed;
+  }
+
+  /* The mark that a click or a pointer on `target` is about, when that leads
+     to the source. */
+  function leadsToSource(target) {
+    if (!sourceOn || mode !== 'changes' || !target.closest || target.closest('.sdiff-ui')) return null;
+    var mark = target.closest('.sdiff-m');
+    if (!mark || mark.closest('.sdiff-ui')) return null;
+    var busy = target.closest('a[href],button,summary,label,input,select,textarea,video,audio,[role="tab"],[role="button"],[onclick],[contenteditable]');
+    if (busy && liveRoot.contains(busy) && sideOf(mark) === 'new') return null;
+    return mark;
+  }
+
+  /* The number of the branch's pull request, asked for once in a tab, or 0.
+     GitHub answers anyone for a public repository, some sixty times an hour
+     from one address. Without an answer the links go to the comparison with
+     main, which shows the same diff. */
+  function findPull() {
+    if (pullAsked) return pullAsked;
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
+    if (!pull) {
+      try {
+        /* "None" is believed for ten minutes: a pull request may be opened
+           while the reviewer has the page open. */
+        var kept = JSON.parse(sessionStorage.getItem(PULL_KEY));
+        if (kept && kept.branch === BRANCH && (kept.pull || Date.now() - kept.at < 600000)) { pull = kept.pull; repo = null; }
+      } catch (e) { /* ask */ }
+    }
+    if (pull || !repo) return (pullAsked = Promise.resolve(pull));
+    pullAsked = fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
+          encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+      return res.ok ? res.json() : Promise.reject(res.status);
+    }).then(function (list) {
+      pull = (list && list[0] && list[0].number) || 0;
+      try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
+      return pull;
+    }).catch(function () {
+      /* The comparison with main, then. */
+      pullFailed = true;
+      return 0;
+    });
+    return pullAsked;
+  }
+
+  function setUpSource() {
+    if (!sourceOn) return;
+    document.documentElement.setAttribute('data-sdiff-source', '');
+    linesRequest = fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      sourceFiles = indexSource(data);
+    }).catch(function () { /* a click then opens the top of the diff */ });
+    findPull();
+
+    /* A click opens the source a moment later, not at once: a double click
+       must still select a word, and its first click is a click like any
+       other. The second press comes within that moment and calls it off. */
+    liveRoot.addEventListener('mousedown', function () {
+      clearTimeout(openTimer);
+      /* A press is a click or the start of a selection, and the hint is in
+         the way of both. */
+      noHint();
+      if (hintOn && hintOn === hintMark) tip.hidden = true;
+    });
+    liveRoot.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0) return;
+      var mark = leadsToSource(ev.target);
+      if (!mark) return;
+      ev.preventDefault();
+      /* The site opens a picture that is clicked, in this tab (a listener on
+         the document in static/js/index.js). A changed picture leads to its
+         source like any other change, so the click stops here. */
+      if (ev.target.localName === 'img') ev.stopPropagation();
+      clearTimeout(openTimer);
+      /* Text that the reader has just selected, by dragging or with a
+         second or third click. */
+      if (ev.detail > 1 || hasSelection()) return;
+      if (tip) tip.hidden = true;
+      var url = sourceUrl(whereOf(mark));
+      openTimer = setTimeout(function () {
+        if (!hasSelection()) window.open(url, '_blank', 'noopener');
+      }, OPEN_AFTER);
+    });
+
+    /* A hint, for a pointer that is on a change. It shows every time: a hint
+       that stopped after its first few showings read as a fault. A change
+       with a note shows the note at once, and the hint with it (see
+       setUpTip()).
+
+       It is the pointer that sets off a hint, by coming onto a change or by
+       moving on one, and not the page. After a scroll the browser says what
+       is under the pointer now, with a mouseover that has the pointer where
+       it was. A hint for that would come and go all the way down a page that
+       is scrolled with the pointer over its text. */
+    function hintSoon() {
+      var mark = hintMark;
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(function () {
+        hintTimer = 0;
+        if (mark !== hintMark || !mark.isConnected || mode !== 'changes') return;
+        showTip(mark, sourceHint(mark), hintAt);
+        hintOn = mark;
+      }, HINT_AFTER);
+    }
+    function noHint() {
+      clearTimeout(hintTimer);
+      hintTimer = 0;
+    }
+    function hintShows() {
+      return !!hintMark && hintOn === hintMark && !tip.hidden;
+    }
+    function pointerMoved(ev) {
+      var moved = !hintAt || ev.clientX !== hintAt.x || ev.clientY !== hintAt.y;
+      hintAt = hintAt || {};
+      hintAt.x = ev.clientX;
+      hintAt.y = ev.clientY;
+      return moved;
+    }
+    liveRoot.addEventListener('mouseover', function (ev) {
+      var moved = pointerMoved(ev), mark = leadsToSource(ev.target);
+      if (mark && ev.target.closest('[data-sdiff-note]')) mark = null;
+      /* From one part of a change to another: its hint is on its way, or
+         it is showing and goes with the pointer. */
+      if (mark && mark === hintMark && (hintTimer || hintShows())) {
+        if (moved && hintShows()) placeTip(mark, hintAt);
+        return;
+      }
+      noHint();
+      /* Onto another change, or onto a link or a button in this one, whose
+         click is its own: this hint would say the wrong thing there. */
+      if (hintShows() && !ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
+      hintMark = mark;
+      if (mark && moved) hintSoon();
+    });
+    liveRoot.addEventListener('mousemove', function (ev) {
+      if (!pointerMoved(ev) || !hintMark || ev.buttons) return;
+      /* The hint stays with the pointer. In a change of many lines, a hint
+         that stayed where it first showed would soon be far from what the
+         pointer is on. */
+      if (hintShows()) placeTip(hintMark, hintAt);
+      /* A scroll or a click took the hint away, the pointer is still on the
+         change, and now it moves: the hint comes back. */
+      else if (!hintTimer) hintSoon();
+    }, { passive: true });
+    liveRoot.addEventListener('mouseout', function (ev) {
+      var mark = ev.target.closest && ev.target.closest('.sdiff-m');
+      if (mark && !(ev.relatedTarget && mark.contains(ev.relatedTarget))) {
+        noHint();
+        hintMark = hintOn = null;
+        if (!ev.target.closest('[data-sdiff-note]')) tip.hidden = true;
+      }
+    });
+    /* A hint that was on its way doesn't show while the page scrolls. */
+    window.addEventListener('scroll', noHint, { passive: true });
+  }
+  if (DEBUG) {
+    api.source = function (mark) {
+      var p = whereOf(mark);
+      return p ? { path: p.path, side: p.side, line: p.line, guess: !!p.guess, url: sourceUrl(p) } : { url: sourceUrl(null) };
+    };
+    /* The lines that were weighed for a mark in its page's own file. */
+    api.sourceWhy = function (mark) {
+      bestLine.seen = null;
+      var own = sourceFiles && sourceFiles[ownFile()];
+      if (own) {
+        var side = sideOf(mark), all = wordsOf(sideText(mark, side, mark.localName === 'img' ? [mark.getAttribute('alt') || ''] : []).join(' '));
+        bestLine(isWhole(mark) ? [] : all.slice(0, FIRST_WORDS), new Set(all), own[side], 0, all);
+      }
+      return (bestLine.seen || []).map(function (c) {
+        return { line: c.line.n, cover: c.cover, within: c.within, lead: c.lead, long: c.long, score: c.score, words: c.line.w.slice(0, 14).join(' ') };
+      });
+    };
+    api.sourceReady = function () { return !!sourceFiles; };
+    api.sourceFile = ownFile;
+  }
+
+  /* ------------------------------------------------------ review comments --
+     The comments that reviewers leave on lines of the branch's pull request
+     are shown on the staging page, at the text that the line makes. A
+     comment here is a reviewer's comment with its replies, which GitHub
+     calls a conversation. Each one has a small numbered marker at the end of
+     its paragraph, list item, table row or line of code, and a card shows it
+     when the pointer is on the marker or the marker is selected. The bar has
+     a part for the comments: their number, and two arrows that go from one
+     comment to the next, as the arrows for the changes do. An author then
+     sees on the rendered page where the feedback is, and a reviewer sees
+     what the others have said.
+
+     GitHub gives the comments of a public repository to anyone (see
+     findPull() for how often). Each one names a file, a side of the diff and
+     a line, and carries the text of that line. A comment on this page's file
+     is placed in one of two ways: at the change that leads to that very line
+     (see "from a change to its source"), or else at the block of the page
+     that has the line's words. The second way also works on a new page,
+     where nothing is marked. A comment on a line that the page doesn't show,
+     such as front matter, has no place. It has a number like the others,
+     after theirs, and its card opens at the bar.
+
+     GitHub keeps a comment whose line has changed since, but no longer says
+     which line it is on. Those are counted and not shown: most of them are
+     suggestions that the author has taken.
+
+     Nothing moves when the comments arrive, which is after the page has
+     settled. A marker takes no room: it hangs from an empty inline element.
+     The bar's part is in the bar from the start, as wide as it will ever be
+     (see addCommentsPart()). A comment's text is put on the page as text,
+     never as HTML. */
+
+  var CMT_KEY = 'sdiff-comments';
+  var CMT_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
+    '<path d="M2.5 3h11v8h-6.2L4 13.6V11H2.5z" fill="currentColor"/></svg>';
+  /* The comments on this page's file whose line is still in the diff: the
+     ones with a place first, in the order of the page, and then the ones
+     with none. Each is a first comment with its replies, and `n` is its
+     number, from 1. */
+  var threads = [];
+  /* How many more are on lines that have changed since. */
+  var staleThreads = 0;
+  /* The places that have comments: { el, threads, set }. `set` holds their
+     markers. */
+  var stops = [];
+  var cmtBlocks = {};
+  /* How many comments each file has, for the list of the branch's pages. */
+  var cmtByFile = null;
+  var card = null, cardAt = null, cardPinned = false, cardTimer = 0, fitTimer = 0;
+  /* The bar's part for the comments: the part, its label, the label's text,
+     the cell that the text shares with copies of the longest texts it can
+     be, and the two arrows. */
+  var cmtPart = null, cmtLabel = null, cmtText = null, cmtSlot = null, cmtNav = [];
+  /* What the part has to say: 'wait' until GitHub has answered, then 'some'
+     (which can be none), or 'off' when GitHub didn't answer. */
+  var cmtState = 'wait';
+  /* The comment that the label names ("3 of 12"), or -1 before the reader
+     has been to one, and where the page was when the arrows went to it. */
+  var cmtShown = -1, cmtY = -1;
+
+  /* The comments of a pull request, as GitHub lists them. A tab keeps the
+     answer for two minutes: GitHub answers a visitor who isn't signed in
+     sixty times an hour from one address, and a reviewer who goes from page
+     to page would otherwise ask on every page. Only what the script uses is
+     kept. */
+  function fetchComments(number) {
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO), all = [];
+    if (!repo) return Promise.resolve(all);
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(CMT_KEY));
+      if (kept && kept.pull === number && Date.now() - kept.at < 120000) return Promise.resolve(kept.list);
+    } catch (e) { /* ask */ }
+    function slim(c) {
+      return {
+        id: c.id, in_reply_to_id: c.in_reply_to_id || 0, path: c.path, side: c.side, line: c.line || 0, start_line: c.start_line || 0,
+        /* The first line of a hunk is its header. The last lines are the ones a comment is on. */
+        diff_hunk: [''].concat(String(c.diff_hunk || '').split('\n').slice(1).slice(-14)).join('\n'),
+        html_url: c.html_url, body: c.body, created_at: c.created_at, user: { login: c.user && c.user.login }
+      };
+    }
+    function page(k) {
+      return fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls/' + number + '/comments?per_page=100&page=' + k,
+        { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+        return res.ok ? res.json() : Promise.reject(res.status);
+      }).then(function (list) {
+        all = all.concat(list.map(slim));
+        return list.length === 100 && k < 5 ? page(k + 1) : all;
+      });
+    }
+    return page(1).then(function (list) {
+      try { sessionStorage.setItem(CMT_KEY, JSON.stringify({ pull: number, at: Date.now(), list: list })); } catch (e) { /* ask again on the next page */ }
+      return list;
+    });
+  }
+
+  /* GitHub lists every comment on its own. A reply names the comment that it
+     answers, and a thread is a first comment with its replies. */
+  function threadsOf(list) {
+    var byId = Object.create(null), made = Object.create(null), out = [];
+    list.forEach(function (c) { byId[c.id] = c; });
+    list.forEach(function (c) {
+      var first = c, hops = 0;
+      while (first.in_reply_to_id && byId[first.in_reply_to_id] && hops++ < 100) first = byId[first.in_reply_to_id];
+      var t = made[first.id];
+      if (!t) {
+        t = made[first.id] = {
+          path: first.path || '', side: first.side === 'LEFT' ? 'old' : 'new',
+          line: first.line || 0, start: first.start_line || first.line || 0,
+          hunk: first.diff_hunk || '', url: first.html_url || '', comments: [], el: null, how: ''
+        };
+        out.push(t);
+      }
+      t.comments.push({ who: (c.user && c.user.login) || 'Someone', at: c.created_at || '', body: c.body || '' });
+    });
+    out.forEach(function (t) {
+      t.comments.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    });
+    return out;
+  }
+
+  /* The text of the last `count` lines of a thread's hunk, on the thread's
+     side. GitHub sends the hunk of the diff down to the commented line. */
+  function hunkLines(t, count) {
+    var rows = t.hunk.split('\n'), out = [], i, sign;
+    for (i = rows.length - 1; i > 0 && out.length < count; i--) {
+      sign = rows[i].charAt(0);
+      if (sign === '\\' || (t.side === 'new' ? sign === '-' : sign === '+')) continue;
+      out.unshift(rows[i].slice(1));
+    }
+    return out;
+  }
+
+  /* The text of the lines that a thread is on. */
+  function threadLines(t) {
+    return hunkLines(t, Math.max(1, t.line - t.start + 1));
+  }
+
+  /* The blocks of the page with their words on one side of the diff. A table
+     row is one line of the source, so its cells are not looked at one by
+     one. A block that only holds other blocks has no words of its own. */
+  function pageBlocks(side) {
+    if (cmtBlocks[side]) return cmtBlocks[side];
+    var out = [], els = liveRoot.querySelectorAll(BLOCK_SEL), i, el, w;
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el.localName === 'td' || el.localName === 'th' || el.closest('.sdiff-ui')) continue;
+      if (side === 'new' && el.closest('.sdiff-ghost')) continue;
+      if (CONTAINER[el.localName] && el.querySelector(BLOCK_SEL)) continue;
+      w = wordsOf(sideText(el, side, []).join(' '));
+      if (w.length && w.length <= 1500) out.push({ el: el, w: w, set: new Set(w) });
+    }
+    return (cmtBlocks[side] = out);
+  }
+
+  /* How much of `q` the words `w` have, in order. */
+  function share(q, w) {
+    return inOrder(q, w) / q.length;
+  }
+
+  /* The block that has a line's words: the smallest one, and of a list item
+     and the paragraph inside it, the paragraph. In a block of code, the line
+     of code. Two or three words are too few to go by unless a small block
+     has them all. */
+  function blockFor(text, side, line) {
+    var q = lineWords(text).slice(0, 16), best = null, need = Math.ceil(q.length * 0.6);
+    /* What a line of code is known by: the commented line itself, when the
+       lines before it were needed to find the block. */
+    var own = line === undefined ? q : lineWords(line).slice(0, 16);
+    if (q.length < 2) return null;
+    pageBlocks(side).forEach(function (b) {
+      var had = 0, i, got;
+      for (i = 0; i < q.length; i++) if (b.set.has(q[i])) had++;
+      if (had < need) return;
+      got = share(q, b.w);
+      if (!best || got > best.got || (got === best.got && b.w.length <= best.b.w.length)) best = { b: b, got: got };
+    });
+    if (!best || (q.length >= 4 ? best.got < 0.75 : best.got < 1 || best.b.w.length > 40)) return null;
+    var el = best.b.el, rows, top = null, i, got;
+    if (el.localName === 'pre' && own.length) {
+      rows = el.querySelectorAll('span.line');
+      for (i = 0; i < rows.length; i++) {
+        got = share(own, wordsOf(sideText(rows[i], side, []).join(' ')));
+        if (got >= 0.75 && (!top || got > top.got)) top = { el: rows[i], got: got };
+      }
+      if (top) el = top.el;
+    }
+    return el;
+  }
+
+  /* The change that leads to a thread's lines, when there is one. */
+  function markAt(t) {
+    if (!sourceFiles) return null;
+    var S = t.side === 'old' ? 'L' : 'R', marks = liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)'), i, p;
+    for (i = 0; i < marks.length; i++) {
+      p = whereOf(marks[i]);
+      if (p && p.path === t.path && p.side === S && p.line >= t.start && p.line <= t.line) return marks[i];
+    }
+    return null;
+  }
+
+  /* The block that a change is in: the row of a cell, and the change itself
+     when what it is in only holds other blocks. */
+  function blockOf(mark) {
+    var box = mark.closest('td,th') ? mark.closest('tr') : mark.closest(BLOCK_SEL);
+    return !box || (box !== mark && CONTAINER[box.localName] && box.querySelector(BLOCK_SEL)) ? mark : box;
+  }
+
+  function placeThreads(all) {
+    var file = ownFile();
+    cmtBlocks = {};
+    staleThreads = 0;
+    threads = all.filter(function (t) {
+      if (t.path !== file) return false;
+      if (!t.line) staleThreads++;
+      return !!t.line;
+    });
+    threads.forEach(function (t) {
+      var mark = markAt(t), rows = threadLines(t), found = null, box, i, around;
+      for (i = 0; i < rows.length && !found; i++) found = blockFor(rows[i], t.side);
+      /* A line with a word or two on it, such as a line of YAML: the lines
+         before it say where it is. The lines that open and close a block
+         of code are not on the page. */
+      for (i = rows.length + 1; i <= rows.length + 4 && !found; i++) {
+        around = hunkLines(t, i).filter(function (row) { return !/^\s*(```|~~~)/.test(row); });
+        if (around.length > 1) found = blockFor(around.join(' '), t.side, rows[rows.length - 1]);
+      }
+      if (mark) {
+        /* A change of several lines, such as a new list: the item of it
+           that has the line's words. */
+        box = blockOf(mark);
+        t.el = found && box.contains(found) ? found : box;
+        t.how = 'line';
+      } else if (found) {
+        t.el = found;
+        t.how = 'words';
+      }
+    });
+    threads.sort(function (a, b) {
+      if (!a.el || !b.el) return a.el ? -1 : b.el ? 1 : a.line - b.line;
+      if (a.el === b.el) return a.line - b.line;
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+    stops = [];
+    threads.forEach(function (t, i) {
+      var last = stops[stops.length - 1];
+      t.n = i + 1;
+      if (!t.el) return;
+      if (last && last.el === t.el) last.threads.push(t);
+      else stops.push({ el: t.el, threads: [t], set: null });
+    });
+  }
+
+  /* The last piece of a block's own text: not the text of a list inside a
+     list item, and nothing of the script's own. A block whose text is all
+     in the blocks inside it (a list item that holds a paragraph) is asked
+     for the first of those. */
+  function ownEnd(box) {
+    var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null), n, own = null, any = null, inner = null, near;
+    while ((n = walker.nextNode())) {
+      if (!/\S/.test(n.nodeValue) || n.parentElement.closest('.sdiff-ui')) continue;
+      near = n.parentElement.closest(BLOCK_SEL);
+      if (near === box || !box.contains(near)) own = n;
+      else if (!inner) inner = near;
+      any = n;
+    }
+    if (own) return own;
+    return inner && inner !== box ? ownEnd(inner) || any : any;
+  }
+
+  /* Puts a marker's holder at the end of a block's text. A table row has it
+     at the end of its last cell. It doesn't go inside a link or a button,
+     where a press would be theirs. A drawing has no text to end, and its
+     holder goes after it: a picture, and a diagram, whose element Mermaid
+     fills with what it draws and reads the diagram's source from. */
+  function putAtEnd(el, hold) {
+    var box = el.localName === 'tr' ? el.cells[el.cells.length - 1] || el : el;
+    var drawing = box.localName === 'img' ? box : box.closest('.mermaid');
+    if (drawing) {
+      drawing.parentNode.insertBefore(hold, drawing.nextSibling);
+      return;
+    }
+    var last = ownEnd(box), at, busy;
+    if (!last) {
+      box.appendChild(hold);
+      return;
+    }
+    at = last.nodeValue.search(/\s*$/);
+    if (at < last.nodeValue.length) last.splitText(at);
+    busy = last.parentElement.closest('a[href],button,summary,label');
+    if (busy && box.contains(busy) && busy !== box) busy.parentNode.insertBefore(hold, busy.nextSibling);
+    else last.parentNode.insertBefore(hold, last.nextSibling);
+  }
+
+  /* A place's markers hang to the right of the end of the text. Where the
+     last line is full they would reach out of their block, and out of a
+     table or a block of code that scrolls sideways, which would then show a
+     scrollbar. Such markers are moved back over the end of the line, and up,
+     clear of the words. */
+  function fitBadges() {
+    stops.forEach(function (s) {
+      var b = s.set;
+      if (!b) return;
+      b.style.left = '';
+      b.classList.remove('sdiff-cmt-up');
+      if (!b.getClientRects().length) return;
+      var box = s.el.closest('pre') || (s.el.localName === 'tr' ? s.el.cells[s.el.cells.length - 1] : s.el.closest(BLOCK_SEL)) || s.el;
+      var over = b.getBoundingClientRect().right - (box.getBoundingClientRect().right - 2);
+      if (over > 0) {
+        b.classList.add('sdiff-cmt-up');
+        b.style.left = Math.round(3 - over) + 'px';
+      }
+    });
+  }
+
+  function fitSoon() {
+    cancelAnimationFrame(fitTimer);
+    fitTimer = requestAnimationFrame(fitBadges);
+  }
+
+  function addMarkers() {
+    var n = threads.length;
+    stops.forEach(function (s) {
+      var hold = make('span', 'sdiff-ui sdiff-cmt-at');
+      s.set = make('span', 'sdiff-cmt-set');
+      s.threads.forEach(function (t) {
+        var b = button('sdiff-cmt', 'Comment ' + t.n + ' of ' + n, CMT_ICON);
+        b.removeAttribute('title');
+        b.setAttribute('data-n', t.n);
+        b.setAttribute('aria-expanded', 'false');
+        t.badge = b;
+        b.addEventListener('mouseenter', function () {
+          clearTimeout(cardTimer);
+          if (!cardPinned) cardTimer = setTimeout(function () { openCard(t, false); }, 120);
+        });
+        b.addEventListener('mouseleave', closeSoon);
+        b.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (card && cardAt === t && cardPinned) {
+            closeCard();
+            return;
+          }
+          openCard(t, true);
+          /* The reader is on this comment now, and the arrows go on from it. */
+          cmtShown = t.n - 1;
+          cmtY = window.pageYOffset;
+          refreshComments();
+        });
+        s.set.appendChild(b);
+      });
+      hold.appendChild(s.set);
+      putAtEnd(s.el, hold);
+    });
+    fitBadges();
+  }
+
+  function closeSoon() {
+    clearTimeout(cardTimer);
+    if (!cardPinned) cardTimer = setTimeout(closeCard, 280);
+  }
+
+  function closeCard() {
+    clearTimeout(cardTimer);
+    if (!card) return;
+    card.remove();
+    card = null;
+    if (cardAt.el) cardAt.el.classList.remove('sdiff-cmt-on');
+    if (cardAt.badge) cardAt.badge.setAttribute('aria-expanded', 'false');
+    cardAt = null;
+    cardPinned = false;
+  }
+
+  function dayOf(at) {
+    var d = new Date(at);
+    return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  /* A comment's text, as text. A suggested change is the one piece of
+     Markdown that is told apart, because it is most of what many comments
+     are. */
+  function bodyOf(text) {
+    var out = make('div', 'sdiff-cmt-text'), re = /```([\w-]*)[^\n]*\n([\s\S]*?)\n?```/g, at = 0, m, label, pre;
+    function plain(s) {
+      s = s.replace(/^\s+|\s+$/g, '');
+      if (!s) return;
+      var p = make('div', 'sdiff-cmt-plain'), bits = s.split(/`([^`\n]+)`/), i, code;
+      /* The odd pieces are what stood between backticks. */
+      for (i = 0; i < bits.length; i++) {
+        if (i % 2) {
+          code = make('code');
+          code.textContent = bits[i];
+          p.appendChild(code);
+        } else if (bits[i]) {
+          p.appendChild(document.createTextNode(bits[i]));
+        }
+      }
+      out.appendChild(p);
+    }
+    while ((m = re.exec(text))) {
+      plain(text.slice(at, m.index));
+      if (m[1] === 'suggestion') {
+        label = make('div', 'sdiff-cmt-label');
+        label.textContent = 'Suggested change';
+        out.appendChild(label);
+      }
+      pre = make('pre', 'sdiff-cmt-code');
+      pre.textContent = m[2];
+      out.appendChild(pre);
+      at = re.lastIndex;
+    }
+    plain(text.slice(at));
+    return out;
+  }
+
+  /* The card is part of the page and not of the window, so it stays with
+     its marker when the page scrolls. The card of a comment that has no
+     place on the page belongs to the bar's part for the comments, and stays
+     with that. */
+  function openCard(t, pinned) {
+    clearTimeout(cardTimer);
+    if (card && cardAt === t) {
+      cardPinned = cardPinned || pinned;
+      return;
+    }
+    closeCard();
+    cardAt = t;
+    cardPinned = !!pinned;
+    card = make('div', 'sdiff-ui sdiff-cmt-card');
+    card.setAttribute('role', 'dialog');
+    var name = 'Comment ' + t.n + ' of ' + threads.length;
+    card.setAttribute('aria-label', name);
+
+    var head = make('div', 'sdiff-cmt-head'), title = make('span', 'sdiff-cmt-title'), b;
+    title.textContent = name;
+    head.appendChild(title);
+    b = button('sdiff-cmt-nav', 'Close', icon('M4 4l8 8M12 4l-8 8'));
+    b.addEventListener('click', closeCard);
+    head.appendChild(b);
+    card.appendChild(head);
+
+    var box = make('div', 'sdiff-cmt-thread'), where, link;
+    if (!t.el) {
+      where = make('div', 'sdiff-cmt-where');
+      where.textContent = 'On a line that this page doesn\u2019t show. Line ' + t.line + ': ' + collapse(threadLines(t).join(' ')).slice(0, 140);
+      box.appendChild(where);
+    }
+    t.comments.forEach(function (c) {
+      var one = make('div', 'sdiff-cmt-one'), who = make('div', 'sdiff-cmt-who'), by = make('b'), when = make('span');
+      by.textContent = c.who;
+      when.textContent = dayOf(c.at);
+      who.appendChild(by);
+      who.appendChild(when);
+      one.appendChild(who);
+      one.appendChild(bodyOf(c.body));
+      box.appendChild(one);
+    });
+    if (/^https:\/\/github\.com\//.test(t.url)) {
+      link = make('a', 'sdiff-cmt-link');
+      link.href = t.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Reply on GitHub';
+      link.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
+      box.appendChild(link);
+    }
+    card.appendChild(box);
+    card.addEventListener('mouseenter', function () { clearTimeout(cardTimer); });
+    card.addEventListener('mouseleave', closeSoon);
+
+    var r, w, h, left, top, room;
+    if (t.badge) {
+      document.body.appendChild(card);
+      r = t.badge.getBoundingClientRect();
+      w = card.offsetWidth;
+      h = card.offsetHeight;
+      left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left - 14));
+      /* Under the marker, or over it when the bar or the window's end is in the way. */
+      room = window.innerHeight - 76 - r.bottom;
+      top = h + 8 <= room || r.top - h - 8 < headerBottom() ? r.bottom + 8 : r.top - h - 8;
+      card.style.left = Math.round(left + window.pageXOffset) + 'px';
+      card.style.top = Math.round(top + window.pageYOffset) + 'px';
+      t.el.classList.add('sdiff-cmt-on');
+      t.badge.setAttribute('aria-expanded', 'true');
+    } else {
+      /* Over the bar's part, ending where the part ends, and no further
+         left than the window goes. The part is narrower than a card, so the
+         card can't take its width from it. */
+      card.classList.add('sdiff-cmt-card-bar');
+      card.style.width = Math.min(360, document.documentElement.clientWidth - 16) + 'px';
+      cmtPart.appendChild(card);
+      r = card.getBoundingClientRect();
+      if (r.left < 8) card.style.right = Math.round(r.left - 8) + 'px';
+    }
+  }
+
+  /* Goes to a comment: opens what hides its place (a collapsed section,
+     another tab), brings the place into view, and shows the comment's card.
+     A comment that the mode doesn't show is passed over, the way the arrow
+     points. */
+  function goToComment(i, dir) {
+    var n = threads.length, tries, t = null, up, opens;
+    for (tries = 0; tries < n; tries++, i += dir) {
+      t = threads[(i % n + n) % n];
+      if (!t.el) break;
+      for (up = t.el; up && up !== liveRoot; up = up.parentElement) {
+        opens = hiderOf(up);
+        if (opens) opens.open();
+      }
+      if (t.badge.getClientRects().length) break;
+      t = null;
+    }
+    if (!t) return;
+    closeCard();
+    if (t.el) {
+      fitBadges();
+      cmtY = scrollToY(t.badge.getBoundingClientRect().top + window.pageYOffset);
+    } else {
+      cmtY = window.pageYOffset;
+    }
+    openCard(t, true);
+    cmtShown = t.n - 1;
+    refreshComments();
+  }
+
+  /* The arrows of the bar's part. From the comment that the reader is on,
+     they go to the one after it or before it, and round again at the end.
+     From anywhere else they go to the first comment below the place where
+     the arrows put things, or to the last one above it, as the arrows for
+     the changes do. */
+  function stepComment(dir) {
+    var n = threads.length, at = topOffset(), to = -1, i, r;
+    if (!n) return;
+    var onIt = cmtShown >= 0 && cmtShown < n &&
+      ((cardPinned && cardAt === threads[cmtShown]) || Math.abs(window.pageYOffset - cmtY) < 3);
+    if (onIt) {
+      to = cmtShown + dir;
+    } else {
+      for (i = dir > 0 ? 0 : n - 1; i >= 0 && i < n && to < 0; i += dir) {
+        r = threads[i].badge && threads[i].badge.getClientRects()[0];
+        if (r && (dir > 0 ? r.top > at + 4 : r.top < at - 4)) to = i;
+      }
+      if (to < 0) to = dir > 0 ? 0 : n - 1;
+    }
+    goToComment(to, dir);
+  }
+
+  /* The bar's part for the comments: a small copy of the marker, a label,
+     and two arrows. It is the last thing in the bar, at its right end, so it
+     is in the same place on a page with changes and on a new page: a
+     reviewer who looks at the comments on one page after another finds the
+     arrows where they were. It goes into the bar when the bar gets its
+     controls or its message, which is before GitHub has answered. The bar
+     must not grow when the answer comes, so the part is there from the
+     start, and its label shares one grid cell with hidden copies of the
+     longest texts it can show, as the count of changes does (see reserve()).
+     With no comments the part stays, dimmed, for the same reason. */
+  function addCommentsPart() {
+    if (cmtPart || !REPO || !BRANCH || api.state === 'error') return;
+    cmtPart = make('span', 'sdiff-cmts');
+    cmtPart.setAttribute('role', 'group');
+    cmtPart.setAttribute('aria-label', 'Review comments');
+    cmtLabel = make('span', 'sdiff-cmts-label');
+    cmtLabel.innerHTML = '<span class="sdiff-cmts-icon">' + CMT_ICON + '</span>';
+    cmtSlot = make('span', 'sdiff-cmts-slot');
+    cmtText = make('span', 'sdiff-cmts-text');
+    cmtText.setAttribute('aria-live', 'polite');
+    cmtSlot.appendChild(cmtText);
+    reserveComments(2);
+    cmtLabel.appendChild(cmtSlot);
+    cmtPart.appendChild(cmtLabel);
+
+    var nav = make('span', 'sdiff-nav');
+    var prev = button('sdiff-btn', 'Previous comment', icon('M4 10l4-4 4 4'));
+    var next = button('sdiff-btn', 'Next comment', icon('M4 6l4 4 4-4'));
+    prev.addEventListener('click', function () { stepComment(-1); });
+    next.addEventListener('click', function () { stepComment(1); });
+    cmtNav = [prev, next];
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    cmtPart.appendChild(nav);
+    barMain.appendChild(cmtPart);
+    bar.classList.add('sdiff-bar-cmts');
+    refreshComments();
+  }
+
+  /* The hidden copies of the label's longest texts. Two digits are enough
+     for nearly every page. A page with a hundred comments gets more room
+     when they arrive, and its bar grows then. */
+  function reserveComments(digits) {
+    if (cmtSlot.getAttribute('data-digits') === String(digits)) return;
+    cmtSlot.setAttribute('data-digits', digits);
+    var old = cmtSlot.querySelectorAll('.sdiff-cmts-size'), zeros = '0'.repeat(digits), i;
+    for (i = 0; i < old.length; i++) old[i].remove();
+    ['Comments\u2026', 'No comments', 'Unavailable', zeros + ' comments', zeros + ' of ' + zeros].forEach(function (text) {
+      var el = make('span', 'sdiff-cmts-size');
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = text;
+      cmtSlot.appendChild(el);
+    });
+  }
+
+  /* What the bar's part says, and whether its arrows have anywhere to go. */
+  function refreshComments() {
+    if (!cmtPart) return;
+    var n = threads.length, text, say;
+    var stale = staleThreads ? ' Not shown: ' + staleThreads + ' on lines that have changed since.' : '';
+    if (cmtState === 'wait') {
+      text = 'Comments\u2026';
+      say = 'Asking GitHub for the review comments';
+    } else if (cmtState === 'off') {
+      text = 'Unavailable';
+      say = 'GitHub didn\u2019t answer, so the review comments can\u2019t be shown. ' +
+        'It answers 60 requests an hour from one network address.';
+    } else if (!n) {
+      text = 'No comments';
+      say = pull ? 'No review comments on the lines of this page.' + stale : 'This branch has no pull request yet';
+    } else {
+      text = cmtShown >= 0 ? (Math.min(cmtShown, n - 1) + 1) + ' of ' + n : n === 1 ? '1 comment' : n + ' comments';
+      say = (n === 1 ? '1 review comment' : n + ' review comments') + ' on the lines of this page. A reply isn\u2019t counted.' + stale;
+    }
+    if (n > 99) reserveComments(String(n).length);
+    /* Only when it differs, so a screen reader isn't told the same thing twice. */
+    if (cmtText.textContent !== text) cmtText.textContent = text;
+    cmtLabel.title = say;
+    cmtPart.classList.toggle('sdiff-cmts-none', !n);
+    /* "Before" is the page without the branch's work, which is what the
+       comments are about. */
+    var can = n > 0 && mode !== 'before';
+    cmtNav.forEach(function (b) {
+      b.disabled = !can;
+      b.title = can ? b.getAttribute('aria-label') : n ? 'The comments don\u2019t show in \u201cBefore\u201d' : say;
+    });
+  }
+
+  /* The list of the branch's pages says which of them have comments, so a
+     reviewer can go straight to those. */
+  function markList() {
+    if (!cmtByFile || !listEl || !pages) return;
+    var links = listEl.querySelectorAll('.sdiff-list-link'), open = !listEl.hidden;
+    pages.forEach(function (p, i) {
+      var n = cmtByFile[p.file], a = links[i], tag, tall;
+      if (!n || !a || a.querySelector('.sdiff-list-cmt')) return;
+      tag = make('span', 'sdiff-list-cmt');
+      tag.innerHTML = CMT_ICON;
+      tag.appendChild(document.createTextNode(n));
+      tag.title = n === 1 ? '1 review comment' : n + ' review comments';
+      tall = open ? a.getBoundingClientRect().height : 0;
+      a.classList.add('sdiff-list-has-cmt');
+      a.insertBefore(tag, a.querySelector('.sdiff-list-path'));
+      /* The number takes room from a long title, which can then need one
+         more line. In a list that is open, that would move the rows under
+         the reader's pointer, so such a number waits until the list is
+         opened again. */
+      if (open && Math.abs(a.getBoundingClientRect().height - tall) > 0.5) {
+        a.removeChild(tag);
+        a.classList.remove('sdiff-list-has-cmt');
+      }
+    });
+  }
+
+  function setUpComments() {
+    if (!REPO || !BRANCH) {
+      api.commentsDone = true;
+      return;
+    }
+    Promise.all([pagesRequest, linesRequest]).then(findPull).then(function (number) {
+      if (!number && pullFailed) throw new Error('no answer about the pull request');
+      return number ? fetchComments(number) : [];
+    }).then(function (list) {
+      var all = threadsOf(list);
+      cmtByFile = Object.create(null);
+      all.forEach(function (t) {
+        if (t.line) cmtByFile[t.path] = (cmtByFile[t.path] || 0) + 1;
+      });
+      markList();
+      placeThreads(all);
+      addMarkers();
+      cmtState = 'some';
+      if (!threads.length) return;
+      document.addEventListener('click', function (ev) {
+        if (card && cardPinned && !(ev.target.closest && ev.target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmts'))) closeCard();
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') closeCard();
+      });
+      window.addEventListener('resize', function () {
+        closeCard();
+        fitSoon();
+      });
+      /* Text that wraps another way (a change of mode, a tab, a font that
+         arrives) can make a last line full, or free one. */
+      if (window.ResizeObserver) new ResizeObserver(fitSoon).observe(liveRoot);
+    }).catch(function (err) {
+      /* The page is then as it is without comments, and the bar says so. */
+      cmtState = 'off';
+      if (DEBUG && window.console) console.warn('[staging-diff] comments', err);
+    }).then(function () {
+      refreshComments();
+      api.commentsDone = true;
+    });
+  }
+  if (DEBUG) {
+    api.comments = function () {
+      return {
+        pull: pull, stale: staleThreads, stops: stops.length, state: cmtState, shown: cmtShown,
+        threads: threads.map(function (t) {
+          return {
+            number: t.n, path: t.path, side: t.side, line: t.line, start: t.start, how: t.how, n: t.comments.length,
+            text: collapse(threadLines(t).join(' / ')).slice(0, 200),
+            at: t.el ? collapse(sideText(t.el, t.side, []).join(' ')).slice(0, 4000) : null, tag: t.el ? t.el.localName : null
+          };
+        })
+      };
+    };
   }
 
   /* ----------------------------------------------- changes you can't see */
@@ -2271,7 +3616,7 @@
     var out = [];
     list.forEach(function (p) {
       if (p && typeof p.url === 'string' && p.url.indexOf(NEW_ROOT) === 0) {
-        out.push({ url: p.url, title: collapse(String(p.title || '')), status: p.status });
+        out.push({ url: p.url, title: collapse(String(p.title || '')), status: p.status, file: typeof p.file === 'string' ? p.file : '' });
       }
     });
     return out;
@@ -2382,8 +3727,11 @@
     if (open) listEl.hidden = true;
     bar.classList.remove('sdiff-bar-rows');
     /* Too long by less than the bar's padding, the last part reaches into the
-       padding and nothing overflows, so its edge is looked at as well. */
+       padding and nothing overflows, so its edge is looked at as well. The
+       last part that shows: the one for the comments is hidden in a narrow
+       window. */
     var last = barMain.lastElementChild;
+    while (last && !last.getClientRects().length) last = last.previousElementSibling;
     var edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
     if (bar.scrollWidth > bar.clientWidth + 1 || (last && last.getBoundingClientRect().right > edge + 0.5)) {
       bar.classList.add('sdiff-bar-rows');
@@ -2432,12 +3780,15 @@
     listEl.appendChild(ol);
     pagesEl.appendChild(listEl);
     pagesBtn.setAttribute('aria-controls', listEl.id);
+    markList();
   }
 
   function toggleList(open) {
     if (!listEl) buildList();
     if (open === undefined) open = listEl.hidden;
     if (open === !listEl.hidden) return;
+    /* The numbers of comments that waited for the list to be closed. */
+    if (open) markList();
     listEl.hidden = !open;
     pagesBtn.setAttribute('aria-expanded', String(open));
     if (open) {
@@ -2503,7 +3854,7 @@
   });
   var fontRead = Promise.race([
     ready,
-    document.fonts && document.fonts.load ? document.fonts.load('500 13px "Space Grotesk"').catch(function () {}) : ready
+    document.fonts && document.fonts.load ? document.fonts.load('500 14px "Space Grotesk"').catch(function () {}) : ready
   ]);
 
   function build() {
@@ -2527,6 +3878,7 @@
       api.state = 'changed';
       showControls();
       setUpTip();
+      setUpSource();
       watchWidth();
     }
     addNotes();
@@ -2612,5 +3964,6 @@
     }
     api.done = true;
     document.documentElement.setAttribute('data-sdiff-state', api.state);
+    if (api.state !== 'error') setUpComments();
   });
 })();

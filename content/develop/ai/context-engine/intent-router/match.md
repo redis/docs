@@ -36,6 +36,7 @@ Each item in the response has:
 | `description` | The intent's description, when it has one. |
 | `target` | The intent's target, when it has one. |
 | `metadata` | The intent's metadata, when it has any. |
+| `matchedExample` | The intent's example closest to the query, with its `exampleId` and `text`. With the default scoring, the intent's score is this example's score. |
 
 A query with no close intent returns `200` with an empty list.
 
@@ -64,6 +65,7 @@ Higher scores are stricter. Raise a threshold to reduce wrong matches and lower 
 | One intent matches too easily | Raise that intent's `minScore`. |
 | One intent misses real queries | Add examples that use the missed wording. Lower `minScore` only if examples don't help. |
 | Every intent is too strict or too loose | Change the Router's `minScore`. |
+| An intent matches queries it shouldn't | Check its `matchedExample` to find the example that drove the match, then reword or remove that example. |
 | Compare scores while tuning | Match with `minScore` set to `0` to see the closest intents regardless of threshold, then pick thresholds. |
 
 {{< clients-example set="iris_intent_router_match" step="match-tune" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}

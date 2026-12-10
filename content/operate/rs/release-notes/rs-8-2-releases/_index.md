@@ -73,6 +73,18 @@ Redis Software version 8.2.0 introduces the following breaking changes:
 
     - Existing functionality for listing, deleting, and loading modules is unchanged.
 
+### New package requirements
+
+Redis Software 8.2.0 adds these system packages to its installation requirements:
+
+| Operating system | New required packages |
+|------------------|-----------------------|
+| RHEL | `boost-serialization`, `curl`, `hostname`, `iptables`, `logrotate`, `sudo` |
+| Amazon Linux | `curl`, `iptables`, `logrotate`, `sudo` |
+| Ubuntu | `curl`, `hostname`, `logrotate`, `sudo` |
+
+If your hosts install packages only from a private repository mirror, add these packages to the mirror before you upgrade from an earlier version. To list every dependency for a release, see [Offline installation](/content/operate/rs/installing-upgrading/install/offline-installation.md#install-required-dependency-packages).
+
 ### Reserved ports
 
 Make sure the following ports are open before upgrading Redis Software.

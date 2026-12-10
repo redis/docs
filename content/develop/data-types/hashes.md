@@ -193,7 +193,7 @@ Set a hash field's TTL in milliseconds and then retrieve the remaining TTL in mi
 Set a hash field's expiration to a specific timestamp and then retrieve that expiration
 time (both as a Unix time in seconds):
 
-{{< clients-example set="hash_tutorial" step="hexpireat" lang_filter="Python, Node.js, Java-Sync, Java-Async, Java-Reactive, Go, C#-Sync (SE.Redis), PHP, Rust-Sync, Rust-Async" description="Field expiration: Set an absolute expiration timestamp on a hash field using HEXPIREAT, then read it back with HEXPIRETIME" difficulty="intermediate" buildsUpon="set_get_all" >}}
+{{< clients-example set="hash_tutorial" step="hexpireat" lang_filter="Python, Node.js, ioredis, Java-Sync, Java-Async, Java-Reactive, Go, C#-Sync (SE.Redis), PHP, Rust-Sync, Rust-Async" description="Field expiration: Set an absolute expiration timestamp on a hash field using HEXPIREAT, then read it back with HEXPIRETIME" difficulty="intermediate" buildsUpon="set_get_all" >}}
 > DEL sensor:sensor1
 (integer) 1
 > HSET sensor:sensor1 air_quality 256 battery_level 89

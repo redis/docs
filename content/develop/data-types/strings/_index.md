@@ -66,7 +66,7 @@ With the `IFEQ` option, `SET` succeeds only if the current value equals the one 
 This lets a client update a value it read earlier without overwriting a change that another client made in the meantime, a pattern known as compare-and-swap (CAS).
 The [`DELEX`](/content/commands/delex.md) command applies the same check to deletion (compare-and-delete):
 
-{{< clients-example set="set_tutorial" step="cas_cad" lang_filter="Python,Node.js,Java-Sync,Java-Async,Java-Reactive,Go,C#-Sync (SE.Redis),PHP,Rust-Sync,Rust-Async" description="Compare-and-swap and compare-and-delete: Use the IFEQ option with SET and DELEX to update or delete a key only if its value hasn't changed since you read it" difficulty="intermediate" buildsUpon="setnx_xx" >}}
+{{< clients-example set="set_tutorial" step="cas_cad" lang_filter="Python,Node.js,ioredis,Java-Sync,Java-Async,Java-Reactive,Go,C#-Sync (SE.Redis),PHP,Rust-Sync,Rust-Async" description="Compare-and-swap and compare-and-delete: Use the IFEQ option with SET and DELEX to update or delete a key only if its value hasn't changed since you read it" difficulty="intermediate" buildsUpon="setnx_xx" >}}
 > SET bike:1 Deimos
 OK
 > SET bike:1 Ares IFEQ Deimos

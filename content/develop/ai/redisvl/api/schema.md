@@ -758,6 +758,22 @@ HNSW (Hierarchical Navigable Small World) - Graph-based approximate search with 
 - `ef_runtime`: Controls search accuracy (higher = better recall, slower search). Default: 10
 - `epsilon`: Range search approximation factor for VectorRangeQuery. Default: 0.01
 
+For disk HNSW indexes in Flex databases, set `rerank` explicitly on each
+vector field. For example, use the following YAML field definition. RedisVL
+supplies the HNSW defaults for `m`, `ef_construction`, and `ef_runtime`.
+Omitting `rerank` leaves the option out of the Redis command.
+
+```yaml
+- name: embedding
+  type: vector
+  attrs:
+    algorithm: hnsw
+    dims: 768
+    rerank: true
+```
+
+See [Index and search data in Flex databases](https://redis.io/docs/latest/operate/rs/flex/search/).
+
 ### `class HNSWVectorField(*, name, type='vector', path=None, attrs)`
 
 Bases: `BaseField`
@@ -796,7 +812,7 @@ Configuration for the model, should be a dictionary conforming to [ConfigDict][p
 
 Field type
 
-### `class HNSWVectorFieldAttributes(*, dims, algorithm=VectorIndexAlgorithm.HNSW, datatype=VectorDataType.FLOAT32, distance_metric=VectorDistanceMetric.COSINE, initial_cap=None, index_missing=False, m=16, ef_construction=200, ef_runtime=10, epsilon=0.01)`
+### `class HNSWVectorFieldAttributes(*, dims, algorithm=VectorIndexAlgorithm.HNSW, datatype=VectorDataType.FLOAT32, distance_metric=VectorDistanceMetric.COSINE, initial_cap=None, index_missing=False, m=16, ef_construction=200, ef_runtime=10, rerank=None, epsilon=0.01)`
 
 HNSW vector field attributes for approximate nearest neighbor search.
 
@@ -817,6 +833,7 @@ self is explicitly positional-only to allow self as a field name.
   * **m** (*int*)
   * **ef_construction** (*int*)
   * **ef_runtime** (*int*)
+  * **rerank** (*bool* *|* *None*)
   * **epsilon** (*float*)
 
 #### `algorithm: Literal[VectorIndexAlgorithm.HNSW]`
@@ -858,6 +875,10 @@ The indexing algorithm (fixed as ‘hnsw’)
 #### `model_config: ClassVar[ConfigDict] = {}`
 
 Configuration for the model, should be a dictionary conforming to [ConfigDict][pydantic.config.ConfigDict].
+
+#### `rerank: bool | None`
+
+Enable or disable disk HNSW reranking in Flex databases. Omit to leave RERANK unset.
 
 **HNSW Examples:**
 

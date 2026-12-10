@@ -268,3 +268,36 @@ recurring defect classes; it's a map of where to look, not evidence.
 
 **Gate:** no unresolved `severity: "high"`. Verify every finding against the current file
 before acting on it — a parallel agent may already have fixed it.
+
+**A high finding can be rejected, with evidence.** DOC-7421 rejected three: the page transcript
+asked for a 60000 ms minimum idle time that no script can reach, and for a `XAUTOCLAIM` result
+that Redis cannot return (a probe showed it). A rejection needs a probe or a source line, not an
+opinion. Put each rejection in the prompt for the second pass, so Codex doesn't raise it again,
+and say in the PR that the first pass raised it. Run the second pass on every file you changed,
+because fixes made from a review are the likeliest place for a new mistake.
+
+A run takes minutes. Launch one per set in the background, write each verdict to its own file,
+and read them when all have finished. zsh does not split an unquoted variable, so a loop over
+`"name value"` pairs needs `${=var}` or separate variables.
+
+## Render check (Phase 6 gate)
+
+Build every page except `develop/clients`, which fails for reasons unrelated to examples:
+
+```bash
+HUGO_IGNOREFILES='["/vendor/","/node_modules/","/target/","/bin/","/obj/","/__pycache__/","/models/","/\\.transformers-cache/","AGENTS\\.md$","CLAUDE\\.md$","CLAUDE\\.local\\.md$","content/develop/clients/.*"]' \
+  hugo --destination /tmp/pub<NNNN>          # about four minutes
+```
+
+- **The environment variable replaces the whole `ignoreFiles` list in `config.toml`.** Repeat
+  the list and add the `develop/clients` pattern, or Hugo parses `AGENTS.md` as a page and
+  fails on its `redis-cli` shortcode.
+- **Don't pass `--quiet`.** A failing build then exits 1 with no message.
+- **Panels are `id="panel_<clientId>_<set>-step<step>"`.** Count them against the `step=`
+  values on the page, skipping examples whose `lang_filter` leaves the client out.
+- **Test the visible view, not the whole panel.** Each panel holds a `step-code-view` div with
+  the code a reader sees, plus a `<template id="tce-fullsrc-...">` with the full file. The
+  template legitimately contains the `HIDE`n imports and connection. Search the visible view
+  for `HIDE_`, `REMOVE_`, `assert`, `new <Client>(` and test-only helpers, and the template for
+  `REMOVE_` and `assert.`.
+- A visible `DEL` is fine when the page's `redis-cli` transcript shows the same `DEL`.
