@@ -43,7 +43,7 @@ To create a service:
 
 1. In the **Create Agent Memory service** dialog, enter a **Service name**, up to 128 characters.
 
-1. Select a **Database**. The console selects your free database by default. If you don't have one yet, **Free Redis database** creates it for you. You can select another eligible database instead.
+1. Select a **Database**. The console preselects your free database if it meets the service requirements. The list marks ineligible databases **Not compatible**. Choose an eligible database, or use **Free Redis database** to create one if that option is available.
     <!-- TODO: confirm the free database size. The previous docs said 30 MB. -->
 
 1. Review the **Default settings**. The console shows 1 day of short-term memory, 365 days of long-term memory, and **Session summary** on. **Session summary** here refers to automatic summarization within a session.

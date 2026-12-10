@@ -201,11 +201,11 @@ The single-tenant setup in this procedure uses `global.iris.tenantId`. Every val
 
 ## 3. Install or upgrade the release
 
-For a new release, follow [Run the preflight](/content/operate/iris/self-managed/_index.md#4-run-the-preflight) and [Install](/content/operate/iris/self-managed/_index.md#5-install). To add Agent Memory to a running release, or to apply changed values, upgrade it:
+For a new release, follow [Run the preflight](/content/operate/iris/self-managed/_index.md#4-run-the-preflight) and [Install](/content/operate/iris/self-managed/_index.md#5-install). To add Agent Memory to a running release or apply changed values, use its installed chart version. To change chart versions, follow [Upgrade the suite](/content/operate/iris/self-managed/operations.md#upgrade).
 
 ```bash
 helm upgrade iris redis-ai/redis-iris \
-  --version 1.0.0 \
+  --version <installed-chart-version> \
   --namespace <namespace-name> \
   -f iris-values.yaml
 ```

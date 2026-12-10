@@ -452,7 +452,13 @@ Roll out both the server and worker. Confirm store health, then [create an extra
 
 Requires self-managed Redis Iris 1.1 or later.
 
-Keep the console's `memory-dp` route enabled and point it at the Agent Memory Data Plane service. Sign in with the operator credential configured for the console. In admin token mode, use the Agent Memory Control Plane admin token configured for the same release. Connect to the store to use Memory Inspector, Playground, the API explorer, and document extraction.
+Keep the console's `memory-dp` route enabled and point it at the Agent Memory Data Plane service. Sign in with the operator credential configured for the console. In admin token mode, use the Agent Memory Control Plane admin token configured for the same release.
+
+Open **Agent Memory** in the Iris console and select a store. The store page includes these tabs when the Data Plane route is enabled.
+
+- In **Memory Inspector**, select **Sessions** or **Long-term memories**. Enter any filters, select **Browse**, and select a result to inspect it.
+- In **API explorer**, choose an API operation, fill in its request fields, and send the request against the selected store.
+- In **MemoryETL**, open **Document Extractors** and select **New extractor**. The extractor needs an existing custom memory type. After you save the extractor, open **Documents**, select **Upload document**, and select the extractor and file. Open the job to check its status and inspect its output. See [MemoryETL tab](/content/operate/iris/agent-memory/view-service.md#memoryetl-tab) for the shared form fields.
 
 If the console reports `Document ingestion is not enabled`, enable document ingestion on the server and worker using the settings in this section. Then verify that the store has an enabled extractor and that the worker can reach the configured model provider.
 
