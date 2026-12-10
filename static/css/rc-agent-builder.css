@@ -1,0 +1,103 @@
+/* =========================================================================
+   Redis Cloud agent builder (rc-agent-builder shortcode)
+   Uses the same palette as the Redis Iris demos (context-retriever-demo.css).
+   ========================================================================= */
+.rcab {
+  --rcab-ink: #163341;
+  --rcab-muted: #5c707a;
+  --rcab-line: #e8ebec;
+  --rcab-line-strong: #d9d9d9;
+  --rcab-surface: #ffffff;
+  --rcab-surface-2: #f9f9f9;
+  --rcab-code-bg: #f6f7f9;
+  --rcab-accent: #ff4438;
+  --rcab-focus: rgba(89, 97, 255, .28);
+  --rcab-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  color: var(--rcab-ink);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 1.5rem 0 2rem;
+  border: 1px solid var(--rcab-line);
+  border-radius: 12px;
+  background: var(--rcab-surface);
+  padding: 16px;
+}
+.rcab *, .rcab *::before, .rcab *::after { box-sizing: border-box; }
+:where(.rcab) :where(button, select, input) { font: inherit; color: inherit; }
+.rcab button:focus-visible, .rcab select:focus-visible, .rcab input:focus-visible {
+  outline: none; box-shadow: 0 0 0 3px var(--rcab-focus); border-radius: 6px;
+}
+
+/* ---- the form ---- */
+.rcab-form { display: grid; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--rcab-line); }
+.rcab-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.rcab-field legend, .rcab-text > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; padding: 0; }
+.rcab-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.rcab-choices label {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 1px solid var(--rcab-line-strong); border-radius: 8px; padding: 6px 12px; background: var(--rcab-surface);
+}
+.rcab-choices label:has(input:checked) { border-color: var(--rcab-accent); background: rgba(255, 68, 56, .06); }
+.rcab-choices input { accent-color: var(--rcab-accent); margin: 0; }
+.rcab-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .rcab-row { grid-template-columns: 1fr; } }
+.rcab-text input, .rcab-text select {
+  width: 100%; border: 1px solid var(--rcab-line-strong); border-radius: 8px; padding: 7px 10px; background: var(--rcab-surface);
+}
+
+/* ---- the output ---- */
+.rcab-out { padding-top: 16px; }
+.rcab-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rcab-line); margin-bottom: 14px; }
+.rcab-tabs [role="tab"] {
+  border: 0; background: none; cursor: pointer; padding: 8px 12px; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; color: var(--rcab-muted); font-weight: 600; font-size: 14px;
+}
+.rcab-tabs [role="tab"][aria-selected="true"] { color: var(--rcab-ink); border-bottom-color: var(--rcab-accent); }
+.rcab-panel { display: grid; gap: 10px; min-width: 0; }
+.rcab-panel[hidden] { display: none; }
+.rcab .rcab-overview { margin: 0 0 12px; color: var(--rcab-muted); }
+.rcab .rcab-steps { margin: 0; padding-left: 1.4em; list-style: decimal; display: grid; gap: 10px; }
+/* Grid and list items grow to fit a long code line unless they can shrink, which pushes the
+   tab wider than the box. Keep every level at the box's width; code scrolls inside its block. */
+.rcab .rcab-out, .rcab .rcab-panel, .rcab .rcab-steps, .rcab .rcab-steps > li, .rcab .rcab-block { min-width: 0; max-width: 100%; }
+.rcab .rcab-steps > li { margin: 0; padding-left: 4px; overflow-wrap: anywhere; }
+.rcab .rcab-steps > li::marker { font-weight: 600; color: var(--rcab-muted); }
+.rcab .rcab-steps .rcab-block { margin-top: 8px; }
+.rcab .rcab-steps code, .rcab .rcab-more code {
+  font-family: var(--rcab-mono); font-size: 12.5px; font-weight: 400;
+  background: var(--rcab-code-bg); border-radius: 4px; padding: 1px 5px;
+}
+.rcab .rcab-more { border: 1px solid var(--rcab-line); border-radius: 8px; padding: 8px 12px; }
+.rcab .rcab-more summary { cursor: pointer; font-weight: 600; }
+.rcab .rcab-more p { margin: 8px 0; }
+.rcab .rcab-next { margin: 4px 0 0; display: flex; justify-content: flex-end; }
+.rcab .rcab-next button {
+  border: 1px solid var(--rcab-accent); color: var(--rcab-accent); background: var(--rcab-surface);
+  border-radius: 8px; padding: 6px 14px; font-weight: 600; cursor: pointer;
+}
+.rcab .rcab-next button:hover { background: rgba(255, 68, 56, .06); }
+.rcab .rcab-lede, .rcab .rcab-note { margin: 0; }
+.rcab-note { color: var(--rcab-muted); font-size: 13.5px; }
+.rcab-lede code { font-family: var(--rcab-mono); font-size: 12.5px; background: var(--rcab-code-bg); border-radius: 4px; padding: 1px 5px; }
+
+.rcab-block { min-width: 0; border: 1px solid var(--rcab-line); border-radius: 8px; overflow: hidden; background: var(--rcab-code-bg); }
+.rcab-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--rcab-line); background: var(--rcab-surface-2); }
+.rcab-actions button {
+  border: 1px solid var(--rcab-line-strong); border-radius: 6px; background: var(--rcab-surface);
+  padding: 3px 10px; font-size: 13px; cursor: pointer;
+}
+.rcab-actions button:hover { border-color: var(--rcab-accent); }
+/* The page's prose styles give every pre light text on a dark background. These blocks are light,
+   so set the text color too, with enough specificity to win over .prose pre. */
+.rcab .rcab-block pre {
+  margin: 0; padding: 12px; overflow-x: auto; max-height: 28rem;
+  background: transparent; color: var(--rcab-ink); border-radius: 0;
+}
+.rcab .rcab-block pre code {
+  font-family: var(--rcab-mono); font-size: 12.5px; font-weight: 400; line-height: 1.5;
+  white-space: pre; background: none; padding: 0; color: inherit;
+}
+.rcab .rcab-block pre code.language-text, .rcab .rcab-block pre code.rcab-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The typography plugin wraps inline code in backticks. */
+.rcab code::before, .rcab code::after { content: none; }

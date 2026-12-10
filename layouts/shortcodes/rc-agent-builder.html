@@ -1,0 +1,127 @@
+{{- /*
+  rc-agent-builder
+  ----------------
+  Builds the setup for a customer support agent on Redis Cloud with Redis
+  Agent Memory: the MCP configuration for the reader's coding agent, a setup
+  prompt that has the coding agent create the database and the Agent Memory
+  store through the Redis Cloud remote MCP server, the support agent's code,
+  and a Python notebook to run against the new store.
+
+  Runs entirely in the browser and calls no service. The agent code comes
+  from static/code/rc-agent-builder/, with __PRODUCT__ and __AGENT_ID__
+  filled in from the form.
+
+  Usage:
+      {{< rc-agent-builder >}}
+*/ -}}
+
+{{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
+{{- $v := dict -}}
+{{- range slice "css/rc-agent-builder.css" "js/rc-agent-builder.js" -}}
+  {{- $v = merge $v (dict . (substr (md5 (os.ReadFile (print "static/" .))) 0 10)) -}}
+{{- end }}
+<link rel="stylesheet" href="{{ "css/rc-agent-builder.css" | relURL }}?v={{ index $v "css/rc-agent-builder.css" }}">
+<script defer src="{{ "js/rc-agent-builder.js" | relURL }}?v={{ index $v "js/rc-agent-builder.js" }}"></script>
+
+<div class="rcab" data-template-base="{{ "code/rc-agent-builder" | relURL }}">
+  <form class="rcab-form" autocomplete="off" onsubmit="return false">
+    <fieldset class="rcab-field">
+      <legend>Your coding agent</legend>
+      <div class="rcab-choices">
+        <label><input type="radio" name="client" value="claude" checked> Claude Code</label>
+        <label><input type="radio" name="client" value="cursor"> Cursor</label>
+        <label><input type="radio" name="client" value="vscode"> VS Code</label>
+        <label><input type="radio" name="client" value="codex"> Codex</label>
+      </div>
+    </fieldset>
+
+    <fieldset class="rcab-field">
+      <legend>Language</legend>
+      <div class="rcab-choices">
+        <label><input type="radio" name="lang" value="python" checked> Python</label>
+        <label><input type="radio" name="lang" value="javascript"> JavaScript</label>
+      </div>
+    </fieldset>
+
+    <div class="rcab-row">
+      <label class="rcab-text">
+        <span>Product name</span>
+        <input type="text" name="product" value="Acme" maxlength="40">
+      </label>
+      <label class="rcab-text">
+        <span>Cloud</span>
+        <select name="cloud">
+          <option value="AWS" selected>AWS</option>
+          <option value="Google Cloud">Google Cloud</option>
+          <option value="Azure">Azure</option>
+        </select>
+      </label>
+      <label class="rcab-text">
+        <span>Region</span>
+        <input type="text" name="region" value="us-east-1" maxlength="40">
+      </label>
+    </div>
+  </form>
+
+  <div class="rcab-out">
+    <p class="rcab-overview">Work through the tabs in order. You connect your coding agent to Redis Cloud, it sets up the database and the memory store, and then you run the support agent and the notebook.</p>
+
+    <div class="rcab-tabs" role="tablist" aria-label="Builder output">
+      <button type="button" role="tab" id="rcab-tab-connect" aria-controls="rcab-panel-connect" aria-selected="true">1. Connect</button>
+      <button type="button" role="tab" id="rcab-tab-setup" aria-controls="rcab-panel-setup" aria-selected="false" tabindex="-1">2. Set up</button>
+      <button type="button" role="tab" id="rcab-tab-code" aria-controls="rcab-panel-code" aria-selected="false" tabindex="-1">3. Agent code</button>
+      <button type="button" role="tab" id="rcab-tab-notebook" aria-controls="rcab-panel-notebook" aria-selected="false" tabindex="-1">4. Notebook</button>
+    </div>
+
+    <section class="rcab-panel" role="tabpanel" id="rcab-panel-connect" aria-labelledby="rcab-tab-connect">
+      <p class="rcab-lede">Complete the following steps to connect your coding agent to the Redis Cloud MCP server, which manages your Redis Cloud resources, and to Redis Docs MCP, which serves the Redis documentation.</p>
+      <ol class="rcab-steps">
+        <li>Create an empty folder for your project.</li>
+        <li>Open the <a href="https://cloud.redis.io/#/agents/mcp">Agents page</a> in the Redis Cloud console, and create an API account key and an API user key. The user key must belong to a user with the Owner role.</li>
+        <li><span data-rcab="connect-step"></span>
+          <div class="rcab-block" data-rcab="connect"></div></li>
+        <li>Optional: give your coding agent Redis skills. In your project folder, run:
+          <div class="rcab-block" data-rcab="skills"></div></li>
+        <li><span data-rcab="start-step"></span> Then ask it: "List my Redis Cloud subscriptions." It's connected when it lists your subscriptions or says you don't have any.</li>
+      </ol>
+      <p class="rcab-next"><button type="button" data-goto="rcab-tab-setup">Next: 2. Set up</button></p>
+    </section>
+
+    <section class="rcab-panel" role="tabpanel" id="rcab-panel-setup" aria-labelledby="rcab-tab-setup" hidden>
+      <p class="rcab-lede">Complete the following steps to have your coding agent create a free database and an Agent Memory store, save the support agent's code in your project, and run the agent.</p>
+      <ol class="rcab-steps">
+        <li>Open your coding agent in your project folder, if it isn't open already.</li>
+        <li>Copy this prompt and send it to your coding agent. It includes the support agent's code.
+          <div class="rcab-block" data-rcab="prompt"></div></li>
+        <li>When your client asks you to approve creating the Agent Memory store, approve it.</li>
+        <li>When your coding agent asks for the store's API key, <a href="{{ "operate/iris/agent-memory/view-service/" | relURL }}#create-an-api-key">create an API key</a> for the store in the Redis Cloud console. Open <code>.env</code> and paste the key after <code>IRIS_AGENT_MEMORY_API_KEY=</code>. Don't paste it in the chat.</li>
+        <li>In the same file, set <code>LLM_API_KEY</code> and <code>LLM_MODEL</code> for your model provider. Leave <code>LLM_API_BASE_URL</code> empty to use OpenAI, or set it to another OpenAI-compatible provider's base URL.</li>
+        <li>Run the support agent: <code data-rcab="run-cmd"></code>. Enter <code>demo-customer</code> as the customer ID, then write as the customer.</li>
+      </ol>
+      <details class="rcab-more">
+        <summary>Optional: let your coding agent search and edit the store's memories</summary>
+        <p>Add the store's own MCP endpoint to your coding agent. Replace the placeholders with the values in <code>.env</code>.</p>
+        <div class="rcab-block" data-rcab="store"></div>
+      </details>
+      <p class="rcab-next"><button type="button" data-goto="rcab-tab-notebook">Next: 4. Notebook</button></p>
+    </section>
+
+    <section class="rcab-panel" role="tabpanel" id="rcab-panel-code" aria-labelledby="rcab-tab-code" hidden>
+      <p class="rcab-lede" data-rcab="code-lede"></p>
+      <div class="rcab-block" data-rcab="code"></div>
+    </section>
+
+    <section class="rcab-panel" role="tabpanel" id="rcab-panel-notebook" aria-labelledby="rcab-tab-notebook" hidden>
+      <p class="rcab-lede">Complete the following steps to try the store's features one at a time: save a support conversation, see what Agent Memory learned about the customer, and call the store's MCP tools.</p>
+      <ol class="rcab-steps">
+        <li>Download the notebook into your project folder, next to <code>.env</code>.
+          <div class="rcab-block" data-rcab="notebook"></div></li>
+        <li>Open it in VS Code, or in Jupyter: run <code>pip install notebook</code>, then <code>jupyter notebook</code>. Use Python 3.11 or later.</li>
+        <li>Run the cells in order. The first cell installs the packages. The recall cell can wait a few minutes while Agent Memory extracts memories from the conversation.</li>
+        <li>Run the support agent again with the customer ID <code>demo-customer</code>. It uses what the notebook stored about the customer.</li>
+      </ol>
+    </section>
+  </div>
+
+  <noscript><p>The agent builder needs JavaScript.</p></noscript>
+</div>
