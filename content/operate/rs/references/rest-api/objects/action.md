@@ -10,6 +10,9 @@ linkTitle: action
 weight: $weight
 ---
 
+> [!WARNING] Demo page
+> The changes on this page are made up, and so is the review comment on them. They aren't changes to the Redis docs. Here, one arrow is added to the diagram, and the comment is on the line that draws it.
+
 The cluster allows you to invoke general maintenance actions such as rebalancing or taking a node offline by moving all of its entities to other nodes.
 
 Actions are implemented as tasks in the cluster. Every task has a unique `task_id` assigned by the cluster, a task name which describes the task, a status, and additional task-specific parameters.
@@ -27,6 +30,7 @@ stateDiagram-v2
     running --> completed
     running --> cancelling
     running --> failed
+    failed --> queued
     running --> aborted
     cancelling --> cancelled
 ```

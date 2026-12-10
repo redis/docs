@@ -1,5 +1,7 @@
 ---
 LinkTitle: Uninstall
+aliases:
+- /operate/rs/installing-upgrading/uninstall/
 Title: Uninstall Redis Software
 alwaysopen: false
 categories:
