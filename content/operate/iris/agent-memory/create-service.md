@@ -162,11 +162,11 @@ The **Sensitive-data exclusions** section lets you define information that shoul
 - [Custom detectors](#custom-detectors) match patterns you write yourself, such as internal reference numbers.
 - [Semantic exclusions](#semantic-exclusions) describe what to exclude in plain language, catching concepts that a pattern cannot.
 
-Detector matches are applied deterministically. Semantic exclusions only steer the extraction model, so they are advisory.
+Detectors match patterns deterministically. Semantic exclusions use model judgment.
 
 ![The Sensitive-data exclusions section.](/images/rc/agent-memory-sensitive-data-exclusions.png)
 
-Built-in and custom detectors apply during automatic extraction and to direct creates and content updates through the API or an SDK. Semantic exclusions apply only during automatic extraction. Session memory is unaffected: events and their summaries are kept as sent. See [direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions) for rejection responses and screening limits.
+Built-in and custom detectors apply during automatic extraction and to direct creates and content updates through the API or an SDK. The semantic prompt guides automatic extraction and also applies during [direct-write semantic screening](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#semantic-screening-on-direct-writes) when that check is active. These settings control what reaches long-term memory. See [Direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions) for rejection responses and screening limits.
 
 #### Built-in detectors
 
@@ -214,7 +214,7 @@ Semantic exclusions let you describe, in plain language, what should not be kept
 
 | Setting name          |Description|
 |:----------------------|:----------|
-| **Semantic exclusions** | Whether semantic exclusions are applied when memories are extracted. Disabled by default. |
+| **Semantic exclusions** | Whether to use a semantic exclusion prompt. Disabled by default. |
 | **Exclusion prompt** | A plain-language description, up to 2,000 characters, of what should never be kept in long-term memory. Required when semantic exclusions are enabled. |
 
 For example, a prompt might tell the pipeline never to keep passwords, access tokens, recovery codes, payment card information, or booking confirmation codes, and to keep only a general memory when a conversation includes them.
@@ -222,7 +222,7 @@ For example, a prompt might tell the pipeline never to keep passwords, access to
 Where useful context remains, the extraction model prefers a generalized memory that omits the excluded details rather than dropping the memory entirely. For example, "The user's card ending 4242 was declined" can become "The user had a payment failure".
 
 > [!WARNING]
-> Semantic exclusions are **advisory**. They steer the extraction model, but they do not guarantee that sensitive content is excluded, and sensitive session content still reaches the extraction model provider. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
+> Semantic exclusions depend on model judgment and do not guarantee exclusion. Content can still reach the extraction or classification model provider. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
 
 ### Create service
 

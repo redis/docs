@@ -119,7 +119,7 @@ Because a custom memory type's structure is fixed after creation, only some sett
 | **Extraction prompt** | The extraction strategy prompt for the custom memory type. _(Editable)_ |
 | **Enabled** | Whether the extraction strategy is active. _(Editable)_ |
 
-To change a custom memory type's name or fields, you must create a new service. You can't delete a custom memory type, remove an existing type's extraction prompt, or add an extraction strategy to a type created without one. You can, however, add a new custom memory type when editing the service, up to the limit of 3 custom memory types.
+In the console, you can add a custom memory type or edit an existing extraction strategy. The type's name is fixed. For Control Plane operations, see [Change a custom memory type's fields](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#change-a-custom-memory-types-fields) and [Unregister a custom memory type](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#unregister-a-custom-memory-type).
 
 ### Sensitive-data exclusions {#sensitive-data-exclusions}
 
@@ -131,7 +131,7 @@ The **Sensitive-data exclusions** section shows the [sensitive-data exclusions](
 |:----------------------|:----------|
 | **Built-in detectors** | Whether built-in detectors are applied, with each selected detector and the action it takes on a match. Only selected detectors are listed. _(Editable)_ |
 | **Custom detectors** | Whether custom detectors are applied, with each detector's name, pattern, action on a match, and status. _(Editable)_ |
-| **Semantic exclusions** | Whether semantic exclusions are applied when memories are extracted. _(Editable)_ |
+| **Semantic exclusions** | Whether to use a semantic exclusion prompt. _(Editable)_ |
 | **Exclusion prompt** | The plain-language description of what should never be kept in long-term memory. Required when semantic exclusions are enabled. _(Editable)_ |
 
 Turning semantic exclusions off keeps the exclusion prompt you saved, so you can turn them back on later without retyping it.
@@ -139,7 +139,7 @@ Turning semantic exclusions off keeps the exclusion prompt you saved, so you can
 Changing exclusions affects later extractions and direct writes. Existing memories are not automatically checked again. Content updates apply the current built-in and custom detectors; see [direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions). There is no automatic cleanup of existing memories that match a changed policy. To clear all previously stored memory, [flush the service](#flush-memory-entries), which permanently erases all of the service's stored memory data.
 
 > [!WARNING]
-> Semantic exclusions are **advisory**. They steer the extraction model, but they do not guarantee that sensitive content is excluded. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
+> Semantic exclusions depend on model judgment and do not guarantee exclusion. Content can still reach the extraction or classification model provider. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
 
 ### Danger zone
 

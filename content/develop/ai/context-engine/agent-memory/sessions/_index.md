@@ -49,6 +49,16 @@ Send each new message once, using the same session ID throughout the conversatio
 
 The session's `ownerId` comes from the first event's `actorId` and is returned when you retrieve the session. In on-prem deployments with [server-side ownership enforcement](/content/operate/iris/agent-memory/self-managed/authentication.md#server-side-ownership-enforcement), the first event's `actorId` must match the authenticated user ID.
 
+## Import a session transcript
+
+Use transcript import to bring an existing conversation into Agent Memory. Use [Add session events](#add-session-events) to record a live conversation one event at a time.
+
+Send the ordered transcript to [ImportSession](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/ImportSession). Each event needs a stable, unique `sourceEventId`, an `actorId`, a role, content, and its original `createdAt` time. The first event's actor becomes the owner of a new session. The request accepts up to 1,000 events and an encoded body up to 8 MiB. The service validates the full transcript before storing it.
+
+If you lose the response, send the same request with the same `idempotencyKey`. Use a new key for a longer transcript. To extend an import, send the original events in order followed by the new events. Wait for extraction from the previous import to finish first. If the target session already contains events, they must match the start of your transcript by source ID and payload. A conflict returns `409` and leaves the stored transcript unchanged.
+
+The response reports the event write and long-term memory extraction separately. `COMMITTED` means the events are stored. Use [GetSessionImport](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/GetSessionImport) to check the status of each extraction strategy. If a strategy remains pending, fails, or finishes with partial results, use [RetrySessionImportExtraction](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/RetrySessionImportExtraction) to resume it from the last processed event. The outcome expires seven days after its last change or when the session expires, whichever comes first.
+
 ## Retrieve conversation context
 
 When the next message arrives, retrieve the session by its ID before calling the model:
@@ -74,6 +84,14 @@ If a [long-term recap](#store-searchable-session-recaps) includes `summarizedUpT
 {{< clients-example set="iris_agent_memory_sessions" step="agent-memory-sessions-after-checkpoint" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 If the recap has no checkpoint or the request returns `404 Event Not Found` for the checkpoint, restart without `afterEventId` or a cursor. If the event your cursor points to was deleted, the service returns `400 Invalid Cursor`. Restart the same range without the cursor.
+
+### Store application state on a session
+
+Use a session property for state your application maintains, such as the current step in a booking. [PutSessionProperty](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/PutSessionProperty) creates or replaces the JSON value for a property. Use [GetSessionProperty](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/GetSessionProperty) to read that value by name.
+
+### Delete events before a checkpoint
+
+Use [DeleteSessionEvents](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/DeleteSessionEvents) to remove all events that precede a retained event in the session. Set `filter.eventId.before` to that event's ID. If you use a recap's `summarizedUpToEventId`, the operation keeps the checkpoint event so you can still use it when listing newer events. The response lists the IDs deleted by that request.
 
 ## List sessions
 
@@ -123,6 +141,8 @@ In the Redis Cloud console, open your service's **Configuration** tab and select
 * **Keep most recent:** The number of recent messages that remain available in full.
 
 For example, with **Summarize after** set to 20 and **Keep most recent** set to 10, Redis Agent Memory summarizes the older 10 messages when the session reaches 20 messages and retains the 10 most recent messages in full.
+
+As the conversation grows, each summary carries forward the earlier summary and folds in the oldest unsummarized messages. If your application supplies its own summary with [SetSessionSummary](/content/develop/ai/context-engine/agent-memory/api-reference.md#operation/SetSessionSummary), choose its `summarizedUpToEventId` carefully. Session retrieval returns the summary and messages after that event. The boundary event and earlier messages are eligible for cleanup.
 
 See [automatic summarization]({{< relref "/operate/iris/agent-memory/create-service#automatic-summarization" >}}) to enable summarization and configure both thresholds in Redis Cloud.
 

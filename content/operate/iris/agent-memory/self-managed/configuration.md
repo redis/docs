@@ -66,6 +66,12 @@ For ownership enforcement, use `memory.memory.ownership.enabled` in Helm values 
 
 For stores that inherit the deployment policy, `MEM_OWNERSHIP_ENABLED` overrides the deployment fallback. See [Server-side ownership enforcement](/content/operate/iris/agent-memory/self-managed/authentication.md#server-side-ownership-enforcement) for store and tenant precedence.
 
+### Detect Store Redis cluster mode
+
+When Store Redis connection pooling is enabled, `client_pool.database_mode` defaults to `auto`. Agent Memory uses `INFO cluster` when it opens a client for a store database. It uses a standalone client if the database refuses the command or omits the cluster status.
+
+To choose the mode explicitly, set `client_pool.database_mode` to `cluster` or `standalone` under `memory.memory` in the suite values. For bring-your-own configuration, use the setting at the root of the Data Plane configuration file. If Agent Memory cannot connect or authenticate to the database during the check, store requests return HTTP `424`. Check database reachability, credentials, and TLS settings before retrying.
+
 ### Verify Redis Enterprise TLS
 
 Starting with self-managed Redis Iris 1.0.1, you can add `tls_server_name` to a `rediss://` URL for Metadata Redis, Store Redis, or Job Redis. Use the database Service host in the URL and a name covered by its Transport Layer Security (TLS) certificate in the parameter:
@@ -457,6 +463,20 @@ Requires self-managed Redis Iris 1.1 or later.
 When built-in extraction is off, enable `background_jobs.redis.coalesce_session_summaries` to combine queued automatic summarization requests for the same session. Updates during a run can queue one follow-up. The setting defaults to `false`.
 
 Set it under `memory.memory` in the suite values or at the root of the Data Plane configuration. Upgrade the workers before enabling it on the servers that submit jobs. Before rolling back the workers, turn it off on those servers and wait for queued summarization jobs to finish.
+
+If you supply separate Data Plane and worker configuration, enable `session_summarisation.enabled` and keep `default_summarisation_config` aligned on both. Workers use those settings to queue follow-up summarization as new events arrive.
+
+## Enable custom memory schema updates
+
+After upgrading the Control Plane, Data Plane, and workers to versions that support schema updates, set `memory.controlplane.configData.memory_type_schema_updates` to `true`. With a bring-your-own Control Plane configuration, set `memory_type_schema_updates` at its root. This also enables required fields for custom session extraction. After enabling the setting, use compatible versions for all three components so Control Plane edits preserve saved field settings.
+
+See [Change a custom memory type's fields](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#change-a-custom-memory-types-fields) for the capability check and update procedure.
+
+## Enable semantic screening on direct writes
+
+Set `direct_write_exclusions.enabled` to `true` under `memory.memory` in the suite values or at the root of the Data Plane configuration file. The setting defaults to `false`. Configure a classification model for each store that uses its own model and has an active semantic exclusion prompt. A store that uses deployment-managed models uses the deployment's classification model.
+
+If Agent Memory can't get a verdict, it stops the affected write. See [Semantic screening on direct writes](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#semantic-screening-on-direct-writes) for retry behavior.
 
 ## Configure searchable session recaps
 

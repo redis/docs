@@ -21,6 +21,8 @@ Use [session extraction](/content/develop/ai/context-engine/agent-memory/session
 
 In Redis Cloud, use the [MemoryETL tab](/content/operate/iris/agent-memory/view-service.md#memoryetl-tab) to create an extractor, upload a document, and inspect the results. For a self-managed service's model, processing limits, and worker settings, see [Configure document ingestion](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-document-ingestion).
 
+If your Cloud account has access to ingestion webhooks, you can [subscribe to document completion notifications](/content/develop/ai/context-engine/agent-memory/ingestion-webhooks.md#receive-memoryetl-completion-notifications).
+
 {{< embed-md "agent-memory-continue-from-quickstart.md" >}}
 
 The examples save memories for `quickstart-user`. In your application, use the authenticated user ID that owns the document. For a self-managed service with ownership enforcement, use the authenticated client setup in [delegation](/content/operate/iris/agent-memory/self-managed/authentication.md#delegate-a-user-with-an-agent-key).
