@@ -95,26 +95,27 @@
           <div class="rcab-block" data-rcab="prompt"></div></li>
         <li>When your client asks you to approve creating the Agent Memory store, approve it.</li>
         <li>When your coding agent asks for the store's API key, <a href="{{ "operate/iris/agent-memory/view-service/" | relURL }}#create-an-api-key">create an API key</a> for the store in the Redis Cloud console. Open <code>.env</code> and paste the key after <code>IRIS_AGENT_MEMORY_API_KEY=</code>. Don't paste it in the chat.</li>
-        <li>In the same file, set <code>LLM_API_KEY</code> and <code>LLM_MODEL</code> for your model provider. Leave <code>LLM_API_BASE_URL</code> empty to use OpenAI, or set it to another OpenAI-compatible provider's base URL.</li>
-        <li>Run the support agent: <code data-rcab="run-cmd"></code>. Enter <code>demo-customer</code> as the customer ID, then write as the customer.</li>
+        <li>In the same file, set <code>LLM_API_KEY</code> and <code>LLM_MODEL</code> for your model provider. Set <code>LLM_MODEL</code> to the model ID exactly as your provider lists it, such as <code>gpt-6.2-sol</code>. Leave <code>LLM_API_BASE_URL</code> empty to use OpenAI, or set it to another OpenAI-compatible provider's base URL.</li>
+        <li>Run the support agent: <code data-rcab="run-cmd"></code>. Enter <code>demo-customer</code> as the customer ID. Then write to the agent as a customer would, for example: "My invoice for March is wrong." Each reply can take a few seconds.</li>
       </ol>
       <details class="rcab-more">
         <summary>Optional: let your coding agent search and edit the store's memories</summary>
         <p>Add the store's own MCP endpoint to your coding agent. Replace the placeholders with the values in <code>.env</code>.</p>
         <div class="rcab-block" data-rcab="store"></div>
       </details>
-      <p class="rcab-next"><button type="button" data-goto="rcab-tab-notebook">Next: 4. Notebook</button></p>
+      <p class="rcab-next"><button type="button" data-goto="rcab-tab-code">Next: 3. Agent code</button></p>
     </section>
 
     <section class="rcab-panel" role="tabpanel" id="rcab-panel-code" aria-labelledby="rcab-tab-code" hidden>
       <p class="rcab-lede" data-rcab="code-lede"></p>
       <div class="rcab-block" data-rcab="code"></div>
+      <p class="rcab-next"><button type="button" data-goto="rcab-tab-notebook">Next: 4. Notebook</button></p>
     </section>
 
     <section class="rcab-panel" role="tabpanel" id="rcab-panel-notebook" aria-labelledby="rcab-tab-notebook" hidden>
       <p class="rcab-lede">Complete the following steps to try the store's features one at a time: save a support conversation, see what Agent Memory learned about the customer, and call the store's MCP tools.</p>
       <ol class="rcab-steps">
-        <li>Download the notebook into your project folder, next to <code>.env</code>.
+        <li>Download the notebook into your project folder, next to <code>.env</code>. Your coding agent gave you the folder's path at the end of setup.
           <div class="rcab-block" data-rcab="notebook"></div></li>
         <li>Open it in VS Code, or in Jupyter: run <code>pip install notebook</code>, then <code>jupyter notebook</code>. Use Python 3.11 or later.</li>
         <li>Run the cells in order. The first cell installs the packages. The recall cell can wait a few minutes while Agent Memory extracts memories from the conversation.</li>

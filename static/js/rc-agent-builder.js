@@ -76,11 +76,13 @@
     switch (client) {
       case "claude":
         return {
-          step: "In a terminal, in your project folder, run these commands. Replace <your-api-account-key> and <your-api-user-key> with your keys.",
-          start: "Start Claude Code in your project folder: run claude.",
+          step: "In a terminal, in your project folder, run these commands in order. Replace <your-api-account-key> and <your-api-user-key> with your keys. Export the two variables first, as the Agents page in the Redis Cloud console shows. Redis Cloud MCP needs them even though the claude mcp add command also passes the keys.",
+          start: "In the same terminal, start Claude Code in your project folder: run claude. Use Claude Code in the terminal, not the Claude Code panel in VS Code, which can't show the approval request that creating the Agent Memory store needs.",
           lang: "bash",
           text:
-            "claude mcp add --transport http redis-cloud " + CLOUD_MCP_URL + " \\\n" +
+            'export REDIS_CLOUD_API_KEY="<your-api-account-key>"\n' +
+            'export REDIS_CLOUD_SECRET_KEY="<your-api-user-key>"\n' +
+            "claude mcp add --scope user --transport http redis-cloud " + CLOUD_MCP_URL + " \\\n" +
             '  --header "x-api-key: <your-api-account-key>" \\\n' +
             '  --header "x-api-secret-key: <your-api-user-key>"\n' +
             "claude mcp add --transport http redis-docs " + DOCS_MCP_URL
@@ -143,14 +145,14 @@
   function setupPrompt(s, code) {
     var lang = LANGS[s.lang];
     return [
-      "Set up Redis Cloud for a customer support agent for " + s.product + ". Use the redis-cloud MCP server for every Redis Cloud change, and the redis-docs MCP server to look up the Redis documentation. Never print, log, or ask me to paste an API key.",
+      "Set up Redis Cloud for a customer support agent for " + s.product + ". Use the redis-cloud MCP server for every Redis Cloud change, and the redis-docs MCP server to look up the Redis documentation. Never print, log, or ask me to paste an API key. Save every file in the current folder, not in a new or temporary folder.",
       "",
       "1. List my Redis Cloud subscriptions and databases. If I already have a free Redis Cloud Essentials database that Redis Agent Memory can use, ask me whether to use it.",
       "2. Otherwise, create a free Essentials subscription and database on " + s.cloud + " in " + s.region + ", named " + s.slug + "-db. If no free Essentials plan is available there, list the regions that have one and ask me to choose. Agent Memory has database requirements, such as the Redis version, a public endpoint, the default user, and vector search. Check them in the Redis docs (" + REQUIREMENTS_DOCS + ") before you create the database.",
       "3. Create an Agent Memory store named " + s.slug + " that uses that database. I'll approve the change in this client.",
       "4. Wait until the store is ready, then tell me its data-plane endpoint and store ID. If the server doesn't return them, tell me to copy the Store ID and the URL from the URL List on the store's Configuration tab in the Redis Cloud console.",
       "5. Create a .env file with IRIS_AGENT_MEMORY_URL and IRIS_AGENT_MEMORY_STORE_ID set, and with these names left empty for me to fill in: IRIS_AGENT_MEMORY_API_KEY, LLM_API_KEY, LLM_MODEL, LLM_API_BASE_URL. Add .env to .gitignore, and create .env.example with the same names and no values. Then tell me to create an API key with write access to the store in the Redis Cloud console (" + API_KEY_DOCS + ") and put it in .env myself.",
-      "6. Save the code below as " + lang.file + ". Install the dependencies listed in its header comment, then tell me to fill in .env and run it with: " + lang.run + ".",
+      "6. Save the code below as " + lang.file + ". Install the dependencies listed in its header comment, then tell me to fill in .env and run it with: " + lang.run + ". Also tell me the full path of the folder that has .env.",
       "",
       "```" + lang.hl,
       code.replace(/\s+$/, ""),
@@ -356,11 +358,31 @@
 
   /* ---------- rendering ---------- */
 
+  var ICONS = {
+    copy: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 43.95q-1.2 0-2.1-.9-.9-.9-.9-2.1V10.8h3v30.15h23.7v3Zm6-6q-1.2 0-2.1-.9-.9-.9-.9-2.1v-28q0-1.2.9-2.1.9-.9 2.1-.9h22q1.2 0 2.1.9.9.9.9 2.1v28q0 1.2-.9 2.1-.9.9-2.1.9Zm0-3h22v-28H15v28Zm0 0v-28 28Z"/></svg>',
+    copied: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16l-6-6h4V4h4v6h4l-6 6zm-6 2h12v2H6v-2z"/></svg>'
+  };
+
+  function iconButton(icon, label) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = ICONS[icon];
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    return b;
+  }
+
   function copyText(text, button) {
     var done = function () {
-      var label = button.textContent;
-      button.textContent = "Copied";
-      setTimeout(function () { button.textContent = label; }, 1500);
+      button.innerHTML = ICONS.copied;
+      button.title = "Copied";
+      button.setAttribute("aria-label", "Copied");
+      setTimeout(function () {
+        button.innerHTML = ICONS.copy;
+        button.title = "Copy";
+        button.setAttribute("aria-label", "Copy");
+      }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () {});
@@ -381,17 +403,14 @@
   // One code block with its actions. `file` adds a Download button.
   function renderBlock(host, text, lang, file, type, wrap) {
     host.textContent = "";
+    host.classList.toggle("rcab-two-actions", !!file);
     var bar = document.createElement("div");
     bar.className = "rcab-actions";
-    var copy = document.createElement("button");
-    copy.type = "button";
-    copy.textContent = "Copy";
+    var copy = iconButton("copy", "Copy");
     copy.addEventListener("click", function () { copyText(text, copy); });
     bar.appendChild(copy);
     if (file) {
-      var save = document.createElement("button");
-      save.type = "button";
-      save.textContent = "Download " + file.name;
+      var save = iconButton("download", "Download " + file.name);
       save.addEventListener("click", function () { download(file.name, file.text, type); });
       bar.appendChild(save);
     }

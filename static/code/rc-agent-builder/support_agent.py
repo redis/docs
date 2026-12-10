@@ -50,6 +50,11 @@ SYSTEM_PROMPT = (
     "If you don't know the answer, say so and offer to hand the conversation to a person."
 )
 
+GREETING = (
+    "Hi, I'm the __PRODUCT__ support agent. Tell me what you need help with, "
+    'such as a billing question or a problem with your account.'
+)
+
 
 class SupportAgent:
     def __init__(self, customer_id, session_id=None):
@@ -112,6 +117,8 @@ def main():
     customer_id = input('Customer ID [demo-customer]: ').strip() or 'demo-customer'
     agent = SupportAgent(customer_id)
     print(f'__PRODUCT__ support. Session {agent.session_id}. Type "exit" to quit.\n')
+    # A fixed greeting, so the customer knows what to ask. It isn't sent to the model or stored.
+    print(f'Agent: {GREETING}\n')
     while True:
         try:
             message = input('Customer: ').strip()
@@ -120,6 +127,8 @@ def main():
             break
         if not message or message.lower() in ('exit', 'quit'):
             break
+        # Recall and the model call can take several seconds.
+        print('(waiting for a reply...)', flush=True)
         print(f'Agent: {agent.ask(message)}\n')
 
 
