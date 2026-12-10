@@ -31,8 +31,8 @@ The v1 endpoints in this table are removed in RDI 2.4.0.
 
 | Removed API v1 endpoint | API v2 replacement |
 | --- | --- |
-| `GET /api/v1/pipelines` | `GET /api/v2/pipelines` |
-| `POST /api/v1/pipelines` | `POST /api/v2/pipelines` |
+| `GET /api/v1/pipelines` | `GET /api/v2/pipelines/{name}` |
+| `POST /api/v1/pipelines` | `PUT /api/v2/pipelines/{name}` to create or replace a pipeline |
 | `PATCH /api/v1/pipelines` | `PATCH /api/v2/pipelines/{name}` |
 | `GET /api/v1/status` | `GET /api/v2/pipelines/{name}/status` |
 | `POST /api/v1/pipelines/start` | `POST /api/v2/pipelines/{name}/start` |
