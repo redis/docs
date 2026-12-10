@@ -34,15 +34,20 @@ between regions. Prepare source and target availability separately from RDI lead
 ## Understand the two leases
 
 The primary lease selects a region. The secondary lease selects one instance from that
-region. An instance runs pipelines only while it holds both leases. Two identifiers (IDs)
-group the instances by region and distinguish each instance within its region.
+region. An instance must hold both leases to become leader. Two identifiers (IDs) group the
+instances by region and distinguish each installation.
+
+After an instance loses leadership, its operator requests pipeline shutdown. If the operator
+fails or can't update its Kubernetes resources, pipeline pods can keep running after another
+instance takes over. Verify shutdown or isolate the former instance using the
+[takeover checks](#test-instance-and-region-failover).
 
 Set these values under `operator.leaderElection`:
 
 | Value | Set it to | Example |
 | :-- | :-- | :-- |
 | `instanceID` | The same value for both instances in a region, and a different value in the other region. | `region-a` or `region-b` |
-| `secondaryInstanceID` | A distinct value for each instance in its region. Use literal values, not environment variable references. | `a1`, `a2`, `b1`, `b2` |
+| `secondaryInstanceID` | A unique value for each installation that shares the lease, across all regions. | `a1`, `a2`, `b1`, `b2` |
 | `ttl` | The primary lease time to live (TTL). It defaults to `90s` when `secondaryInstanceID` is set. | `90s` |
 | `secondaryTTL` | The secondary lease TTL, which defaults to `60s`. | `60s` |
 
@@ -55,11 +60,13 @@ in leader election.
 
 > [!WARNING]
 > Configure `secondaryInstanceID` on every participant. Without it, an instance uses only
-> the primary lease. Mixing single and hierarchical leases, or giving two instances the
-> same pair of IDs, can let both run pipelines.
+> the primary lease. Mixing single and hierarchical leases can let two instances run
+> pipelines. If two installations share a secondary ID, a standby instance can release the
+> active leader's secondary lease.
 
-Keep both IDs unchanged across restarts and upgrades. A `standby_mode` runtime setting
-belongs to the pair of IDs, so changing an ID also changes which runtime settings apply.
+Use literal Helm values for both IDs. Environment variable references can make `redis-di`
+update a runtime setting that the operator never reads. Keep both IDs unchanged across
+restarts and upgrades. The runtime `standby_mode` setting belongs to the pair of IDs.
 
 The secondary TTL must be greater than `refreshInterval + checkTimeout + timeout` and less
 than the primary TTL. With the default intervals, this means `55s < secondaryTTL < ttl`.
@@ -195,6 +202,15 @@ value of `<none>`, use `redis-di --context "<context>" delete-setting standby_mo
 restoring settings that move leadership to the original region, prepare its source and
 follow the region handover procedure.
 
+Use this command to check whether the collector and processor pods have stopped.
+
+```bash
+kubectl --context "<kube-context>" --namespace rdi get pods -o wide
+```
+
+Confirm that the nodes that ran the collector and processor pods are reachable and that
+the pods have exited. A follower status can appear while pods are still running or terminating.
+
 ### Move leadership within a region
 
 Assume `a1` leads and `a2` participates in leader election. Put `a1` in standby:
@@ -203,63 +219,80 @@ Assume `a1` leads and `a2` participates in leader election. Put `a1` in standby:
 redis-di --context a1 set-setting standby_mode true
 ```
 
-This releases the secondary lease. Instance `a2` can take over while it keeps renewing
-region A's primary lease. Region B cannot take over while region A renews that lease.
-Check all four instances and verify pipeline health and target data delivery on the new leader.
+When the operator enters standby, it tries to release the secondary lease. Instance
+`a2` can take over when that lease becomes available. While `a2` renews the primary lease,
+only region A can elect a leader.
+Check all four instances. Verify that the pipeline components on `a1` have stopped. If you
+can't confirm shutdown, stop or isolate `a1` before continuing with maintenance. Verify
+pipeline health and target data delivery on the new leader.
 
 After the test, restore `a1`'s recorded setting. It rejoins as a follower while `a2` leads.
 
 ### Move leadership to another region
 
-Prepare region B's source for capture, including any promotion or routing changes. Check
-that region B's RDI database and target are in sync and every installation has the required
-secrets. Follow the readiness checks in
-[Move leadership manually](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#move-leadership-manually).
+Use this procedure for a planned handover or when region A fails while region B is in standby.
+Keep both region B instances in standby until the procedure enables them.
 
-1. Enable both destination instances. They wait while region A holds the primary lease:
+Check that both region B installations have the required secrets and that their RDI database
+and target are in sync. Follow the readiness checks in
+[Move leadership manually](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#move-leadership-manually).
+If region A is unreachable, use your deployment records to check the required secrets and
+the latest available replication status to assess possible lag.
+
+1. Put each reachable region A instance in standby. If both are reachable, start with the
+   follower and confirm it is in standby before setting the leader. For example, if `a1`
+   leads, run `redis-di --context a2 set-setting standby_mode true` first. The operator logs
+   `Entering standby mode` when it applies the change. Then put `a1` in standby:
+
+   ```bash
+   redis-di --context a1 set-setting standby_mode true
+   ```
+
+1. Confirm that each reachable operator enters standby and that both instances' pipeline
+   components have stopped. An operator can still renew the primary lease when its RDI API
+   is unreachable. If you can't verify standby and shutdown on an instance, use your
+   infrastructure controls to stop it or block its access to the source, target, and lease
+   store before proceeding.
+1. Prepare region B's source for capture, including any promotion or routing changes.
+1. Enable both destination instances.
 
    ```bash
    redis-di --context b1 set-setting standby_mode false
    redis-di --context b2 set-setting standby_mode false
    ```
 
-1. Put both source instances in standby. Put the follower in standby first, then the leader.
-   If `a1` leads:
-
-   ```bash
-   redis-di --context a2 set-setting standby_mode true
-   redis-di --context a1 set-setting standby_mode true
-   ```
-
-   Putting only the leader in standby hands over to its peer in the same region.
 1. Wait until exactly one instance in region B reports `Leader Election Mode: leader`.
    The primary lease expires after no region A instance renews it. A standby transition
    releases only the secondary lease, so a region handover waits for the remaining primary
-   lease lifetime. Lease-store delays and pipeline startup add to this wait. Set an operational
-   deadline of the configured primary `ttl` plus your tested pipeline startup allowance.
-   For example, with `ttl: 90s` and a five-minute startup allowance, start diagnosis after
-   six and a half minutes if leadership or pipeline health is still missing. This deadline
-   starts an investigation; it is not a guaranteed recovery time. RDI continues retrying.
-1. Verify the new leader's pipeline health and target data delivery. Keep region A in standby
-   for a manually controlled failback. To return to region A, repeat the procedure with
-   the regions exchanged.
+   lease lifetime. Allow for lease-store delays and pipeline startup. Start diagnosis if
+   leadership or pipeline health is still missing after the configured primary `ttl` plus
+   your tested pipeline startup allowance. For `ttl: 90s` and a five-minute allowance, start
+   diagnosis six and a half minutes after you enable region B. RDI continues retrying.
+1. Verify the new leader's pipeline health and target data delivery.
 
-If the deadline passes, keep region A in standby and check both region B installations:
+Keep region A in standby until failback. When an unreachable instance returns, set its
+`standby_mode` to `true` and verify that it enters standby before restoring its access to
+the source, target, and lease store. To fail back, repeat the procedure with the regions
+exchanged.
 
-- Inspect the operator logs for lease access, credential, or renewal errors. Check that the
-  configured primary and secondary lease resources and their permissions match.
+If the deadline passes, keep region A stopped, isolated, or in standby while you diagnose
+the handover.
+
+- Check any reachable region A operator logs for continued primary lease renewal.
+- Inspect the region B operator logs for lease access, credential, or renewal errors.
+  Check that the configured primary and secondary lease resources and their permissions match.
 - Check the operators' connections to region B's RDI database. An instance that can't read
   its runtime settings does not participate in leader election.
 - Run `redis-di --context b1 get-setting standby_mode` and
   `redis-di --context b2 get-setting standby_mode`. Both must return `false` for this
   handover. After a leader appears, use `describe` to diagnose pipeline startup separately.
 
-Correct the destination's lease, database, or configuration problem and let it retry. To
-abandon the handover, first put both destination instances in standby and verify their
-pipeline components have stopped. Repeat the readiness checks for region A, including source
-capture readiness, database and target synchronization, and secrets, before enabling region A.
-If you can't confirm that the destination has stopped, keep region A in standby until you can
-make a deliberate recovery decision. Never delete either lease record to force a takeover.
+Correct the problem and let the destination retry. To abandon the handover, first put both
+destination instances in standby and verify their pipeline components have stopped.
+Repeat the readiness checks for region A, including source capture readiness, database
+and target synchronization, and secrets, before enabling region A.
+If you can't confirm that the destination has stopped, keep region A stopped, isolated, or
+in standby. Never delete either lease record to force a takeover.
 
 For automatic regional failover, all four instances must participate in leader election,
 and either region's source must be ready for capture without a manual promotion step.
@@ -270,4 +303,7 @@ source history requirements in
 If all instances in the active region fail or lose access to their RDI database or lease
 store, they stop renewing the primary lease. A participating instance in the other region
 can take over after it expires. If no instance can reach the lease store, no instance can
-become leader. Recovering instances stay followers while the new region renews its lease.
+become leader. After automatic takeover, verify that the former pipeline components have
+stopped. If you can't verify shutdown, stop or isolate those instances as in
+[Move leadership to another region](#move-leadership-to-another-region).
+Recovering instances stay followers while the new region renews its lease.
