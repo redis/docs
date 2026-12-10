@@ -102,9 +102,9 @@ PUT https://<host>:<port>/v1/cluster/certificates
 {
   "certificates": [
     {
-      "name": "<cert_name>",
-      "certificate": "sso_service",
-      "key": "<key>"
+      "name": "sso_service",
+      "certificate": "<SP certificate in PEM format>",
+      "key": "<SP private key in PEM format>"
     }
   ]
 }
@@ -269,9 +269,8 @@ tab2="REST API" >}}
     {
       "certificates": [
         {
-          "name": "<cert_name>",
-          "certificate": "sso_issuer",
-          "key": "<key>"
+          "name": "sso_issuer",
+          "certificate": "<IdP assertion signing certificate in PEM format>"
         }
       ]
     }
