@@ -157,7 +157,6 @@ As part of the transition to the metrics stream engine, some internal cluster ma
 
 | **Build** | **Object or request** | **Field** | **Change** | **Description** |
 |---|---|---|---|---|
-| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `dmc_external_authentication`, `dmc_external_cba_authentication`, `dmc_external_entraid_authentication`, `dmc_external_ldap_authentication` | Change | Default changed from `false` to `true`. |
 | [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `state_machine_smart_client_handoffs_delay_ms` | Change | Minimum changed from 0 to 1. |
 | [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `smtp_use_tls` | Removed | Use `smtp_tls_mode` instead. |
 | [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `maxclients` | Change | Can be set lower than the current value, down to the minimum the database configuration requires. Previously, a value lower than the current value returned an error. |
