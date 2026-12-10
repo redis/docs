@@ -13,7 +13,8 @@ print("Destination:", travel_namespace_id)
 # STEP_END
 
 # STEP_START namespace-routing-get
-current = memory.client.get_namespace_routing().policy
+routing = memory.client.get_namespace_routing().result
+current = routing.policy
 print(current.model_dump_json(by_alias=True, indent=2))
 # STEP_END
 
@@ -30,9 +31,11 @@ travel_rule = {
 }
 # PUT replaces the whole policy, so keep the rules that are already there.
 kept = [rule for rule in current.rules or [] if rule.id != travel_rule["id"]]
+# The revision from the read makes the write fail with 412 if the policy changed since.
 saved = memory.client.put_namespace_routing(
     policy={"enabled": True, "rules": [*kept, travel_rule]},
-)
+    expected_revision=routing.revision,
+).result
 print(saved.policy.model_dump_json(by_alias=True, indent=2))
 # STEP_END
 
