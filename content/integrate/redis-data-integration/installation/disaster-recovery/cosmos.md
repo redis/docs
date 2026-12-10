@@ -16,15 +16,22 @@ weight: 30
 ---
 
 Use an Azure Cosmos DB for NoSQL account to coordinate leader election between Redis Data
-Integration (RDI) disaster recovery (DR) sites. This lease store requires RDI 2.4.0 or later.
-All sites use the same account, database, container, and lease item identifier (ID).
+Integration (RDI) disaster recovery (DR) sites. A Cosmos DB lease requires
+[RDI 2.4.0 or later installed on Kubernetes with Helm](/content/integrate/redis-data-integration/installation/install-k8s.md).
+The Kubernetes nodes can run on Azure virtual machines (VMs).
 
+If you used the [RDI VM installer (`install.sh`)](/content/integrate/redis-data-integration/installation/install-vm.md#installation-steps),
+use the shared RDI database lease for local high availability (HA). For cross-region DR
+with VM installations, choose Google Cloud Storage or Amazon DynamoDB.
+
+All sites use the same Cosmos DB account, database, container, and lease item identifier (ID).
 Before you create the lease, [create the RDI database at both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites).
-This guide configures Kubernetes installations with Helm. You need the Azure command-line
-interface (CLI), `jq`, and an Azure identity that can create Cosmos DB resources and grant
-access. Creating a service principal also requires Microsoft Entra permissions. The RDI
-runtime identity needs separate data access permissions. Authenticate with `az login` and
-select the intended subscription with `az account set --subscription "<subscription-id>"`.
+
+You need the Azure command-line interface (CLI), `jq`, and an Azure identity that can
+create Cosmos DB resources and grant access. Creating a service principal also requires
+Microsoft Entra permissions. The RDI runtime identity needs separate data access permissions.
+Authenticate with `az login` and select the intended subscription with
+`az account set --subscription "<subscription-id>"`.
 
 ## Prepare the account and container
 
