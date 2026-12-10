@@ -203,8 +203,6 @@ See [Ports and port ranges used by Redis Software](/content/operate/rs/networkin
 
     - `new_module`; use `new_module_args` instead
 
-    - `latest_with_modules`
-
 - Deprecated the following `module_list` fields for [create database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v1) REST API requests:
 
     - `module_id`; use `module_name` instead
@@ -276,7 +274,6 @@ To use Ubuntu-based images after this change, you can specify the operating syst
 | [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Certificate rotation job settings](/content/operate/rs/references/rest-api/objects/job_scheduler/cert_rotation_job_settings.md), [CCS rotation job settings](/content/operate/rs/references/rest-api/objects/job_scheduler/rotate_ccs_job_settings.md) | | Change | Fields are no longer all required. An update can include only the fields you want to change. |
 | [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Node action](/content/operate/rs/references/rest-api/requests/nodes/actions.md#post-node-action) `maintenance_off` | `snapshot_name`, `skip_shards_restore` | Change | Can be used together in the same request. |
 | [7.8.2-60](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-60.md#rest-api-changes) | [Update cluster settings](/content/operate/rs/references/rest-api/requests/cluster/_index.md#put-cluster) | `data_cipher_list`, `control_cipher_suites`, `sentinel_cipher_suites`, `data_cipher_suites_tls_1_3` | Change | Returns `406 Not Acceptable` with the error code `tls_cipher_update_not_allowed` if any node runs in FIPS mode and the request changes a cipher setting. |
-| [7.8.6-119](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-6-119.md#rest-api-changes) | [Update password](/content/operate/rs/references/rest-api/requests/users/password.md#update-password), [add password](/content/operate/rs/references/rest-api/requests/users/password.md#add-password), [delete password](/content/operate/rs/references/rest-api/requests/users/password.md#delete-password) | `username` | Change | Accepted in the request body again. Only an admin can change another user's password list. Without `username`, the request applies to the authenticated user. |
 
 ### Supported platforms
 
