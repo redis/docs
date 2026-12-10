@@ -216,7 +216,10 @@ Installations in the same cluster need separate values for the following setting
 
   The `flinkCollector.ingress` and `flinkProcessor.ingress` ingresses also expose the REST API
   of the Flink JobManager, which doesn't authenticate requests, as described in
-  [Restrict network traffic](#restrict-network-traffic).
+  [Restrict network traffic](#restrict-network-traffic). To scrape their metrics with Prometheus
+  in the same cluster, enable the JobManager and TaskManager `ServiceMonitor` resources instead,
+  which need no ingress. See
+  [Helm installation](/content/integrate/redis-data-integration/observability.md#helm-installation).
 
   Alternatively, use a separate ingress class or load balancer for each installation.
 - **Leader election lease**: If several installations use leader election with the same
