@@ -24,7 +24,7 @@ command_flags:
 compatibility:
   software:
     general: supported
-    flex: unsupported
+    flex: supported
   cloud:
     pro: supported
     essentials: supported

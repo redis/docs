@@ -68,6 +68,8 @@ Because the index on the new shard is created synchronously though, it's expecte
 
 - Redis Search capabilities are not supported with the [OSS Cluster API](/content/operate/rs/databases/configure/oss-cluster-api.md) before Redis Software 8.0. To use Redis Search with the OSS Cluster API on Redis Software 8.0 or later, the database must also be version 8.0 or later.
 
+- Redis Search on [Flex databases](/content/operate/rs/flex/_index.md) supports a subset of Redis Search features. See [Index and search data in Flex databases](/content/operate/rs/flex/search.md).
+
 ## More info
 
 - [Getting Started with RediSearch 2.0](https://redis.com/blog/getting-started-with-redisearch-2-0/)
