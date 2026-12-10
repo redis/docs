@@ -201,6 +201,7 @@ sources:
       riotx:
         poll: "30s"
         snapshot: "INITIAL"              # Or "NEVER" to skip initial snapshot
+        # streamLimit: 100000            # Optional: Max stream length
         # keyColumns:                    # Recommended: stable key columns
         #   - "id"
         # clearOffset: false             # Optional: Clear offset on start
@@ -254,6 +255,7 @@ Configure under `sources.<name>.advanced.riotx`:
 |----------------|---------|-------------|----------------------------------------------|
 | `poll`         | string  | `"3s"`      | Polling interval for stream changes          |
 | `snapshot`     | string  | `"INITIAL"` | Snapshot mode: `INITIAL` or `NEVER`          |
+| `streamLimit`  | integer | `10000`     | Maximum length of each table's Redis stream in the RDI database |
 | `keyColumns`   | array   | -           | Stable source columns to use as message keys |
 | `clearOffset`  | boolean | `false`     | Clear existing offset on start               |
 
@@ -350,6 +352,14 @@ SET NETWORK_POLICY = rdi_policy;
   but sends more checks to Snowflake.
 - Monitor the lag of each table with the `riot_cdc_source_lag_seconds` metric. See
   [Snowflake collector metrics](/content/integrate/redis-data-integration/observability.md#snowflake-collector-metrics).
+
+**Limit memory usage of the RDI database**
+
+- The collector writes the changes of each table to a Redis stream in the RDI database, and pauses while
+  that stream holds more than `streamLimit` entries (10,000 by default). If the stream stays over the limit,
+  the collector stops with an error and restarts.
+- Decrease `streamLimit` to use less memory in the RDI database. Increase it to let the collector buffer more
+  changes while the processor catches up.
 
 ### Enable debug logging
 

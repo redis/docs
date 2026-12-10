@@ -285,6 +285,7 @@ The following table lists the Snowflake collector metrics and their descriptions
 | **Event Counters** | | | |
 | `riot_cdc_events_total` | Counter | Number of change events read from Snowflake, by `op` label (`create`, `update`, or `delete`). Snapshot rows are not included | Informational - monitor for trends |
 | `riot_cdc_errors_total` | Counter | Number of failed operations, by `stage` label (`probe`, `fetch`, `read`, `write`, `checkpoint`, or `cleanup`) | **Warning Alert**: Alert if the `probe` or `fetch` count keeps increasing for more than 10 minutes |
+| `riot_cdc_backpressure_total` | Counter | Number of write attempts rejected because the Redis stream of the table in the RDI database holds more than `streamLimit` entries. Every attempt counts, including repeated attempts for the same change events | Don't alert - the counter can increase in normal operation under load. Review it when the lag grows |
 | **Snapshot Metrics** | | | |
 | `riot_cdc_snapshot_running` | Gauge | Whether the snapshot of the table is running (1=running, 0=not running) | Informational - monitor snapshot state |
 | `riot_cdc_snapshot_completed` | Gauge | Whether the snapshot of the table has completed (1=completed, 0=not completed) | Informational - monitor snapshot completion |
@@ -309,6 +310,7 @@ The following table lists the Snowflake collector metrics and their descriptions
 > - The collector checks each table for changes at the interval set in `advanced.riotx.poll`, which is 3 seconds by default. Lower the interval to reduce the latency. See [Advanced configuration options](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/snowflake.md#advanced-configuration-options).
 > - Snowflake reports the net change of each row since the previous batch. Several updates of a row between two batches count as one `update` event, and a row that is inserted and then deleted is not counted. The series for an `op` value appears with its first event.
 > - The stages of `riot_cdc_errors_total` are `probe` (checking a table for changes), `fetch` (preparing a batch of changes in Snowflake), `read` (reading the rows of a batch), `write` (writing change events to the RDI database), `checkpoint` (saving the offset), and `cleanup` (removing the temporary table of a batch). Every failed attempt counts, including retries.
+> - The collector pauses writing to the RDI database while the Redis stream of a table holds more than `advanced.riotx.streamLimit` entries (10,000 by default), and counts each rejected attempt in `riot_cdc_backpressure_total`. Under load, the counter can increase regularly while the pipeline is healthy. Use it to explain a growing lag. See [Performance tuning](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/snowflake.md#performance-tuning).
 > - The connection pool metrics are the standard HikariCP metrics of the collector's Snowflake connection pool. They have the label `pool="snowflake"` and no `table` label.
 
 ## Stream processor metrics
