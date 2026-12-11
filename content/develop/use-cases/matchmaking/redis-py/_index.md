@@ -1,0 +1,237 @@
+---
+aliases:
+- /develop/use-cases/matchmaking/python
+categories:
+- docs
+- develop
+- stack
+- oss
+- rs
+- rc
+description: Implement Redis matchmaking in Python with redis-py
+linkTitle: redis-py example (Python)
+title: Redis matchmaking with redis-py
+weight: 1
+---
+
+This guide shows you how to implement a Redis-backed matchmaker in Python with [`redis-py`](/content/develop/clients/redis-py/_index.md). It includes a small local web server built with the Python standard library and a matcher that runs as its own process. You can add players, watch sessions form, and let a player leave the queue.
+
+## Overview
+
+Players join a queue for a game mode. A matcher repeatedly asks Redis for a group of compatible players. When it gets one, Redis has already removed those players from the queue and created the session.
+
+In this example:
+
+* Each mode has two sorted sets: one scored by skill and one scored by join time.
+* Each player is a hash with a TTL. Each session is a hash with a TTL.
+* The queue sorted sets have no TTL. Every other key expires.
+
+## How it works
+
+1. The application calls `mm.join(player_id, mode, skill, name=...)`.
+2. The helper writes the player hash, sets its TTL, and adds the player to both sorted sets in one transaction.
+3. A matcher calls `mm.try_match(mode)`.
+4. A Lua script takes the longest-waiting player (the *anchor*) from the join-time set.
+5. The script computes the anchor's acceptable range: `min(max_range, base_range + widen_per_second * seconds_waited)`.
+6. The script selects the players in the skill set whose skill is within that range of the anchor's skill, and takes the `team_size - 1` who have waited longest.
+7. If it finds enough, the script removes the group from both sorted sets and creates the session hash with a TTL. If it doesn't, nothing matches in that call.
+8. The application calls `mm.end_session(session_id)` when the game ends, or lets the TTL remove the session.
+
+If the anchor can't be matched, the call returns without trying a different anchor. This keeps the longest-waiting player at the front, and it means the range for that player keeps widening until a match is possible.
+
+## The matchmaking helper
+
+The `Matchmaker` class wraps the queue operations
+([source](https://github.com/redis/docs/blob/main/content/develop/use-cases/matchmaking/redis-py/matchmaking.py)):
+
+```python
+import redis
+from matchmaking import Matchmaker
+
+r = redis.Redis(host="localhost", port=6379)
+mm = Matchmaker(r, team_size=2, base_range=100, widen_per_second=10, max_range=1000)
+
+mm.join("p1", "ranked", 1500, name="Ann")
+mm.join("p2", "ranked", 1560, name="Bob")
+
+session = mm.try_match("ranked")
+# {"session_id": "...", "mode": "ranked", "players": ["p1", "p2"], "created_at": 1760000000.0}
+
+mm.get_session(session["session_id"])
+mm.end_session(session["session_id"])
+
+mm.leave("p3", "ranked")      # True if p3 was waiting
+mm.queue_size("ranked")
+```
+
+The methods that take a time accept an optional `now` (Unix seconds) so you can test the widening range without waiting. If you leave it out, the helper uses the current time. The helper passes `now` to the script, and the script never reads the server clock.
+
+### Data model
+
+```text
+mm:queue:{mode}:skill        (sorted set)  player ID -> skill
+mm:queue:{mode}:time         (sorted set)  player ID -> join time (Unix seconds)
+mm:player:{mode}:{id}        (hash, TTL)   name, skill, joined_at, session_id
+mm:session:{session_id}      (hash, TTL)   mode, players (JSON list), created_at
+```
+
+The helper builds every key from the `prefix` argument (default `mm`).
+
+The implementation uses:
+
+* [`ZADD`](/content/commands/zadd.md), [`ZREM`](/content/commands/zrem.md), and [`ZCARD`](/content/commands/zcard.md) to manage the queues
+* [`ZRANGE`](/content/commands/zrange.md) to read the longest-waiting player
+* [`ZRANGEBYSCORE`](/content/commands/zrangebyscore.md) to select players inside the anchor's skill range
+* [`HSET`](/content/commands/hset.md) and [`HGETALL`](/content/commands/hgetall.md) for player and session records
+* [`EXPIRE`](/content/commands/expire.md) on every player and session hash
+* [Lua scripting](/content/develop/programmability/eval-intro.md) ([`EVALSHA`](/content/commands/evalsha.md)) for the claim and leave steps
+
+## Joining the queue
+
+`join()` writes everything in one `MULTI`/`EXEC` transaction, so the queue never holds a player whose hash is missing:
+
+```python
+pipe = self.redis.pipeline(transaction=True)
+pipe.delete(player_key)
+pipe.hset(player_key, mapping={...})
+pipe.expire(player_key, self.player_ttl)
+pipe.zadd(self._skill_key(mode), {player_id: skill})
+pipe.zadd(self._time_key(mode), {player_id: now})
+pipe.execute()
+```
+
+Joining again replaces the earlier entry and resets the player's wait.
+
+## Claiming a group atomically
+
+The core of the helper is the Lua script that `try_match()` runs. This excerpt shows the anchor's range and the skill window
+([full script](https://github.com/redis/docs/blob/main/content/develop/use-cases/matchmaking/redis-py/matchmaking.py)):
+
+```lua
+local waited = now - joined
+if waited < 0 then waited = 0 end
+local range = base_range + widen * waited
+if range > max_range then range = max_range end
+
+local lo = string.format('%.17g', anchor_skill - range)
+local hi = string.format('%.17g', anchor_skill + range)
+for _, id in ipairs(redis.call('ZRANGEBYSCORE', skill_key, lo, hi)) do
+  ...
+end
+```
+
+Redis runs the script as a single unit, so two matchers can't claim the same player. The session ID is generated by the client and passed in, so the session key is a declared key.
+
+## Leaving the queue
+
+`leave()` is also a script, so removing a player and deleting the player hash can't interleave with a match:
+
+```python
+removed = self._leave(keys=[skill_key, time_key, player_key], args=[player_id])
+return bool(removed)
+```
+
+It returns `True` only if the player was still waiting. A player who was already matched returns `False`, and the session is unaffected.
+
+## Stale entries
+
+A player hash expires after `player_ttl` seconds. While it scans, the claim script removes any queue entry whose player hash is gone, so a player who disappeared can't be matched. The script deletes only the entries it meets, and it also does so on a call that returns no match.
+
+## Prerequisites
+
+* A Redis server with Lua scripting. The example was tested against Redis 8.12. It uses only long-standing commands, but it hasn't been tested against older versions.
+* Python 3.9 or later.
+* The `redis-py` client. Install it with:
+
+  ```bash
+  pip install redis
+  ```
+
+The helper expects a client with default settings (`decode_responses=False`) and returns IDs as `str`.
+
+## Running the demo
+
+### Get the source files
+
+The demo consists of two Python files. Download them from the [`redis-py` source folder](https://github.com/redis/docs/tree/main/content/develop/use-cases/matchmaking/redis-py) on GitHub, or grab them with `curl`:
+
+```bash
+mkdir matchmaking-demo && cd matchmaking-demo
+BASE=https://raw.githubusercontent.com/redis/docs/main/content/develop/use-cases/matchmaking/redis-py
+curl -O $BASE/matchmaking.py
+curl -O $BASE/demo_server.py
+```
+
+### Start the demo server
+
+From that directory:
+
+```bash
+python3 demo_server.py
+```
+
+The server starts the matcher as a separate process. You should see output like this:
+
+```text
+Redis matchmaking demo server listening on http://127.0.0.1:8095
+Using Redis at localhost:6379
+Matcher process: pid 12345
+```
+
+Open [http://127.0.0.1:8095](http://127.0.0.1:8095) in a browser. You can:
+
+* Add a player with a name, skill, and mode.
+* Add a batch of random players to fill the queues.
+* Select **Leave** to remove a waiting player.
+* Watch each waiting player's wait time and acceptable range grow, and see sessions appear when the matcher forms them.
+* Select **End** to delete a session.
+
+If your Redis server is running elsewhere, use `--redis-host` and `--redis-port`. The `--team-size`, `--base-range`, `--widen-per-second`, `--max-range`, `--session-ttl`, and `--player-ttl` options set the matching `Matchmaker` arguments.
+
+### Run the matcher separately
+
+`--no-matcher` starts only the web server, and `--role matcher` starts only a matcher. You can run several matchers at once. They all call `try_match()`, and the script makes sure each player lands in one session.
+
+```bash
+python3 demo_server.py --no-matcher
+python3 demo_server.py --role matcher
+```
+
+Give the matcher the same Redis and `Matchmaker` options as the web server.
+
+## Production usage
+
+### Run matchers as their own processes
+
+The demo matcher loops over the modes, calls `try_match()` until it returns `None`, and sleeps briefly when nothing matches. In production, run one or more matchers per mode. Because the claim is atomic, extra matchers add throughput but never duplicate a session.
+
+### Set `player_ttl` above your longest wait
+
+A player whose hash expires is dropped from the queue the next time the matcher meets the entry. Set `player_ttl` above the longest time you expect a player to wait, and call `join()` again to refresh a player you want to keep.
+
+### Watch the cost of a wide range
+
+The script reads every player inside the anchor's range. Cap that with `max_range` so a long-waiting player doesn't make each call scan a large part of the queue.
+
+### Use a hash tag in the prefix on Redis Cluster
+
+The claim script reads player hashes by building their key names inside the script. On Redis Cluster, set the prefix to include a hash tag, such as `prefix="{mm}"`, so every key lands in the same slot. All matchmaking keys then live on one shard.
+
+### Inspect the queue directly in Redis
+
+```bash
+redis-cli ZCARD mm:queue:ranked:time
+redis-cli ZRANGE mm:queue:ranked:time 0 4 WITHSCORES
+redis-cli HGETALL mm:session:<session-id>
+```
+
+## Learn more
+
+This example uses the following Redis commands:
+
+* [`ZADD`](/content/commands/zadd.md), [`ZREM`](/content/commands/zrem.md), [`ZCARD`](/content/commands/zcard.md), [`ZRANGE`](/content/commands/zrange.md), and [`ZRANGEBYSCORE`](/content/commands/zrangebyscore.md) for the queues.
+* [`HSET`](/content/commands/hset.md), [`HGETALL`](/content/commands/hgetall.md), and [`DEL`](/content/commands/del.md) for player and session records.
+* [`EXPIRE`](/content/commands/expire.md) for automatic cleanup.
+* [`EVALSHA`](/content/commands/evalsha.md) for the atomic claim and leave steps.
+
+See the [`redis-py` documentation](/content/develop/clients/redis-py/_index.md) for full client reference.
