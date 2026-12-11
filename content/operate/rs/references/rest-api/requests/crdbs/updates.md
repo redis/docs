@@ -73,6 +73,9 @@ To remove the instance with ID 3 from the Active-Active database:
 }
 ```
 
+> [!WARNING]
+> Unless you set `force_remove`, removing an instance deletes that instance's database. The request doesn't check how many instances remain, so removing every instance deletes all of the Active-Active database's data. To delete an Active-Active database, use [`DELETE /v1/crdbs/{crdb_guid}`](/content/operate/rs/references/rest-api/requests/crdbs/_index.md#delete-crdb) instead.
+
 ### Response {#post-response} 
 
 Returns a [CRDB task object]({{< relref "/operate/rs/references/rest-api/objects/crdb_task" >}}).
