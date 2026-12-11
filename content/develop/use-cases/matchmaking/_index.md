@@ -84,7 +84,9 @@ The following projects are related to matchmaking:
 
 ## Code examples to build your own Redis matchmaking
 
-The following guide shows how to build a simple Redis-backed matchmaker.
-It includes a runnable interactive demo for the following client library:
+The following guides show how to build a simple Redis-backed matchmaker.
+Each guide includes a runnable interactive demo for each of the following client libraries:
 
 * [redis-py (Python)](/content/develop/use-cases/matchmaking/redis-py/_index.md)
+* [redis-rb (Ruby)](/content/develop/use-cases/matchmaking/ruby/_index.md)
+* [redis-rs (Rust)](/content/develop/use-cases/matchmaking/rust/_index.md)
