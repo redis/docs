@@ -18,4 +18,4 @@ type: integration
 weight: 60
 ---
 
-Redis Data Integration (RDI) 2.4.0 removes most version 1 application programming interface (API) endpoints. [Migrate clients to API v2](/content/integrate/redis-data-integration/reference/api-migration.md) before upgrading. The migration guide lists the v1 endpoints that remain available.
+Redis Data Integration (RDI) 2.4.0 removes most endpoints of its application programming interface (API) v1. [Migrate clients to API v2](/content/integrate/redis-data-integration/reference/api-migration.md) before upgrading. The migration guide lists the v1 endpoints that remain available.
