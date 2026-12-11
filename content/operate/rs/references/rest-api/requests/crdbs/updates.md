@@ -36,7 +36,7 @@ For a list of which settings must be identical across all instances and which to
 
 #### Example HTTP request
 
-    POST /v1/crdbs/1/updates
+    POST /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/updates
 
 #### Request headers
 
@@ -60,6 +60,18 @@ For a list of which settings must be identical across all instances and which to
 #### Request body
 
 Include a [CRDB modify_request object]({{< relref "/operate/rs/references/rest-api/objects/crdb/modify_request" >}}) with updated fields in the request body.
+
+#### Example JSON body
+
+To remove the instance with ID 3 from the Active-Active database:
+
+```json
+{
+    "remove_instances": {
+        "instances": [3]
+    }
+}
+```
 
 ### Response {#post-response} 
 

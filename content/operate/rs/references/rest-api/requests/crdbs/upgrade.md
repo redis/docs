@@ -28,7 +28,7 @@ Upgrades an Active-Active database. Upgrades the Redis version and modules of al
 #### Example HTTP request
 
 ```sh
-POST /v1/crdbs/1/upgrade
+POST /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/upgrade
 ```
 
 #### Example JSON body

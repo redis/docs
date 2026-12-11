@@ -37,7 +37,7 @@ A bootstrap configuration object.
 | node | [node_identity]({{< relref "/operate/rs/references/rest-api/objects/bootstrap/node_identity" >}}) object | Node description |
 | policy | [policy]({{< relref "/operate/rs/references/rest-api/objects/bootstrap/policy" >}}) object | Policy object (deprecated; use [`PUT /v1/cluster/policy`]({{< relref "/operate/rs/references/rest-api/requests/cluster/policy#put-cluster-policy" >}}) after cluster creation instead) |
 | recovery_filename | string | Name of backup file to recover from |
-| required_version | string | This node can only join the cluster if all nodes in the cluster have a version greater than the required_version (deprecated as of Redis Software v7.8.6) |
+| required_version | string | (deprecated as of Redis Software v7.8.6) This node can only join the cluster if all nodes in the cluster have a version equal to or later than the required_version, in `<major>.<minor>.<patch>-<build>` format, such as `7.4.6-294`. Clusters running Redis Software 7.8.6 or later ignore this field. If any node in the cluster runs an earlier version, set it to a version no later than the oldest node's version. Otherwise, the join fails unless the new node runs the same version as the existing nodes. |
 | retry_time | integer | Max waiting time between retries (in seconds) |
 | user_defined_modules | array of [user_defined_module]({{< relref "/operate/rs/references/rest-api/objects/bootstrap/user_defined_module" >}}) objects | List of custom modules to download and install during bootstrap. Each node downloads and installs the modules independently. |
 | witness_disk | object | An API object that represents the Witness Disk bootstrap configuration |

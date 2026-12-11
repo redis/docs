@@ -34,7 +34,7 @@ removed instance).
 
 #### Example HTTP request
 
-    PUT /v1/crdbs/1/purge
+    PUT /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/purge
 
 #### Headers
 
@@ -54,6 +54,14 @@ removed instance).
 | Field | Type | Description |
 |-------|------|-------------|
 | instances | array of integers | Array of unique instance IDs |
+
+#### Example JSON body
+
+```json
+{
+    "instances": [3]
+}
+```
 
 ### Response {#put-response} 
 

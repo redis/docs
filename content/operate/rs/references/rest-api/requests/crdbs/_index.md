@@ -143,6 +143,16 @@ To add or remove instances, use [<nobr>`POST crdbs/{crdb_guid}/updates`</nobr>](
 
 Include a [CRDB object]({{< relref "/operate/rs/references/rest-api/objects/crdb" >}}) with updated fields in the request body.
 
+#### Example JSON body
+
+```json
+{
+    "default_db_config": {
+        "memory_size": 2147483648
+    }
+}
+```
+
 ### Response {#patch-response}
 
 Returns a [CRDB task object]({{< relref "/operate/rs/references/rest-api/objects/crdb_task" >}}).
