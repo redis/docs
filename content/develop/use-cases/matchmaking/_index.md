@@ -90,3 +90,5 @@ Each guide includes a runnable interactive demo for each of the following client
 * [redis-py (Python)](/content/develop/use-cases/matchmaking/redis-py/_index.md)
 * [node-redis (Node.js)](/content/develop/use-cases/matchmaking/nodejs/_index.md)
 * [go-redis (Go)](/content/develop/use-cases/matchmaking/go/_index.md)
+* [Jedis (Java)](/content/develop/use-cases/matchmaking/java-jedis/_index.md)
+* [Lettuce (Java)](/content/develop/use-cases/matchmaking/java-lettuce/_index.md)
