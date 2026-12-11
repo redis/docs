@@ -11,17 +11,18 @@ aliases:
 - /develop/getting-started/build-with-an-agent/
 ---
 
-Redis publishes three agent-facing tools that work alongside the client libraries and MCP servers covered elsewhere in these docs:
+Redis publishes four agent-facing tools that work alongside the client libraries covered elsewhere in these docs:
 
 - [Redis Docs MCP](#redis-docs-mcp) — a hosted server that lets any MCP-compatible agent search, fetch, and ask questions against the Redis documentation itself.
 - [Redis Cloud remote MCP](#redis-cloud-remote-mcp) - a hosted server that lets an agent manage your Redis Cloud account.
+- [Redis MCP server](/content/integrate/redis-mcp/_index.md) — a server you run yourself that lets an agent read, write, and query data in your own Redis database.
 - [Agent Skills](#agent-skills) — packaged instructions that teach a coding agent Redis-specific patterns (data modeling, connections, search, security, and more).
 
 To connect a database and set up your coding agent in one step, see [Set up a project with one command](#set-up-a-project-with-one-command).
 
 ## Set up a project with one command
 
-The `redisctl init` command prepares a project for Redis and for your coding agent. It connects a database, installs the [Redis agent skills](#agent-skills), and registers the Redis Model Context Protocol (MCP) server with your agent. It needs Node.js 18 or later.
+The `redisctl init` command prepares a project for Redis and for your coding agent. It connects a database, installs the [Redis agent skills](#agent-skills), and registers the [Redis Model Context Protocol (MCP) server](/content/integrate/redis-mcp/_index.md) with your agent. It needs Node.js 18 or later.
 
 To set up a project:
 
@@ -57,7 +58,7 @@ The command detects your language, package manager, and framework, and it detect
 
 The command also installs the Redis client package for your language. Codex gets the skills but no MCP file, because Codex reads its MCP servers from your user configuration.
 
-The MCP server that the command registers connects your agent to the database in this project. It is the [Redis MCP server](/content/integrate/redis-mcp/_index.md), not the [Redis Cloud remote MCP server](#redis-cloud-remote-mcp), which manages your Redis Cloud account. The server runs through `uvx`, or through Docker when `uvx` is missing. The launcher also runs through `sh`, so on Windows use WSL or put the `sh` from Git Bash on your `PATH`.
+The [Redis MCP server](/content/integrate/redis-mcp/_index.md) that the command registers connects your agent to the database in this project. The server runs through `uvx`, or through Docker when `uvx` is missing. The launcher also runs through `sh`. On Windows, use WSL or put the `sh` from Git Bash on your `PATH`. To run the server yourself or configure other clients, see [Install the server](/content/integrate/redis-mcp/install.md) and [Configure client apps](/content/integrate/redis-mcp/client-conf.md).
 
 ### Common options
 
