@@ -1,0 +1,13 @@
+{
+  "name": "redis-matchmaking-nodejs-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redis-backed matchmaking demo with node-redis",
+  "main": "demoServer.js",
+  "scripts": {
+    "start": "node demoServer.js"
+  },
+  "dependencies": {
+    "redis": "^6.4.0"
+  }
+}
