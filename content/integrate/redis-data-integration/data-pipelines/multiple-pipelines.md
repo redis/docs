@@ -293,8 +293,9 @@ The metrics of each pipeline are separate:
   same in several pipelines. When you create a pipeline, add a scrape job for each of its
   endpoints to your Prometheus server, with a `pipeline` label, as shown in
   [VM installation](/content/integrate/redis-data-integration/observability.md#vm-installation).
-- On a Helm installation, the ServiceMonitors of the Debezium collector, the Flink collector,
-  the Flink processor, and the classic processor metrics exporter add a `pipeline` label with
+- On a Helm installation, the ServiceMonitors of the Debezium collector, the RIOT-X Snowflake
+  collector, the Flink collector, the Flink processor, and the classic processor metrics
+  exporter add a `pipeline` label with
   the pipeline name, for example `pipeline="orders"`, or `pipeline="default"` for the
   `default` pipeline.
 - The `rdi_operator_pipeline_phase` operator metric reports the phase of each pipeline, with
@@ -341,8 +342,8 @@ operator:
 RDI replaces `$PIPELINE` with the pipeline name, so the host of the `orders` pipeline is
 `orders-processor.example.com`. For the `default` pipeline, RDI removes `$PIPELINE` together
 with an adjacent dash, or else an adjacent dot, so its host is `processor.example.com`. The
-`$PIPELINE` variable is available in the ingress hosts of the Debezium collector, the Flink
-collector, the Flink processor, and the classic processor metrics exporter, but not in their
-path prefixes.
+`$PIPELINE` variable is available in the ingress hosts of the Debezium collector, the RIOT-X
+Snowflake collector, the Flink collector, the Flink processor, and the classic processor
+metrics exporter, but not in their path prefixes.
 
 On a VM installation, RDI configures these ingresses for you, so you do not need to change them.
