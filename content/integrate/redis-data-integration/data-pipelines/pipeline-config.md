@@ -213,7 +213,6 @@ RDI 2.4.0 bundles Debezium 3.7.1.
 
 {{< embed-md "rdi-snapshot-modes.md" >}}
 
-Use the default `initial` mode unless you have a specific reason to choose another.
 The supported modes and their behavior differ by connector. For the modes your source
 supports, see `snapshot.mode` in the Debezium 3.7 reference for
 [MariaDB](https://debezium.io/documentation/reference/3.7/connectors/mariadb.html#mariadb-property-snapshot-mode),

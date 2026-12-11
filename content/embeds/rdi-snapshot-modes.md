@@ -3,8 +3,9 @@ A missing offset means there is no saved position, as on first deployment or aft
 reset. An unavailable position means an offset exists, but the source no longer has
 the log history needed to resume from it.
 
-With the default `initial` mode, the collector snapshots when there is no saved
-position, then streams changes. A restart with a completed snapshot and a valid saved
+Use the default `initial` mode unless you have a specific reason to choose another.
+In this mode, the collector takes a snapshot when there is no saved position, then
+streams changes. A restart with a completed snapshot and a valid saved
 position resumes streaming. Deployment or restart alone does not require a new snapshot.
 If the saved position is no longer available, `initial` does not automatically
 re-snapshot to recover, and the collector stops and reports an error.

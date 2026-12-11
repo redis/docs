@@ -397,10 +397,9 @@ RDI 2.4.0 and later ignore the `log.mining.batch.size.*` properties, because the
 collector no longer sizes each LogMiner iteration by a range of SCNs. Remove them from the
 `advanced.source` section of the source, and set the log count properties instead.
 
-While the collector catches up, it reads `log.mining.log.count.min` redo logs per redo thread in
-each LogMiner iteration, and up to `log.mining.log.count.growth.max` while a long-running
-transaction holds back the mining. Start with the defaults, `2` and `4`, and raise them in small
-steps if the collector falls behind:
+When the collector catches up, `log.mining.log.count.min` sets its starting target for the
+number of redo logs per redo thread in each iteration. The default is `2`. Start with the
+defaults and raise the values in small steps if the collector falls behind:
 
 ```yaml
 sources:
@@ -411,19 +410,18 @@ sources:
         log.mining.log.count.growth.max: 8
 ```
 
-- `log.mining.log.count.growth.max` limits how many redo logs the collector can add to the mining
-  window when a transaction stays open. After a restart, the collector may read more logs because
-  it needs to read some of them again.
+- `log.mining.log.count.growth.max` limits automatic growth of the mining window per redo
+  thread. The default is `4` logs. The collector can read more logs if it needs to reread
+  them after a restart or while a transaction stays open.
 - Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. If it is equal or
-  lower, the collector logs a warning, doesn't raise the log count, and reads
-  `log.mining.log.count.min` logs in each iteration.
+  lower, the collector logs a warning and keeps `log.mining.log.count.min` as its target.
 - To mine all available logs in one pass, set `log.mining.log.count.min` to `0`.
 
 These settings work with all LogMiner strategies except `redo_log_catalog`. If you use `hybrid`,
 you can keep it. The RDI default is `online_catalog`.
 
-The collector keeps each open transaction in memory until the transaction commits or rolls back.
-If long-running transactions hold back the mining or use too much memory, set these properties:
+If long-running transactions slow down mining or use too much memory, you can tune how the
+collector buffers them:
 
 - `log.mining.buffer.deferred.transaction.start`: Set it to `true` to keep only the metadata of a
   transaction until the transaction changes data, so that it doesn't hold back the mining. The
@@ -433,9 +431,10 @@ If long-running transactions hold back the mining or use too much memory, set th
   of a transaction that hasn't changed data yet, when `log.mining.buffer.deferred.transaction.start`
   is `true`. The default is `86400000` (24 hours). `0` keeps it until the transaction commits or
   rolls back.
-- `log.mining.transaction.retention.ms`: How long the collector keeps a transaction that has
-  changed data. The default, `0`, keeps it until the transaction commits or rolls back. The
-  collector discards a transaction that runs longer, and doesn't capture any of its changes.
+- `log.mining.transaction.retention.ms`: RDI sets this to `1800000` (30 minutes) by default.
+  If a transaction that changed data stays open longer than this limit, the collector can
+  discard it. RDI then misses all its changes. Set this property to `0` to keep these
+  transactions until they commit or roll back.
 
 ## XStream
 

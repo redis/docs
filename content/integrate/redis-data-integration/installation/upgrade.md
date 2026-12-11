@@ -322,24 +322,34 @@ kubectl delete deployment rdi-operator -n rdi --cascade=foreground
 - **When**: Before and after the upgrade
 - **Applies to**: VM and Helm installations
 
-In RDI 2.4.0 and later, the Debezium collector takes the MariaDB values of `database.ssl.mode`
-for MariaDB sources, and the collector of a MariaDB source that still sets an earlier value
-fails at startup. Replace the value in the `advanced.source` section of each MariaDB source
-right after the upgrade, and deploy the configuration:
+Before the upgrade, check `database.ssl.mode` in the `advanced.source` section of each MariaDB source.
+In RDI 2.2.x and earlier, `preferred` was the default. It used Transport Layer Security (TLS)
+when the server supported it. RDI 2.4.0 has no equivalent mode. Its default, `disable`,
+turns off encryption.
+
+Prepare the new configuration before the upgrade. If the setting is missing or set to
+`preferred`, choose a mode that meets your encryption needs:
+
+- `verify-full` encrypts the connection and verifies the server certificate and hostname.
+- `verify-ca` encrypts the connection and verifies the server certificate.
+- `trust` encrypts the connection without verifying the server certificate.
+- Use `disable` only if you intend to connect without encryption.
+
+For other explicit values, use these replacements:
 
 | Value in RDI 2.2.x or earlier | Value in RDI 2.4.0 and later |
 | :-- | :-- |
 | `disabled` | `disable` |
-| `preferred` | `disable` |
 | `required` | `trust` |
 | `verify_ca` | `verify-ca` |
 | `verify_identity` | `verify-full` |
 
-`disable` turns off encryption. To keep the connection encrypted, use `trust` or a mode that
-verifies the server certificate.
+If the setting is missing and the connection must stay encrypted throughout the upgrade,
+make sure MariaDB already requires TLS for the collector account. With this protection,
+MariaDB rejects the collector's unencrypted connection until you deploy the new TLS mode.
 
-A MariaDB source that leaves out `database.ssl.mode` now defaults to `disable` instead of
-`preferred`. Before the upgrade, prepare a TLS mode for each such source that needs encryption.
+As soon as the upgrade finishes, deploy the updated pipeline. A collector that still uses
+an old mode name fails to start.
 
 See
 [Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)
