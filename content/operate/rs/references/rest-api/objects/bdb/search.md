@@ -19,7 +19,7 @@ Configuration fields for Redis Search.
 | search-max-doctablesize | integer (range: 1-18446744073709551615) (default: 1000000) | The maximum size of the internal hash table used for storing the documents. Requires a database restart to take effect. |
 | search-friso-ini | string  | If present, load the custom Chinese dictionary from the specified path. Requires a database restart to take effect. |
 | search-cursor-max-idle | integer (range: 1-9223372036854775807) (default: 300000) | The maximum idle time in milliseconds that can be set to the cursor api. |
-| search-partial-indexed-docs | boolean (default: false) | Enable or turn off the Redis command filter. Requires a database restart to take effect. |
+| search-partial-indexed-docs | boolean (default: false) | If true, an update made with `HSET`, `HMSET`, `HSETNX`, `HINCRBY`, `HINCRBYFLOAT`, or `HDEL` doesn't re-index the hash when none of the changed fields are in the index schema. This check runs on every command and adds a small amount of latency. Requires a database restart to take effect. |
 | search-gc-scan-size | integer (range: 1-9223372036854775807) (default: 100) | The bulk size of the internal GC used for cleaning up indexes. Requires a database restart to take effect. |
 | search-no-gc | boolean (default: false) | If set, Garbage Collection is deactivated for all indexes. Requires a database restart to take effect. |
 | search-fork-gc-run-interval | integer (range: 1-9223372036854775807) (default: 30) | Interval in seconds between two consecutive fork GC runs. |

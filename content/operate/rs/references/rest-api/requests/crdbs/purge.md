@@ -36,6 +36,13 @@ removed instance).
 
     PUT /v1/crdbs/1/purge
 
+#### Headers
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
+
 #### URL parameters
 
 | Field | Type | Description |

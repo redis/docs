@@ -41,7 +41,7 @@ GET /v1/crdbs
 | Key | Value | Description |
 |-----|-------|-------------|
 | X-Task-ID | string | Specified task ID, in UUID format |
-| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 ### Response {#get-all-response}
 
@@ -75,7 +75,7 @@ Get a specific Active-Active database.
 | Key | Value | Description |
 |-----|-------|-------------|
 | X-Task-ID | string | Specified task ID, in UUID format |
-| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 
@@ -131,7 +131,7 @@ To add or remove instances, use [<nobr>`POST crdbs/{crdb_guid}/updates`</nobr>](
 | Key | Value | Description |
 |-----|-------|-------------|
 | X-Task-ID | string | Specified task ID, in UUID format |
-| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 
@@ -180,7 +180,7 @@ For a list of which settings must be identical across all instances and which to
 | Key | Value | Description |
 |-----|-------|-------------|
 | X-Task-ID | string | Specified task ID, in UUID format |
-| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### Query parameters
 
@@ -270,7 +270,7 @@ Delete an Active-Active database.
 | Key | Value | Description |
 |-----|-------|-------------|
 | X-Task-ID | string | Specified task ID, in UUID format |
-| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 

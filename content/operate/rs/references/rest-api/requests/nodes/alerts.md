@@ -130,7 +130,7 @@ Returns a hash of [alert objects]({{< relref "/operate/rs/references/rest-api/ob
         },
         "enabled": true,
         "state": true,
-        "severity": "WARNING",
+        "severity": "WARNING"
     },
     "..."
 }
