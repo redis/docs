@@ -88,8 +88,8 @@ If the upgrade of K3s fails, RDI stops before it upgrades its own components, an
 steps to restore K3s from its backup. Follow them to restore K3s.
 
 If the upgrade of RDI fails, go to the `rdi_install/<PREVIOUS_VERSION>` directory and run
-`sudo ./upgrade.sh` to revert to that version. The installation keeps the K3s version that the
-upgrade installed.
+`sudo ./upgrade.sh --rdi-password <redis-rdi-password>` to revert to that version. The
+installation keeps the K3s version that the upgrade installed.
 
 ## Upgrading a Kubernetes installation
 
@@ -154,12 +154,14 @@ you create a pipeline other than `default`.
 To upgrade the two VMs of an HA installation:
 
 1.  Upgrade the leader, following [Upgrading a VM installation](#upgrading-a-vm-installation).
-    If a pipeline is active, it stops for up to two minutes.
+    If a pipeline is active, it stops for up to two minutes, and the follower can take over.
 
 1.  Run [`redis-di info`](/content/integrate/redis-data-integration/reference/cli/redis-di-info.md)
-    on the upgraded VM, and wait until it shows `Leader Election Mode: leader`.
+    on both VMs, and wait until one of them shows `Leader Election Mode: leader`.
 
-1.  Upgrade the follower in the same way. This causes no pipeline downtime.
+1.  Upgrade the other VM in the same way. RDI asks you to confirm a reinstall of the new version,
+    since you already upgraded the first VM. Confirm it to upgrade this VM. If this VM is the
+    leader, its pipelines stop for up to two minutes until the upgraded VM takes over.
 
 ### Upgrading a DR setup
 
@@ -264,16 +266,17 @@ pipelines of the VM stop, so upgrade the VMs of an HA installation one at a time
 
 RDI backs up K3s in the K3s installation directory, which is `/var/lib/rancher/k3s` unless you
 installed RDI with `--installation-dir`. The upgrade needs 11.5 GB of free space in that
-directory, plus the size of the files that RDI backs up. To show their size, run this command,
-with your installation directory in place of `/var/lib/rancher/k3s` if you set one:
+directory, plus the size of the files that RDI backs up, and another 1 GB in `/opt`. To show the
+size of those files, run this command, with your installation directory in place of
+`/var/lib/rancher/k3s` if you set one:
 
 ```bash
 sudo du -csh /usr/local/bin/k3s /var/lib/rancher/k3s/agent/images \
   /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/token
 ```
 
-RDI checks the free space before it changes anything, and reports the space that the upgrade
-needs.
+RDI checks the free space before it stops K3s, and if there isn't enough, it reports the space
+that the upgrade needs.
 
 ### Label the source and target secrets
 
