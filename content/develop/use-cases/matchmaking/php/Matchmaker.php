@@ -120,37 +120,72 @@ if removed == 1 then redis.call('HDEL', KEYS[3], ARGV[1]) end
 return removed
 LUA;
 
+    public readonly int $teamSize;
     public readonly float $baseRange;
     public readonly float $widenPerSecond;
     public readonly float $maxRange;
+    public readonly int $sessionTtl;
+    public readonly int $playerTtl;
 
     private readonly string $matchSha;
     private readonly string $leaveSha;
 
+    /**
+     * The numeric options are untyped on purpose. PHP can coerce a float, a
+     * string or a boolean to an int parameter, and a fractional TTL would make
+     * EXPIRE fail after the claim script has already removed the players.
+     */
     public function __construct(
         public readonly ClientInterface $redis,
         public readonly string $prefix = 'mm',
-        public readonly int $teamSize = 2,
-        float $baseRange = 100.0,
-        float $widenPerSecond = 10.0,
-        float $maxRange = 1000.0,
-        public readonly int $sessionTtl = 600,
-        public readonly int $playerTtl = 300,
+        mixed $teamSize = 2,
+        mixed $baseRange = 100.0,
+        mixed $widenPerSecond = 10.0,
+        mixed $maxRange = 1000.0,
+        mixed $sessionTtl = 600,
+        mixed $playerTtl = 300,
     ) {
-        if ($teamSize < 1) {
+        if (!is_int($teamSize) || $teamSize < 1) {
             throw new InvalidArgumentException('teamSize must be at least 1');
         }
-        if (min($baseRange, $widenPerSecond, $maxRange) < 0) {
-            throw new InvalidArgumentException('ranges must not be negative');
+        foreach ([$baseRange, $widenPerSecond, $maxRange] as $range) {
+            if (!self::isNumber($range) || !is_finite((float) $range) || $range < 0) {
+                throw new InvalidArgumentException('ranges must be finite and not negative');
+            }
         }
-        if ($sessionTtl < 1 || $playerTtl < 1) {
-            throw new InvalidArgumentException('TTLs must be at least 1 second');
+        foreach ([$sessionTtl, $playerTtl] as $ttl) {
+            if (!is_int($ttl) || $ttl < 1) {
+                throw new InvalidArgumentException('TTLs must be whole numbers of at least 1 second');
+            }
         }
-        $this->baseRange = $baseRange;
-        $this->widenPerSecond = $widenPerSecond;
-        $this->maxRange = $maxRange;
+        $this->teamSize = $teamSize;
+        $this->baseRange = (float) $baseRange;
+        $this->widenPerSecond = (float) $widenPerSecond;
+        $this->maxRange = (float) $maxRange;
+        $this->sessionTtl = $sessionTtl;
+        $this->playerTtl = $playerTtl;
         $this->matchSha = sha1(self::MATCH_SCRIPT);
         $this->leaveSha = sha1(self::LEAVE_SCRIPT);
+    }
+
+    private static function isNumber(mixed $value): bool
+    {
+        return is_int($value) || is_float($value);
+    }
+
+    /**
+     * Return the given time, or the current time, as a float. Rejects NaN,
+     * infinity, booleans and strings before anything is written to Redis.
+     */
+    private static function resolveNow(mixed $now): float
+    {
+        if ($now === null) {
+            return microtime(true);
+        }
+        if (!self::isNumber($now) || !is_finite((float) $now)) {
+            throw new InvalidArgumentException('now must be a finite number');
+        }
+        return (float) $now;
     }
 
     // Key names. Every key starts with the prefix. To use Redis Cluster, give
@@ -188,12 +223,12 @@ LUA;
     /**
      * Add a player to the queue. Joining again resets the wait.
      */
-    public function join(string $playerId, string $mode, float $skill, ?string $name = null, ?float $now = null): void
+    public function join(string $playerId, string $mode, float $skill, ?string $name = null, mixed $now = null): void
     {
         if (!is_finite($skill)) {
             throw new InvalidArgumentException('skill must be a finite number');
         }
-        $now = $now ?? microtime(true);
+        $now = self::resolveNow($now);
         $record = json_encode([
             'name' => $name ?? $playerId,
             'skill' => $skill,
@@ -231,9 +266,9 @@ LUA;
      *
      * @return array{session_id: string, mode: string, players: string[], created_at: float}|null
      */
-    public function tryMatch(string $mode, ?float $now = null): ?array
+    public function tryMatch(string $mode, mixed $now = null): ?array
     {
-        $now = $now ?? microtime(true);
+        $now = self::resolveNow($now);
         $sessionId = bin2hex(random_bytes(16));
         $members = $this->runScript(
             self::MATCH_SCRIPT,
