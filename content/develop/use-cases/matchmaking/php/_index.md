@@ -24,7 +24,7 @@ In this example:
 
 * Each mode has two sorted sets: one scored by skill and one scored by join time.
 * Each mode has one hash that holds its waiting players' details. Each session is a hash with a time to live (TTL).
-* The queue sorted sets and the players hash have no TTL. The claim script removes a player who has waited longer than the player TTL option, `playerTtl`. Session hashes expire.
+* The queue sorted sets and the players hash have no TTL. The claim script removes a player who has waited the player TTL option's `playerTtl` seconds. Session hashes expire.
 
 ## How it works
 
@@ -64,7 +64,7 @@ $mm->leave('p3', 'ranked');      // true if p3 was waiting
 $mm->queueSize('ranked');
 ```
 
-The methods that take a time accept an optional `now` (Unix seconds) so you can test the widening range without waiting. If you leave it out, the helper uses the current time. The helper passes `now` to the script, and the script never reads the server clock.
+The constructor throws an `InvalidArgumentException` unless `sessionTtl` and `playerTtl` are whole numbers of at least 1 second and `baseRange`, `widenPerSecond`, and `maxRange` are finite and not negative. The methods that take a time accept an optional `now` (Unix seconds), which must be a finite number, so you can test the widening range without waiting. If you leave it out, the helper uses the current time. The helper passes `now` to the script, and the script never reads the server clock.
 
 ### Data model
 
@@ -142,7 +142,7 @@ It returns `true` only if the player was still waiting. A player who was already
 
 ## Stale entries
 
-A player expires after waiting `playerTtl` seconds. At the start of every call, the claim script removes each player whose join time is older than that, along with their record, so a player who disappeared can't be matched. It does this on a call that returns no match too. It also removes any queue entry that is missing from one of the sorted sets or from the players hash.
+A player expires after waiting `playerTtl` seconds. At the start of every call, the claim script removes each player who has waited that long, along with their record, so a player who disappeared can't be matched. It does this on a call that returns no match too. It also removes a queue entry that it meets and that is missing from one of the sorted sets or from the players hash.
 
 ## Prerequisites
 
@@ -228,7 +228,11 @@ The demo matcher loops over the modes, calls `tryMatch()` until it returns `null
 
 ### Set `playerTtl` above your longest wait
 
-A player who has waited longer than `playerTtl` is dropped from the queue the next time a matcher runs. Set `playerTtl` above the longest time you expect a player to wait. Calling `join()` again resets the wait, so it also refreshes a player you want to keep. Nothing removes expired players while no matcher runs.
+A player who has waited `playerTtl` seconds is dropped from the queue the next time a matcher runs. Set `playerTtl` above the longest time you expect a player to wait. Calling `join()` again resets the wait, so it also refreshes a player you want to keep. Nothing removes expired players while no matcher runs.
+
+### Queue each player in one mode at a time
+
+The claim script makes sure a queue entry is claimed once. It does not stop your application from queuing the same player ID in two modes, or from calling `join()` again after the player was matched. Either one can put the same player in two sessions, so check that a player is not already queued or in a session before you call `join()`.
 
 ### Watch the cost of a wide range
 

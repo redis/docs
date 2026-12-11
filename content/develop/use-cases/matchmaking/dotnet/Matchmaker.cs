@@ -152,9 +152,11 @@ return removed
         int playerTtl = 300)
     {
         if (teamSize < 1) throw new ArgumentException("team_size must be at least 1");
-        if (Math.Min(baseRange, Math.Min(widenPerSecond, maxRange)) < 0)
-            throw new ArgumentException("ranges must not be negative");
-        if (sessionTtl < 1 || playerTtl < 1) throw new ArgumentException("TTLs must be at least 1 second");
+        if (!IsValidRange(baseRange) || !IsValidRange(widenPerSecond) || !IsValidRange(maxRange))
+            throw new ArgumentException("ranges must be finite and not negative");
+        // The TTL parameters are ints, so they are always whole numbers.
+        if (sessionTtl < 1 || playerTtl < 1)
+            throw new ArgumentException("TTLs must be whole numbers of at least 1 second");
         _db = db;
         Prefix = prefix;
         TeamSize = teamSize;
@@ -179,6 +181,7 @@ return removed
     {
         if (!double.IsFinite(skill)) throw new ArgumentException("skill must be a finite number");
         var at = now ?? Now();
+        if (!double.IsFinite(at)) throw new ArgumentException("now must be a finite number");
         var record = JsonSerializer.Serialize(new Dictionary<string, object>
         {
             ["name"] = name ?? playerId,
@@ -205,6 +208,7 @@ return removed
     public MatchResult? TryMatch(string mode, double? now = null)
     {
         var at = now ?? Now();
+        if (!double.IsFinite(at)) throw new ArgumentException("now must be a finite number");
         var sessionId = Guid.NewGuid().ToString("N");
         RedisKey[] keys = { SkillKey(mode), TimeKey(mode), PlayersKey(mode), SessionKey(sessionId) };
         RedisValue[] args =
@@ -252,6 +256,8 @@ return removed
 
     // "R" gives the shortest text that parses back to the same double.
     private static string Num(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+    private static bool IsValidRange(double value) => double.IsFinite(value) && value >= 0;
 
     private static double Now() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 

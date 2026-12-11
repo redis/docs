@@ -77,7 +77,10 @@ function parseArgs(array $argv): array
             }
             $value = $argv[++$i];
         }
-        if ($casts[$name] !== 'string' && !is_numeric($value)) {
+        if ($casts[$name] === 'int' && filter_var($value, FILTER_VALIDATE_INT) === false) {
+            usageError("--{$name} needs a whole number, got '{$value}'");
+        }
+        if ($casts[$name] === 'float' && !is_numeric($value)) {
             usageError("--{$name} needs a number, got '{$value}'");
         }
         $args[$name] = match ($casts[$name]) {
@@ -415,7 +418,11 @@ function runWebServer(Matchmaker $mm, array $args, $server, $matcher): void
 function main(): void
 {
     $args = parseArgs($_SERVER['argv']);
-    $mm = buildMatchmaker($args);
+    try {
+        $mm = buildMatchmaker($args);
+    } catch (InvalidArgumentException $e) {
+        usageError($e->getMessage());
+    }
     try {
         $mm->redis->ping();
     } catch (Throwable $e) {
