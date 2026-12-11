@@ -166,7 +166,7 @@ One of the following:
 * [Array reply](../../develop/reference/protocol-spec#arrays) (empty array) for unknown key.
 * [Array reply](../../develop/reference/protocol-spec#arrays) with matching elements.
 * With the `WITHSCORES` option, a [map reply](../../develop/reference/protocol-spec#maps) with matching [bulk string](/content/develop/reference/protocol-spec.md#bulk-strings) elements (keys) and  [double](../../develop/reference/protocol-spec#doubles) scores (values).
-* With the `WITHSCORES` and `WITHATTRIBS` options, a [Map reply](../../develop/reference/protocol-spec#maps) with matching [bulk string](/content/develop/reference/protocol-spec.md#bulk-strings) elements (keys), and an additional array (values) with the following elements: (1) a [double reply](/content/develop/reference/protocol-spec.md#bulk-strings)  for the score and (2) a [bulk string](/content/develop/reference/protocol-spec.md#bulk-strings) representing the JSON attribute associated with the element or [null](/content/develop/reference/protocol-spec.md#nulls) for the elements missing an attribute.
+* With the `WITHSCORES` and `WITHATTRIBS` options, a [Map reply](../../develop/reference/protocol-spec#maps) with matching [bulk string](/content/develop/reference/protocol-spec.md#bulk-strings) elements (keys), and an additional array (values) with the following elements: (1) a [double reply](/content/develop/reference/protocol-spec.md#doubles)  for the score and (2) a [bulk string](/content/develop/reference/protocol-spec.md#bulk-strings) representing the JSON attribute associated with the element or [null](/content/develop/reference/protocol-spec.md#nulls) for the elements missing an attribute.
 
 {{< /multitabs >}}
 
