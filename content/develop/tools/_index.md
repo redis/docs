@@ -91,6 +91,19 @@ It connects to a Redis server with TLS/SSL supported, and authenticates with eit
 
 [Download for free on their website](https://www.beekeeperstudio.io/db/redis-client/)
 
+### Termalin
+
+[Termalin](https://termal.in/redis-gui/) is an SSH client for Windows, macOS, and Linux with a built-in database client; Redis is one of the thirteen engines it supports. The desktop app, database client included, is free and closed source. Opening the same connections in a browser through Termalin's web cabinet needs a paid plan. Redis support includes:
+
+* A key browser that samples the keyspace with `SCAN` and groups keys by the prefix before the first `:`. Each key is shown with its type, its TTL, and a short preview: the value of a short string, or a count such as the number of fields in a hash.
+* A command editor that sends commands and shows the replies in a grid.
+* Edits from the key browser: change a string value, set or clear a TTL, delete a key, or add a string key. Each edit shows the Redis command it runs.
+* An optional MCP server for AI assistants, which may run only read commands against Redis.
+
+It connects to a single node over TCP or TLS, with a password or a username and password against Redis 6+ ACLs, and lists every logical database the server reports. Cluster and Sentinel are not supported. A Redis bound to localhost on a remote server is reached through an SSH tunnel that the app opens itself, or through Termalin's Connector agent with no inbound port.
+
+[Download Termalin](https://termal.in/download/)
+
 ### Tabularis
 
 [Tabularis](https://github.com/TabularisDB/tabularis) is an open-source desktop SQL workspace for Windows, macOS, and Linux, licensed under Apache 2.0. PostgreSQL, MySQL/MariaDB, and SQLite ship built in; Redis is added as a plugin installed from inside the app (Settings > Available Plugins), so Redis keys appear in the same explorer, data grid, and editor as the relational databases a team already opens there. The Redis plugin, written in Rust, provides:
