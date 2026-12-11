@@ -34,6 +34,9 @@ The installation creates the following K8s objects:
     [metrics exporter](/content/integrate/redis-data-integration/observability.md), and API server.
 -   A [service account](https://kubernetes.io/docs/concepts/security/service-accounts/) 
     and [RBAC resources](https://kubernetes.io/docs/reference/access-authn-authz/rbac) for the RDI operator.
+-   The RDI [custom resource definitions](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/) (CRDs),
+    and the `rdi-crd-reader` ClusterRole and ClusterRoleBinding, which let every service account
+    in the cluster read them. These resources belong to the whole cluster, not to the namespace.
 -   A [ConfigMap](https://kubernetes.io/docs/concepts/configuration/configmap/) with RDI database details.
 -   [Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)
     with the RDI database credentials and TLS certificates.
@@ -220,10 +223,11 @@ sudo mv redis-di /usr/local/bin/
     &nbsp;
 
     > [!WARNING]
-    > Only one RDI installation is supported per Kubernetes
-    > cluster. Installing RDI into multiple namespaces in the same cluster is
-    > not supported and will fail. If you need more than one RDI deployment,
-    > use separate Kubernetes clusters.
+    > An installation with the default settings creates resources that are
+    > shared by the whole Kubernetes cluster, so installing RDI this way into
+    > a second namespace of the same cluster fails. To run more than one RDI
+    > installation in a cluster, follow
+    > [Multiple RDI installations in one Kubernetes cluster](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md).
 
 ### The `values.yaml` file
 
@@ -465,6 +469,11 @@ kubectl delete namespace rdi
 The first two commands delete your pipelines and the `Replication` resource while the RDI operator
 is still running. Wait for both commands to complete before running `helm uninstall`, so the operator
 can finish the cleanup.
+
+In a cluster with several RDI installations, these commands remove only the installation in
+that namespace. The shared custom resource definitions (CRDs) and the `rdi-crd-reader`
+ClusterRole and ClusterRoleBinding stay in the cluster. To remove them as well, see
+[Uninstall](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md#uninstall).
 
 To remove any data left in the RDI database after uninstalling all RDI instances, connect to it
 with [`redis-cli`](/content/develop/tools/cli.md) and run

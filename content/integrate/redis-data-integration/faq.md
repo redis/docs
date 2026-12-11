@@ -81,11 +81,11 @@ so that RDI can resume capture after a failover. See
 
 ## Can I run multiple RDI installations in the same Kubernetes cluster?
 
-No. Only one RDI installation is supported per Kubernetes cluster, even if
-you install into different namespaces. If you need more than one RDI
-deployment, use separate Kubernetes clusters. See
-[Install on Kubernetes](/content/integrate/redis-data-integration/installation/install-k8s.md)
-for installation details.
+Yes, with RDI 2.4.0 or later. First, install the RDI custom resource definitions (CRDs)
+once per cluster with the `rdi-crds` Helm chart. All installations in the cluster share
+them. Then install each RDI installation in its own namespace, with its own RDI database. See
+[Multiple RDI installations in one Kubernetes cluster](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md)
+for more information.
 
 ## Can one pipeline capture from several source databases?
 
