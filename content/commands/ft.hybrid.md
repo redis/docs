@@ -502,10 +502,12 @@ compatibility:
   software:
     standard: supported
     active_active: supported
-    flex: unsupported
+    flex: limited
   cloud:
     standard: supported
     active_active: supported
+  notes:
+  - Limited support on [Flex databases](/content/operate/rs/flex/search.md#differences-from-redis-on-ram).
 complexity: O(N+M) where N is the complexity of the text search and M is the complexity
   of the vector search
 description: Performs hybrid search combining text search and vector similarity search
