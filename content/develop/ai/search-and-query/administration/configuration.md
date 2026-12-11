@@ -378,7 +378,7 @@ Default: `3`
 
 ### search-min-prefix
 
-The minimum number of characters allowed for prefix queries (for example, hel*). Setting it to `1` can reduce performance. It is also the minimum length, in bytes, of a query term checked by [`FT.SPELLCHECK`](/content/commands/ft.spellcheck.md); shorter terms return an error.
+The minimum number of characters allowed for prefix queries (for example, hel*). Setting it to `1` can reduce performance. It is also the minimum length, in bytes, of a query term checked by [`FT.SPELLCHECK`](/content/commands/ft.spellcheck.md) and of the prefix passed to [`FT.SUGGET`](/content/commands/ft.sugget.md); shorter terms and prefixes return an error.
 
 Type: integer
 

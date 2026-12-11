@@ -76,7 +76,7 @@ is suggestion dictionary key.
 <details open>
 <summary><code>prefix</code></summary>
 
-is prefix to complete on.
+is prefix to complete on. It must be at least [`search-min-prefix`](/content/develop/ai/search-and-query/administration/configuration.md#search-min-prefix) bytes long (2 by default), with or without `FUZZY`; otherwise the command returns an error.
 </details>
 
 ## Optional arguments
