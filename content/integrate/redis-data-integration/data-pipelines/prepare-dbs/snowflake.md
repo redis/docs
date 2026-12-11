@@ -340,26 +340,26 @@ SET NETWORK_POLICY = rdi_policy;
 
 **Reduce Snowflake warehouse usage**
 
-- Increase the `poll` interval (for example, `"5s"` or `"10s"`). A longer interval sends fewer checks to Snowflake
-  but increases the latency.
+- Increase the `poll` interval (for example, `"5s"` or `"10s"`). A longer interval reads changes in fewer, larger
+  batches, but increases the latency. Larger batches can also hold fewer rows in total, because Snowflake reports
+  only the net change of each row in a batch.
 - Use a dedicated warehouse for CDC operations
 - Each poll first calls Snowflake's `SYSTEM$STREAM_HAS_DATA` function to check whether the stream has new data. This
   check does not start the warehouse; warehouse compute starts only when RDI reads rows from the stream.
 
 **Minimize latency**
 
-- Decrease the `poll` interval (for example, `"1s"`). A shorter interval captures changes sooner
-  but sends more checks to Snowflake.
+- Decrease the `poll` interval (for example, `"1s"`). A shorter interval captures changes sooner,
+  but in more, smaller batches.
 - Monitor the lag of each table with the `riot_cdc_source_lag_seconds` metric. See
   [Snowflake collector metrics](/content/integrate/redis-data-integration/observability.md#snowflake-collector-metrics).
 
 **Limit memory usage of the RDI database**
 
-- The collector writes the changes of each table to a Redis stream in the RDI database, and pauses while
-  that stream holds more than `streamLimit` entries (10,000 by default). If the stream stays over the limit,
-  the collector stops with an error and restarts.
-- Decrease `streamLimit` to use less memory in the RDI database. Increase it to let the collector buffer more
-  changes while the processor catches up.
+- Decrease `streamLimit` to use less memory in the RDI database, or increase it to let the collector buffer
+  more changes while the processor catches up. The collector pauses while the Redis stream of a table holds
+  more than `streamLimit` entries (10,000 by default), and stops with an error if the stream stays over the
+  limit.
 
 ### Enable debug logging
 

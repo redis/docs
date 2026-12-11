@@ -284,8 +284,8 @@ The following table lists the Snowflake collector metrics and their descriptions
 | `riot_cdc_fetch_seconds` | Timer | Time to prepare a batch of changes in Snowflake and start reading it, by `status` label (`success` or `failure`). Reported as the `riot_cdc_fetch_seconds_count`, `riot_cdc_fetch_seconds_sum`, and `riot_cdc_fetch_seconds_max` series | Informational - use for performance analysis |
 | **Event Counters** | | | |
 | `riot_cdc_events_total` | Counter | Number of change events read from Snowflake, by `op` label (`create`, `update`, or `delete`). Snapshot rows are not included | Informational - monitor for trends |
-| `riot_cdc_errors_total` | Counter | Number of failed operations, by `stage` label (`probe`, `fetch`, `read`, `write`, `checkpoint`, or `cleanup`) | **Warning Alert**: Alert if the `probe` or `fetch` count keeps increasing for more than 10 minutes |
-| `riot_cdc_backpressure_total` | Counter | Number of write attempts rejected because the Redis stream of the table in the RDI database holds more than `streamLimit` entries. Every attempt counts, including repeated attempts for the same change events | Don't alert - the counter can increase in normal operation under load. Review it when the lag grows |
+| `riot_cdc_errors_total` | Counter | Number of failed operations, by `stage` label (`probe`, `fetch`, `read`, `write`, `checkpoint`, or `cleanup`) | Informational - monitor for trends |
+| `riot_cdc_backpressure_total` | Counter | Number of write attempts rejected because the Redis stream of the table in the RDI database holds more than [`streamLimit`](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/snowflake.md#performance-tuning) entries. Every attempt counts, including repeated attempts for the same change events | Don't alert - the counter can increase in normal operation under load. Review it when the lag grows |
 | **Snapshot Metrics** | | | |
 | `riot_cdc_snapshot_running` | Gauge | Whether the snapshot of the table is running (1=running, 0=not running) | Informational - monitor snapshot state |
 | `riot_cdc_snapshot_completed` | Gauge | Whether the snapshot of the table has completed (1=completed, 0=not completed) | Informational - monitor snapshot completion |
@@ -294,13 +294,6 @@ The following table lists the Snowflake collector metrics and their descriptions
 | `riot_cdc_snapshot_rows_total` | Counter | Number of snapshot rows read from Snowflake | Informational - monitor snapshot progress |
 | `riot_cdc_snapshot_rows_expected` | Gauge | Number of rows in the snapshot (`NaN` while unknown). Divide `riot_cdc_snapshot_rows_total` by this value for the snapshot progress | Informational - use for progress calculation |
 | `riot_cdc_snapshot_duration_seconds` | Gauge | Duration of the running or completed snapshot in seconds (0 if the snapshot completed before the collector last started, or if it is turned off) | Informational - monitor for performance trends |
-| **Connection Pool Metrics** | | | |
-| `hikaricp_connections_active` | Gauge | Number of connections to Snowflake in use | Informational - monitor for trends |
-| `hikaricp_connections_idle` | Gauge | Number of open connections to Snowflake that are not in use | Informational - monitor for trends |
-| `hikaricp_connections_pending` | Gauge | Number of threads waiting for a connection | Informational - monitor for trends |
-| `hikaricp_connections_max` | Gauge | Maximum number of connections in the pool | Informational - use for capacity planning |
-| `hikaricp_connections_timeout_total` | Counter | Number of requests that timed out waiting for a connection | Informational - monitor for trends |
-| `hikaricp_connections_acquire_seconds` | Timer | Time to get a connection from the pool | Informational - use for performance analysis |
 
 > [!NOTE]
 > **Additional information about Snowflake collector metrics:**
@@ -310,8 +303,7 @@ The following table lists the Snowflake collector metrics and their descriptions
 > - The collector checks each table for changes at the interval set in `advanced.riotx.poll`, which is 3 seconds by default. Lower the interval to reduce the latency. See [Advanced configuration options](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/snowflake.md#advanced-configuration-options).
 > - Snowflake reports the net change of each row since the previous batch. Several updates of a row between two batches count as one `update` event, and a row that is inserted and then deleted is not counted. The series for an `op` value appears with its first event.
 > - The stages of `riot_cdc_errors_total` are `probe` (checking a table for changes), `fetch` (preparing a batch of changes in Snowflake), `read` (reading the rows of a batch), `write` (writing change events to the RDI database), `checkpoint` (saving the offset), and `cleanup` (removing the temporary table of a batch). Every failed attempt counts, including retries.
-> - The collector pauses writing to the RDI database while the Redis stream of a table holds more than `advanced.riotx.streamLimit` entries (10,000 by default), and counts each rejected attempt in `riot_cdc_backpressure_total`. Under load, the counter can increase regularly while the pipeline is healthy. Use it to explain a growing lag. See [Performance tuning](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/snowflake.md#performance-tuning).
-> - The connection pool metrics are the standard HikariCP metrics of the collector's Snowflake connection pool. They have the label `pool="snowflake"` and no `table` label.
+> - The collector also reports the standard HikariCP metrics of its Snowflake connection pool, such as `hikaricp_connections_pending`. They have the label `pool="snowflake"` and no `table` label.
 
 ## Stream processor metrics
 
@@ -490,12 +482,10 @@ These are the only alerts that require immediate action:
 - `SnapshotAborted = 1`: The snapshot process has failed, so the initial sync is incomplete.
 
 **Snowflake collector alerts:**
-- `riot_cdc_source_connected = 0` for more than 10 polling intervals, which is 30 seconds with the default `poll` of 3 seconds: The collector can't reach Snowflake. Don't wait for more than 5 minutes, because the collector stops when its checks for changes have failed for 5 minutes.
-- `riot_cdc_source_last_probe_age_seconds > 120 and riot_cdc_snapshot_running == 0`: The collector has stopped reading a table, even if it still reports the table as connected. If 10 polling intervals are longer than 2 minutes, use them as the threshold. The alert leaves out the snapshot, because the value grows while Snowflake copies the table for the snapshot. It can fire once while the collector fetches a very large batch of changes, for example after a long snapshot or after the collector was stopped for a long time.
-- `absent(riot_cdc_source_connected{pipeline="<pipeline>"})` for more than 5 minutes: The collector reports no table metrics, which happens when it fails each time it starts. When a table fails, the collector stops for every table of the source and Kubernetes restarts it. The values of the `riot_cdc_*` metrics can't show a collector that keeps failing, because the metrics are missing while it is down and start from 0 when it restarts. This alert can miss a collector that fails only after it has run for a while.
-- On a Helm installation with [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics) only: `increase(kube_pod_container_status_restarts_total{namespace="<rdi-namespace>", container="riotx"}[15m]) > 2`: The collector keeps restarting. Unlike the `absent()` alert, this alert also detects a collector that fails only after it has run for a while.
-
-Don't alert on `riot_cdc_snapshot_aborted`, unlike `SnapshotAborted` for Debezium collectors. It is 1 only until the collector stops, and the collector restarts the snapshot when it resumes.
+- `riot_cdc_source_connected = 0` for more than 10 polling intervals, which is 30 seconds with the default `poll` of 3 seconds: The collector can't reach Snowflake. Keep the threshold below 5 minutes, since the collector stops when its checks have failed for 5 minutes.
+- `riot_cdc_source_last_probe_age_seconds > 120 and riot_cdc_snapshot_running == 0`: The collector has stopped reading a table. If 10 polling intervals are longer than 2 minutes, use them as the threshold. The alert can fire once while the collector fetches a very large batch of changes.
+- `absent(riot_cdc_source_connected{pipeline="<pipeline>"})` for more than 5 minutes: The collector reports no table metrics, for example because it fails each time it starts.
+- On a Helm installation with [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics), `increase(kube_pod_container_status_restarts_total{namespace="<rdi-namespace>", container="riotx"}[15m]) > 2`: The collector keeps restarting, including when it fails only after it has run for a while.
 
 When a Snowflake collector keeps failing, the pipeline status in
 [`redis-di describe`](/content/integrate/redis-data-integration/reference/cli/redis-di-describe.md)
@@ -509,13 +499,6 @@ shows its error message, which names the cause.
 - `rdi_operator_pipeline_phase` with `phase="Error"` for more than 2 minutes: A Pipeline resource has entered an error state and requires investigation.
 - No leader in HA or DR setups: If both RDI instances report `rdi_operator_is_leader = 0` for more than 2 minutes, the RDI pipeline is not active. 
 - Multiple leaders in HA or DR setups: If both RDI instances report `rdi_operator_is_leader = 1`, RDI is in a "split brain" state.
-
-### Warning alerts (investigate soon)
-
-This alert reports a problem that the Snowflake collector retries by itself. If the problem lasts, the collector stops and Kubernetes restarts it.
-
-**Snowflake collector alerts:**
-- `increase(riot_cdc_errors_total{stage=~"probe|fetch"}[10m]) > 0` for more than 10 minutes: Requests to Snowflake keep failing.
 
 ### Important monitoring (but not alerts)
 
