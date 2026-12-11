@@ -94,3 +94,5 @@ Each guide includes a runnable interactive demo for each of the following client
 * [Lettuce (Java)](/content/develop/use-cases/matchmaking/java-lettuce/_index.md)
 * [StackExchange.Redis (C#)](/content/develop/use-cases/matchmaking/dotnet/_index.md)
 * [Predis (PHP)](/content/develop/use-cases/matchmaking/php/_index.md)
+* [redis-rb (Ruby)](/content/develop/use-cases/matchmaking/ruby/_index.md)
+* [redis-rs (Rust)](/content/develop/use-cases/matchmaking/rust/_index.md)
