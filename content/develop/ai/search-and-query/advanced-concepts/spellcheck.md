@@ -36,8 +36,6 @@ To obtain the spelling corrections for a query, refer to the documentation of th
 
 A dictionary is a set of terms. Dictionaries can be added with terms, have terms deleted from them, and have their entire contents dumped using the [`FT.DICTADD`](/content/commands/ft.dictadd.md), [`FT.DICTDEL`](/content/commands/ft.dictdel.md) and [`FT.DICTDUMP`](/content/commands/ft.dictdump.md) commands, respectively.
 
-Terms added to a dictionary must also be at least `search-min-prefix` bytes long. If any term is shorter, [`FT.DICTADD`](/content/commands/ft.dictadd.md) returns an error and adds none of the terms.
-
 Dictionaries can be used to modify the behavior of spelling corrections by including or excluding their contents from potential spelling correction suggestions.
 
 When used for term inclusion, the terms in a dictionary can be provided as spelling suggestions regardless of their occurrence in the index. Scores of suggestions from inclusion dictionaries are always 0. 
