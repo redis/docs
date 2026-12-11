@@ -159,11 +159,13 @@ return removed
         if (teamSize < 1) {
             throw new IllegalArgumentException("teamSize must be at least 1");
         }
-        if (Math.min(baseRange, Math.min(widenPerSecond, maxRange)) < 0) {
-            throw new IllegalArgumentException("ranges must not be negative");
+        for (double range : new double[] {baseRange, widenPerSecond, maxRange}) {
+            if (!Double.isFinite(range) || range < 0) {
+                throw new IllegalArgumentException("ranges must be finite and not negative");
+            }
         }
         if (sessionTtl < 1 || playerTtl < 1) {
-            throw new IllegalArgumentException("TTLs must be at least 1 second");
+            throw new IllegalArgumentException("TTLs must be whole numbers of at least 1 second");
         }
         this.redis = redis;
         this.prefix = prefix;

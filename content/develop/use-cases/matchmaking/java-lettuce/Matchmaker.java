@@ -163,11 +163,12 @@ return removed
         if (teamSize < 1) {
             throw new IllegalArgumentException("team_size must be at least 1");
         }
-        if (Math.min(baseRange, Math.min(widenPerSecond, maxRange)) < 0) {
-            throw new IllegalArgumentException("ranges must not be negative");
+        if (!validRange(baseRange) || !validRange(widenPerSecond) || !validRange(maxRange)) {
+            throw new IllegalArgumentException("ranges must be finite and not negative");
         }
+        // The int type already rules out a fractional TTL.
         if (sessionTtl < 1 || playerTtl < 1) {
-            throw new IllegalArgumentException("TTLs must be at least 1 second");
+            throw new IllegalArgumentException("TTLs must be whole numbers of at least 1 second");
         }
         this.client = client;
         this.prefix = prefix;
@@ -217,8 +218,21 @@ return removed
         return new BigDecimal(Double.toString(value)).toPlainString();
     }
 
+    private static boolean validRange(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value) && value >= 0;
+    }
+
     private static double nowSeconds() {
         return System.currentTimeMillis() / 1000.0;
+    }
+
+    /** Resolves an optional time, rejecting NaN and infinity before any Redis call. */
+    private static double resolveNow(Double now) {
+        double value = now == null ? nowSeconds() : now;
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException("now must be a finite number");
+        }
+        return value;
     }
 
     public void join(String playerId, String mode, double skill) {
@@ -237,7 +251,7 @@ return removed
         if (Double.isNaN(skill) || Double.isInfinite(skill)) {
             throw new IllegalArgumentException("skill must be a finite number");
         }
-        double joinedAt = now == null ? nowSeconds() : now;
+        double joinedAt = resolveNow(now);
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("name", name != null ? name : playerId);
         record.put("skill", skill);
@@ -279,7 +293,7 @@ return removed
 
     /** Forms one session if the longest-waiting player can be matched, otherwise returns null. */
     public Match tryMatch(String mode, Double now) {
-        double at = now == null ? nowSeconds() : now;
+        double at = resolveNow(now);
         String sessionId = UUID.randomUUID().toString().replace("-", "");
         List<Object> members = runScript(MATCH_SCRIPT, matchSha, ScriptOutputType.MULTI,
                 new String[] {skillKey(mode), timeKey(mode), playersKey(mode), sessionKey(sessionId)},
