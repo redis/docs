@@ -75,10 +75,13 @@ RDI refuses to start if these constraints aren't met. Remove or raise an existin
 
 ## Prepare the four installations
 
-1. Follow [Prepare both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites)
-   to prepare the Active-Active RDI database, source databases, targets, network access,
-   and synchronized clocks. Both instances in a region need access to that region's source,
-   target, and RDI database endpoint.
+1. Create a new Active-Active RDI database for this deployment. A saved `standby_mode`
+   value in an existing database takes effect at startup and can let region B enter leader
+   election despite the Helm setting. Follow
+   [Prepare both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites)
+   to create the database and prepare the sources, targets, network access, and clocks.
+   Both instances in a region need access to that region's source, target, and RDI database
+   endpoint.
 1. Create a lease resource that survives a regional outage. This example uses a dual-region
    or multi-region [GCS bucket](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#create-the-bucket).
    [Grant access](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#grant-the-operator-access)
@@ -163,10 +166,9 @@ RDI refuses to start if these constraints aren't met. Remove or raise an existin
    redis-di --context "<context>" get-setting standby_mode
    ```
 
-   A runtime `standby_mode` setting overrides the Helm `standbyMode` value. If you reuse an
-   RDI database and find an unintended override, remove it with
-   `redis-di --context "<context>" delete-setting standby_mode`. A value of `<none>` means
-   the Helm setting applies.
+   Expect `<none>` on each installation. This means RDI uses the Helm `standbyMode` value.
+   If you see a saved value, verify that each installation connects to the new RDI database
+   before deploying pipelines.
 1. Check all four instances:
 
    ```bash
@@ -254,6 +256,9 @@ the latest available replication status to assess possible lag.
    infrastructure controls to stop it or block its access to the source, target, and lease
    store before proceeding.
 1. Prepare region B's source for capture, including any promotion or routing changes.
+1. Confirm that region B's target accepts writes. If the target is a
+   [Replica Of destination](/content/operate/rs/databases/import-export/replica-of/_index.md),
+   stop replication into it before you enable region B.
 1. Enable both destination instances.
 
    ```bash
@@ -278,7 +283,11 @@ exchanged.
 If the deadline passes, keep region A stopped, isolated, or in standby while you diagnose
 the handover.
 
-- Check any reachable region A operator logs for continued primary lease renewal.
+- Check any reachable region A operator logs for continued primary lease renewal. If all
+  instances report `follower` and the primary lease expiry time (`expiresAt`) keeps moving
+  forward, check that both operators in the region renewing the primary lease can read and
+  write the secondary object or item. RDI renews the primary lease before it tries to
+  acquire or renew the secondary lease.
 - Inspect the region B operator logs for lease access, credential, or renewal errors.
   Check that the configured primary and secondary lease resources and their permissions match.
 - Check the operators' connections to region B's RDI database. An instance that can't read
@@ -294,8 +303,9 @@ and target synchronization, and secrets, before enabling region A.
 If you can't confirm that the destination has stopped, keep region A stopped, isolated, or
 in standby. Never delete either lease record to force a takeover.
 
-For automatic regional failover, all four instances must participate in leader election,
-and either region's source must be ready for capture without a manual promotion step.
+For automatic regional failover, all four instances must participate in leader election.
+Each region needs a source ready for capture and a target ready to accept writes without
+manual intervention. Use manual failover if either target is a Replica Of destination.
 After verifying both directions, set `standby_mode` to `false` on each instance. Keep the
 source history requirements in
 [Source databases and data after a failover](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#source-databases-and-data-after-a-failover).
