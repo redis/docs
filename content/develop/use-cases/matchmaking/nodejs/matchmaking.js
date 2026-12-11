@@ -120,6 +120,15 @@ return removed
 
 const text = (value) => (Buffer.isBuffer(value) ? value.toString() : String(value));
 
+// Returns `now` as a finite number, or the current time if it is absent.
+function checkedNow(now) {
+  if (now == null) return Date.now() / 1000;
+  if (typeof now !== "number" || !Number.isFinite(now)) {
+    throw new RangeError("now must be a finite number");
+  }
+  return now;
+}
+
 /** Queue players by mode and skill, and allocate them to sessions. */
 class Matchmaker {
   /**
@@ -144,11 +153,15 @@ class Matchmaker {
       playerTtl = 300,
     } = options;
     if (teamSize < 1) throw new RangeError("teamSize must be at least 1");
-    if (Math.min(baseRange, widenPerSecond, maxRange) < 0) {
-      throw new RangeError("ranges must not be negative");
+    for (const value of [baseRange, widenPerSecond, maxRange]) {
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        throw new RangeError("ranges must be finite and not negative");
+      }
     }
-    if (sessionTtl < 1 || playerTtl < 1) {
-      throw new RangeError("TTLs must be at least 1 second");
+    for (const ttl of [sessionTtl, playerTtl]) {
+      if (typeof ttl !== "number" || !Number.isInteger(ttl) || ttl < 1) {
+        throw new RangeError("TTLs must be whole numbers of at least 1 second");
+      }
     }
     this.redis = redis;
     this.prefix = prefix;
@@ -209,7 +222,7 @@ class Matchmaker {
     playerId = String(playerId);
     skill = Number(skill);
     if (!Number.isFinite(skill)) throw new RangeError("skill must be a finite number");
-    now = now == null ? Date.now() / 1000 : Number(now);
+    now = checkedNow(now);
     const record = JSON.stringify({
       name: name != null ? name : playerId,
       skill,
@@ -238,7 +251,7 @@ class Matchmaker {
    * Returns null when no session forms.
    */
   async tryMatch(mode, { now } = {}) {
-    now = now == null ? Date.now() / 1000 : Number(now);
+    now = checkedNow(now);
     const sessionId = crypto.randomUUID().replace(/-/g, "");
     const members = await this._run(
       MATCH_SCRIPT,

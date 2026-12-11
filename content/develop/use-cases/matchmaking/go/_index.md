@@ -68,7 +68,7 @@ mm.QueueSize(ctx, "ranked")
 
 `Join` and `TryMatch` accept an optional `AtUnix(now)` (Unix seconds) so you can test the widening range without waiting. If you leave it out, the helper uses the current time. The helper passes `now` to the script, and the script never reads the server clock.
 
-The settings are the `WithTeamSize`, `WithBaseRange`, `WithWidenPerSecond`, `WithMaxRange`, `WithSessionTTL`, and `WithPlayerTTL` options. The Lua excerpt below uses the script's own variable names.
+The settings are the `WithTeamSize`, `WithBaseRange`, `WithWidenPerSecond`, `WithMaxRange`, `WithSessionTTL`, and `WithPlayerTTL` options. The TTL options must be whole numbers of at least 1 second. The range options must be finite and not negative. `NewMatchmaker` returns an error otherwise. The Lua excerpt below uses the script's own variable names.
 
 ### Data model
 
@@ -142,7 +142,7 @@ It returns `true` only if the player was still waiting. A player who was already
 
 ## Stale entries
 
-A player expires after waiting the number of seconds set with `WithPlayerTTL`. At the start of every call, the claim script removes each player whose join time is older than that, along with their record, so a player who disappeared can't be matched. It does this on a call that returns no match too. It also removes any queue entry that is missing from one of the sorted sets or from the players hash.
+A player expires after waiting the number of seconds set with `WithPlayerTTL`. At the start of every call, the claim script removes each player who has waited that long, along with their record, so a player who disappeared can't be matched. It does this on a call that returns no match too. It also removes a queue entry that it meets and that is missing from one of the sorted sets or from the players hash.
 
 ## Prerequisites
 
@@ -222,7 +222,11 @@ The demo matcher loops over the modes, calls `TryMatch` until it returns `nil`, 
 
 ### Set `WithPlayerTTL` above your longest wait
 
-A player who has waited longer than the `WithPlayerTTL` value is dropped from the queue the next time a matcher runs. Set `WithPlayerTTL` above the longest time you expect a player to wait. Calling `Join` again resets the wait, so it also refreshes a player you want to keep. Nothing removes expired players while no matcher runs.
+A player who has waited the `WithPlayerTTL` number of seconds is dropped from the queue the next time a matcher runs. Set `WithPlayerTTL` above the longest time you expect a player to wait. Calling `Join` again resets the wait, so it also refreshes a player you want to keep. Nothing removes expired players while no matcher runs.
+
+### Queue each player in one mode at a time
+
+The claim script makes sure a queue entry is claimed once. It does not stop your application from queuing the same player ID in two modes, or from calling `Join(...)` again after the player was matched. Either one can put the same player in two sessions, so check that a player is not already queued or in a session before you call `Join(...)`.
 
 ### Watch the cost of a wide range
 
