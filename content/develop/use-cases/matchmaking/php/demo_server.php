@@ -297,7 +297,11 @@ function routeRequest(Matchmaker $mm, string $method, string $path, array $form)
                 return $json(['player_id' => $playerId]);
             case '/bots':
                 $mode = requiredField($form, 'mode');
-                $count = min((int) numberField($form, 'count', 6.0, false), 50);
+                $countText = trim($form['count'] ?? '');
+                if ($countText !== '' && !preg_match('/^[+-]?[0-9]+$/', $countText)) {
+                    throw new InvalidArgumentException("'count' must be a whole number");
+                }
+                $count = min($countText === '' ? 6 : (int) $countText, 50);
                 $low = numberField($form, 'low', 800.0, false);
                 $high = numberField($form, 'high', 2400.0, false);
                 for ($i = 0; $i < $count; $i++) {
@@ -337,10 +341,19 @@ function readRequest($conn): ?array
         return null;
     }
     $length = 0;
+    $badLength = false;
     while (($line = fgets($conn, 8192)) !== false && trim($line) !== '') {
         if (stripos($line, 'content-length:') === 0) {
-            $length = (int) trim(substr($line, 15));
+            $value = trim(substr($line, 15));
+            if (!ctype_digit($value) || strlen($value) > 9) {
+                $badLength = true;
+            } else {
+                $length = (int) $value;
+            }
         }
+    }
+    if ($badLength) {
+        return [$parts[0], '#bad-request', []];
     }
     if ($length > MAX_BODY_BYTES) {
         return [$parts[0], '#too-large', []];
@@ -352,6 +365,10 @@ function readRequest($conn): ?array
             break;
         }
         $body .= $chunk;
+    }
+    if (strlen($body) < $length) {
+        // The client closed the connection or timed out before sending the declared body.
+        return [$parts[0], '#bad-request', []];
     }
     // The first value of a repeated field wins. parse_str() would keep the last.
     $form = [];
@@ -402,7 +419,9 @@ function runWebServer(Matchmaker $mm, array $args, $server, $matcher): void
             $request = readRequest($conn);
             if ($request !== null) {
                 [$method, $path, $form] = $request;
-                if ($path === '#too-large') {
+                if ($path === '#bad-request') {
+                    writeResponse($conn, 400, 'application/json', '{"error":"bad request: incomplete or invalid request body"}');
+                } elseif ($path === '#too-large') {
                     writeResponse($conn, 413, 'text/plain; charset=utf-8', 'Request body too large');
                 } else {
                     writeResponse($conn, ...handleRequest($mm, $method, $path, $form));
