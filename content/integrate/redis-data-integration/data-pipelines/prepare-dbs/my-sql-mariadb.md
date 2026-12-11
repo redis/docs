@@ -134,6 +134,12 @@ You can run the query above again to check that `log-bin` is now `ON`.
 > [Prepare Google Cloud SQL for MySQL for RDI](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/gcp-cloud-sql-mysql.md)
 > for the full setup.
 
+RDI 2.4.0 uses a new parser for MySQL data definition language (DDL) statements.
+If the MySQL collector cannot read a DDL statement it could read before the upgrade,
+set `ddl.parser.type: legacy` under `sources.<source-name>.advanced.source`
+in your pipeline's `config.yaml`. Then redeploy the pipeline.
+See the [RDI 2.4.0 breaking changes](/content/integrate/redis-data-integration/release-notes/rdi-2-4-0.md#breaking-changes).
+
 ## 3. Enable GTIDs
 
 *Global transaction identifiers (GTIDs)* uniquely identify the transactions that occur

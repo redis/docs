@@ -410,8 +410,9 @@ CDC must be enabled at both the database and table level. See
 When an update leaves a `VARCHAR(MAX)`, `NVARCHAR(MAX)`, or `VARBINARY(MAX)` column unchanged,
 SQL Server doesn't record the previous value of the column. The Debezium collector sets the
 `before` field of the column to the value of `unavailable.value.placeholder`, which is
-`__debezium_unavailable_value` by default. The `after` field contains the value that SQL Server
-recorded, including `null`. If a job uses
+`__debezium_unavailable_value` by default. For a `VARBINARY(MAX)` column, the job gets the
+placeholder in base64, which is `X19kZWJleml1bV91bmF2YWlsYWJsZV92YWx1ZQ==` by default. The
+`after` field contains the value that SQL Server recorded, including `null`. If a job uses
 [`row_format: full`](/content/integrate/redis-data-integration/data-pipelines/transform-examples/redis-row-format.md#full)
 and reads `before`, make it handle the placeholder.
 

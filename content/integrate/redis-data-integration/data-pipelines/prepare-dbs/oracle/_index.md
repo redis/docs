@@ -393,10 +393,14 @@ Before you change the schema of a captured table, see
 
 ### Tune LogMiner
 
-While the Debezium collector catches up, it reads `log.mining.log.count.min` redo logs per redo
-thread in each LogMiner iteration, and up to `log.mining.log.count.growth.max` while a
-long-running transaction holds back the mining. Start with the defaults, `2` and `4`, and raise
-them in small steps in the `advanced.source` section of the source if the collector falls behind:
+RDI 2.4.0 and later ignore the `log.mining.batch.size.*` properties, because the Debezium
+collector no longer sizes each LogMiner iteration by a range of SCNs. Remove them from the
+`advanced.source` section of the source, and set the log count properties instead.
+
+While the collector catches up, it reads `log.mining.log.count.min` redo logs per redo thread in
+each LogMiner iteration, and up to `log.mining.log.count.growth.max` while a long-running
+transaction holds back the mining. Start with the defaults, `2` and `4`, and raise them in small
+steps if the collector falls behind:
 
 ```yaml
 sources:
@@ -407,11 +411,31 @@ sources:
         log.mining.log.count.growth.max: 8
 ```
 
-Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. To mine all available
-logs in one pass, set `log.mining.log.count.min` to `0`.
+- `log.mining.log.count.growth.max` limits how many redo logs the collector can add to the mining
+  window when a transaction stays open. After a restart, the collector may read more logs because
+  it needs to read some of them again.
+- Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. If it is equal or
+  lower, the collector logs a warning, doesn't raise the log count, and reads
+  `log.mining.log.count.min` logs in each iteration.
+- To mine all available logs in one pass, set `log.mining.log.count.min` to `0`.
 
-The log count properties require `log.mining.strategy` to be `online_catalog`, which is the
-default.
+These settings work with all LogMiner strategies except `redo_log_catalog`. If you use `hybrid`,
+you can keep it. The RDI default is `online_catalog`.
+
+The collector keeps each open transaction in memory until the transaction commits or rolls back.
+If long-running transactions hold back the mining or use too much memory, set these properties:
+
+- `log.mining.buffer.deferred.transaction.start`: Set it to `true` to keep only the metadata of a
+  transaction until the transaction changes data, so that it doesn't hold back the mining. The
+  default is `false`. The collector fails to start if you set it to `true` and `lob.enabled` is
+  also `true`.
+- `log.mining.buffer.deferred.transaction.retention.ms`: How long the collector keeps the metadata
+  of a transaction that hasn't changed data yet, when `log.mining.buffer.deferred.transaction.start`
+  is `true`. The default is `86400000` (24 hours). `0` keeps it until the transaction commits or
+  rolls back.
+- `log.mining.transaction.retention.ms`: How long the collector keeps a transaction that has
+  changed data. The default, `0`, keeps it until the transaction commits or rolls back. The
+  collector discards a transaction that runs longer, and doesn't capture any of its changes.
 
 ## XStream
 
@@ -1116,9 +1140,11 @@ Before you change the schema of a captured table, see
 ## Change tables after the initial snapshot finishes
 
 With the default `snapshot.locking.mode`, `shared`, the Debezium collector holds a shared lock on
-each captured table until the initial snapshot finishes. Other sessions can still read and write
-the tables, but schema changes on them fail while the snapshot runs. Run schema changes on the
-captured tables after the initial snapshot finishes.
+each captured table until the initial snapshot finishes. Reads and writes can continue. The shared
+lock blocks schema changes that require exclusive table access. On Oracle 23.3 and later, a
+nonblocking change such as `ALTER TABLE ... ADD COLUMN` can still succeed and cause the snapshot
+to fail with `ORA-01466`. Run schema changes on captured tables after the initial snapshot
+finishes.
 
 ## Support for Oracle XMLTYPE columns (optional)
 

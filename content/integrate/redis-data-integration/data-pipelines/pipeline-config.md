@@ -163,8 +163,9 @@ The example configuration contains the following data:
     See the Debezium [Source connectors](https://debezium.io/documentation/reference/stable/connectors/)
     pages for more information about the properties available for each database type.
     The Debezium collector sends a heartbeat every 60 seconds. To change the interval, set
-    `heartbeat.interval.ms`, or set it to `0` to turn heartbeats off. If you set
-    `heartbeat.action.query`, the collector runs the query at the same interval.
+    `heartbeat.interval.ms`, or set it to `0` to turn heartbeats off. If your source
+    supports `heartbeat.action.query`, the collector runs the SQL query each time it sends a
+    heartbeat. MongoDB ignores this setting.
   - `sink`: Properties for writing to Redis streams in the RDI database.
     See the Debezium [Redis stream properties](https://debezium.io/documentation/reference/stable/operations/debezium-server.html#_redis_stream)
     page for the full set of available properties.

@@ -132,6 +132,13 @@ global:
   imagePullSecrets:
     - name: your-secret-name
 
+operator:
+  dataPlane:
+    collector:
+      image:
+        registry: <your-registry>
+        repository: <your-repository>/debezium-server
+
 # ...
 
 # Configuration of the reloader.

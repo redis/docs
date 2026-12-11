@@ -122,9 +122,7 @@ site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
 
 1.  Do the upgrade steps for a Kubernetes installation whose **When** is after the upgrade.
 
-Note that you don't need to
-[deploy](/content/integrate/redis-data-integration/data-pipelines/deploy.md)
-the RDI configuration again after this step.
+If you changed a source configuration, deploy the updated pipeline.
 
 ### Verifying the upgrade
 
@@ -222,9 +220,10 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 | Step | From | When | Applies to |
 | :-- | :-- | :-- | :-- |
 | [Replace the never snapshot mode of MySQL and MariaDB sources](#replace-the-never-snapshot-mode-of-mysql-and-mariadb-sources) | RDI 2.2.x or earlier, with a MySQL or MariaDB source | Before the upgrade | VM and Helm |
+| [Check the SQL Server jobs that read previous values](#check-the-sql-server-jobs-that-read-previous-values) | RDI 2.2.x or earlier, with a SQL Server source | Before the upgrade | VM and Helm |
 | [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
-| [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | After the upgrade | VM and Helm |
+| [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | Before and after the upgrade | VM and Helm |
 | [Replace the Oracle LogMiner batch properties](#replace-the-oracle-logminer-batch-properties) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
@@ -251,6 +250,22 @@ sources:
 ```
 
 See [Choose a snapshot mode](/content/integrate/redis-data-integration/data-pipelines/pipeline-config.md#choose-a-snapshot-mode)
+for more information.
+
+### Check the SQL Server jobs that read previous values
+
+- **From**: RDI 2.2.x or earlier, with a SQL Server source and a job that uses `row_format: full`
+  and reads `before`
+- **When**: Before the upgrade
+- **Applies to**: VM and Helm installations
+
+In RDI 2.4.0 and later, when an update leaves a `VARCHAR(MAX)`, `NVARCHAR(MAX)`, or
+`VARBINARY(MAX)` column unchanged, the Debezium collector sets the `before` field of the column
+to a placeholder, which is `__debezium_unavailable_value` by default. Check each job that reads
+`before` for these columns. Make it handle the placeholder separately from `null`, and deploy the
+configuration.
+
+See [SQL Server](/content/integrate/redis-data-integration/data-pipelines/supported-types.md#sql-server)
 for more information.
 
 ### Label the source and target secrets
@@ -303,8 +318,8 @@ kubectl delete deployment rdi-operator -n rdi --cascade=foreground
 
 ### Update the database.ssl.mode values of MariaDB sources
 
-- **From**: RDI 2.2.x or earlier, with a MariaDB source that sets `database.ssl.mode`
-- **When**: After the upgrade
+- **From**: RDI 2.2.x or earlier, with a MariaDB source
+- **When**: Before and after the upgrade
 - **Applies to**: VM and Helm installations
 
 In RDI 2.4.0 and later, the Debezium collector takes the MariaDB values of `database.ssl.mode`
@@ -322,6 +337,9 @@ right after the upgrade, and deploy the configuration:
 
 `disable` turns off encryption. To keep the connection encrypted, use `trust` or a mode that
 verifies the server certificate.
+
+A MariaDB source that leaves out `database.ssl.mode` now defaults to `disable` instead of
+`preferred`. Before the upgrade, prepare a TLS mode for each such source that needs encryption.
 
 See
 [Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)
