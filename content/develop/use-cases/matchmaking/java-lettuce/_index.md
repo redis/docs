@@ -100,7 +100,7 @@ tx.zadd(timeKey(mode), joinedAt, playerId);
 tx.exec();
 ```
 
-The excerpt leaves out the error handling. If a command fails while the transaction is open, the helper calls `discard()` and rethrows. It also throws if `exec()` reports the transaction as discarded.
+The excerpt leaves out the error handling. If a command fails while the transaction is open, the helper calls `discard()` and rethrows. It also throws if `exec()` reports the transaction as discarded. On any such failure the helper closes the dedicated connection and opens a fresh one for the next `join()`, so no transaction state carries over.
 
 Joining again replaces the earlier entry and resets the player's wait.
 

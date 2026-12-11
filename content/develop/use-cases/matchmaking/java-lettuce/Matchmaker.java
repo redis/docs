@@ -149,7 +149,7 @@ return removed
     // MULTI/EXEC state belongs to a connection, so join() uses its own
     // connection and a lock. Every other command shares the main connection,
     // which is safe to use from many threads.
-    private final StatefulRedisConnection<String, String> txConnection;
+    private StatefulRedisConnection<String, String> txConnection;
     private final ReentrantLock txLock = new ReentrantLock();
     private final String matchSha;
     private final String leaveSha;
@@ -191,7 +191,14 @@ return removed
     }
 
     public void close() {
-        txConnection.close();
+        txLock.lock();
+        try {
+            if (txConnection != null) {
+                txConnection.close();
+            }
+        } finally {
+            txLock.unlock();
+        }
         connection.close();
     }
 
@@ -260,6 +267,9 @@ return removed
 
         txLock.lock();
         try {
+            if (txConnection == null) {
+                txConnection = client.connect();
+            }
             RedisCommands<String, String> tx = txConnection.sync();
             tx.multi();
             try {
@@ -274,8 +284,26 @@ return removed
             if (result.wasDiscarded()) {
                 throw new IllegalStateException("join transaction was discarded");
             }
+        } catch (RuntimeException e) {
+            // The connection may still hold transaction state or queued
+            // commands. Drop it, and open a fresh one on the next join.
+            resetTxConnection();
+            throw e;
         } finally {
             txLock.unlock();
+        }
+    }
+
+    /** Closes the transaction connection. The caller holds txLock. */
+    private void resetTxConnection() {
+        StatefulRedisConnection<String, String> broken = txConnection;
+        txConnection = null;
+        if (broken != null) {
+            try {
+                broken.close();
+            } catch (RuntimeException ignored) {
+                // The connection is already unusable.
+            }
         }
     }
 
@@ -446,7 +474,12 @@ return removed
             }
             String number = text.substring(start, pos);
             if (number.matches("-?\\d+")) {
-                return Long.parseLong(number);
+                try {
+                    return Long.parseLong(number);
+                } catch (NumberFormatException e) {
+                    // An integer literal too large for a long, such as 1e20 written out in full.
+                    return Double.parseDouble(number);
+                }
             }
             return Double.parseDouble(number);
         }
