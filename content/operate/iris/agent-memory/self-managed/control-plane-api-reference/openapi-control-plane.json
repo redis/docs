@@ -588,6 +588,10 @@
                     },
                     "type": {
                         "$ref": "#/components/schemas/CustomFieldType"
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "Whether custom session extraction requires this field on a newly proposed memory.\nDefaults to false for a new field. In a field-list replacement, omission\npreserves the setting for a retained field. Send false to make it optional."
                     }
                 },
                 "required": [
@@ -1014,6 +1018,19 @@
                             "$ref": "#/components/schemas/SystemMemoryField"
                         },
                         "type": "array"
+                    },
+                    "schemaUpdatesEnabled": {
+                        "type": "boolean",
+                        "description": "Whether this deployment accepts saved custom field edits."
+                    },
+                    "requiredFieldsEnabled": {
+                        "type": "boolean",
+                        "description": "Whether this deployment accepts required fields for custom session extraction."
+                    },
+                    "maxCustomMemoryTypes": {
+                        "type": "integer",
+                        "description": "Maximum number of active custom memory types that a store can register.",
+                        "format": "int32"
                     }
                 },
                 "required": [
@@ -2347,19 +2364,24 @@
             "UpdateMemoryTypeRequestContent": {
                 "properties": {
                     "expectedRevision": {
-                        "description": "The revision as last read. Omitted skips the client revision check.",
+                        "description": "The revision as last read. Required when fields is supplied.",
                         "maxLength": 64,
                         "minLength": 1,
                         "type": "string"
                     },
                     "extractionStrategy": {
                         "$ref": "#/components/schemas/CustomExtractionStrategyUpdate"
+                    },
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CustomField"
+                        },
+                        "description": "The complete replacement field list. Use an empty list to remove all fields.\nA field that remains in the list must keep its type. Omitting required\npreserves its setting for a retained field. You can reuse a\nretired field name with any type in a later update. New and re-added\nindexed fields start empty. Existing records keep their prior values,\nwhich may have a different type from the re-added field.\nA partial attribute update uses the current field definition, including\nwhen the update started before the schema changed.\nRemoving a field preserves stored attribute values and its Redis index\nfield. Searches stop matching that field for this memory type."
                     }
                 },
-                "required": [
-                    "extractionStrategy"
-                ],
-                "type": "object"
+                "type": "object",
+                "minProperties": 1
             },
             "UpdateMemoryTypeResponseContent": {
                 "description": "A custom memory type registered on a store: a named category of long-term memory\nwith its structured fields and, optionally, an extraction strategy.",
@@ -2654,6 +2676,26 @@
                             }
                         },
                         "description": "ServiceUnavailableError 503 response"
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
                     }
                 },
                 "tags": [
@@ -4849,7 +4891,7 @@
                 ]
             },
             "patch": {
-                "description": "Change a custom memory type's extraction strategy: its prompt, `enabled`, or both.\nOmitted members are unchanged. The type must already have a strategy.",
+                "description": "Edit the fields or the extraction strategy of a custom memory type.\nSupply fields, extractionStrategy, or both.\nOmitted members are unchanged. Strategy edits require an existing strategy.\nReplacing fields requires expectedRevision (400 if omitted).\nFor strategy-only edits, expectedRevision is optional. A stale revision or\na concurrent registry change returns 412; read the type again before retrying.",
                 "operationId": "UpdateMemoryType",
                 "parameters": [
                     {
@@ -4879,11 +4921,11 @@
                         }
                     },
                     {
-                        "description": "The project. Not supported yet; omit it.",
+                        "description": "Optional Project scope. Omit it on deployments that do not support Projects.",
                         "in": "query",
                         "name": "projectId",
                         "schema": {
-                            "description": "The project. Not supported yet; omit it.",
+                            "description": "Optional Project scope. Omit it on deployments that do not support Projects.",
                             "maxLength": 64,
                             "minLength": 1,
                             "type": "string"
@@ -5000,6 +5042,16 @@
                             }
                         },
                         "description": "ServiceUnavailableError 503 response"
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
                     }
                 },
                 "tags": [

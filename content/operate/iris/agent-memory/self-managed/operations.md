@@ -166,15 +166,13 @@ For agent-key deployments behind a gateway, prevent direct bypass paths unless
 the direct caller also has a valid Redis Agent Memory credential.
 
 The Agent Memory chart inside the suite package includes `networkpolicy.reference.yaml` as a
-reference manifest. It is not templated, because allowed callers are environment-specific. Get it
-from the suite package:
+reference manifest. Download the chart version that matches your release.
 
 ```bash
-helm pull redis-ai/redis-iris --version 1.0.0 --untar
-tar -xzf redis-iris/charts/redis-agent-memory-1.0.0.tgz redis-agent-memory/networkpolicy.reference.yaml
+helm pull redis-ai/redis-iris --version <suite-chart-version> --untar
 ```
 
-Customize the placeholders before applying it:
+Open `redis-iris/charts/redis-agent-memory/networkpolicy.reference.yaml` and customize the placeholders before applying it.
 
 - `<namespace>`, `<identity-service-namespace>`, and `<playbook-namespace>`: the suite's release namespace.
 - `<release-name>`, `<identity-service-release-name>`, and `<playbook-release-name>`: the suite's release name, `iris`.

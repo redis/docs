@@ -237,6 +237,20 @@ Inspect the structured fields. The examples collect dietary requirements for the
 
 If results remain empty, check that the type is enabled and that the owner ID matches the stored records. An empty result does not mean the user has no dietary requirements.
 
+### Change a custom memory type's fields
+
+Use [GetMemoryTypeReferenceData](/content/operate/iris/agent-memory/self-managed/control-plane-api-reference.md#operation/GetMemoryTypeReferenceData) on the Control Plane to check the custom type limit per store (`maxCustomMemoryTypes`) and support for editing saved schemas (`schemaUpdatesEnabled`). The limit counts active types, including types used only for direct writes. The updated limit is ten types per store.
+
+Read the type, then send its current revision as `expectedRevision` with the complete `fields` list in [UpdateMemoryType](/content/operate/iris/agent-memory/self-managed/control-plane-api-reference.md#operation/UpdateMemoryType). Keep the name and type of each field you retain. You can edit field descriptions, add fields, or remove fields by leaving them out of the list. A stale revision returns `412`. Read the type again and reapply your changes.
+
+Removing a field preserves its values on existing records. Remove the field from search filters and new writes. New and re-added fields start with an empty search index for that type.
+
+### Require fields during custom session extraction
+
+If the Control Plane reference reports `requiredFieldsEnabled: true`, set `required: true` on fields that each new extracted memory must include. For example, require a booking's destination if your application can use the memory only when it has a destination. Extraction can skip proposals that lack a required value or provide a value of the wrong type. This rule applies to new proposals from custom session extraction.
+
+New fields are optional by default. When you replace a type's field list, omitting `required` preserves the setting for any field you keep. Set it to `false` to make the field optional again.
+
 ### Unregister a custom memory type
 
 Use the [Control Plane API](/content/operate/iris/agent-memory/self-managed/control-plane-api-reference.md#operation/RemoveMemoryType) to unregister a custom memory type. First disable the type's session extraction strategy and remove any document extractors that use it. A remaining dependency returns `409 Conflict`.
@@ -249,15 +263,15 @@ If your application already has structured trip data, write it directly using th
 
 {{< clients-example set="iris_agent_memory_long_term_memory_custom_types" step="custom-memory-direct" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
-Inspect the response's `errors` array for per-record errors. Run the custom-memory search again to retrieve the record. Direct creation applies [built-in and custom detectors](#direct-write-exclusions) without waiting for background extraction. It does not apply extraction prompts or semantic exclusions. Creating a record whose `memoryId` already exists fails for that record and leaves the stored memory unchanged; use [`PUT`](#update-a-memory) to replace it. Access checks and protection for document-managed records still apply.
+Inspect the response's `errors` array for per-record errors. Run the custom-memory search again to retrieve the record. Direct creation applies the store's [direct-write exclusions](#direct-write-exclusions) without waiting for background extraction. Creating a record whose `memoryId` already exists fails for that record and leaves the stored memory unchanged; use [`PUT`](#update-a-memory) to replace it. Access checks and protection for document-managed records still apply.
 
 See [custom memory types]({{< relref "/operate/iris/agent-memory/create-service#custom-memory-types" >}}) for configuration requirements and limits.
 
 ## Direct-write exclusions
 
-Self-managed Redis Iris 1.0.1 applies exclusions only during extraction.
+In self-managed Redis Iris 1.0.1, deterministic screening applies during extraction and when the `memory.create` input webhook admits a memory. Starting with 1.1, the same detectors also screen direct writes that bypass the webhook.
 
-Enabled built-in and custom detectors check direct creates, replacements, and content updates before embedding or saving. Extraction prompts and semantic exclusions apply only during automatic extraction.
+Enabled built-in and custom detectors check direct creates, replacements, and content updates before embedding or saving.
 
 A detector can redact matched content or reject the affected memory. Bulk creates without an input webhook report rejected records in the response's `errors` array and keep accepted records. With an input webhook, a detector rejection during admission can stop the whole request with HTTP `422`; see [webhook failures](/content/develop/ai/context-engine/agent-memory/ingestion-webhooks.md#handle-failures-and-inspect-status). An update rejected by a detector returns HTTP `400` and leaves the stored record unchanged. An attribute-only field update is also rejected if redaction removes every value from its patch.
 
@@ -266,6 +280,14 @@ Each API write request shares a one-second screening budget across records, fiel
 When detectors are active, API screening also limits attributes to 32 value levels below each attributes root and 100,000 value nodes across the request. Each root, object, array, and scalar counts as one node. Screening checks each record's structure before copying its attributes. Exceeding either limit returns HTTP `400` without saving memory content. Content updates also check the stored attributes, so updating a memory with deeper attributes requires replacing them with a shallower structure. Updates that only move a memory between namespaces skip screening. These limits also apply to API writes of extracted memories; legacy extraction matching is unchanged.
 
 API writes also return HTTP `400` if an enabled custom pattern expands to more than 1,024 compiled RE2 instructions, even for short input. Repeated groups can make a short pattern exceed this limit. Simplify or disable the pattern before retrying. You can still save these patterns in the store configuration, but API writes, including writes of extracted memories, fail while an oversized pattern is enabled.
+
+### Semantic screening on direct writes
+
+When direct-write semantic screening is enabled for the deployment and the store has an active semantic exclusion prompt, the classification model checks text, topics, and attributes after the deterministic detectors run. The model must permit the content before Agent Memory can save it. The classification call can expose sensitive content to the model provider.
+
+For a bulk create without an input webhook, check `errors` for excluded records or failed model checks. Records the model permits can still be saved. Replaying a completed request returns its original result. To retry failed records, submit those records with a new idempotency key. If an input webhook has already reviewed a batch and the model check fails, retry the same request with the same key.
+
+A field update checks the record as it would look after the patch. If a detector would redact a value outside the fields you supplied, the patch returns HTTP `400` and leaves the record unchanged. Supply the affected field if you intend to replace that value. See [Enable semantic screening on direct writes](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-semantic-screening-on-direct-writes) for the self-managed setting.
 
 ## Test semantic exclusions
 
@@ -289,6 +311,6 @@ Search for the safe hotel information. The examples search every 10 seconds unti
 > **What to expect:** A memory similar to `User booked Hotel Sakura in Tokyo` without the fictional confirmation code `DEMO-7QX9`. If the code appears, refine the exclusion prompt and test again.
 
 > [!WARNING]
-> Semantic exclusions are advisory and do not guarantee that sensitive information is excluded. Session content still reaches the extraction model provider. Do not use real sensitive data in this exercise. Direct writes apply built-in and custom detectors, but do not run the semantic exclusion prompt.
+> Semantic exclusions depend on model judgment and do not guarantee that sensitive information is excluded. Session content still reaches the extraction model provider. Do not use real sensitive data in this exercise.
 
 See [sensitive-data exclusions]({{< relref "/operate/iris/agent-memory/create-service#sensitive-data-exclusions" >}}) for configuration details.

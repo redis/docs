@@ -43,10 +43,10 @@ To create a service:
 
 1. In the **Create Agent Memory service** dialog, enter a **Service name**, up to 128 characters.
 
-1. Select a **Database**. The console selects your free database by default. If you don't have one yet, **Free Redis database** creates it for you. You can select another eligible database instead.
+1. Select a **Database**. The console preselects your free database if it meets the service requirements. The list marks ineligible databases **Not compatible**. Choose an eligible database, or use **Free Redis database** to create one if that option is available.
     <!-- TODO: confirm the free database size. The previous docs said 30 MB. -->
 
-1. Review the **Default settings**: 1 day of short-term memory, 365 days of long-term memory, and session summary on.
+1. Review the **Default settings**. The console shows 1 day of short-term memory, 365 days of long-term memory, and **Session summary** on. **Session summary** here refers to automatic summarization within a session.
 
 1. Select **Create** to create the service with these defaults. To change the defaults first, select **Customize settings** instead and continue with [General settings](#general-settings).
 
@@ -55,7 +55,7 @@ After Redis Cloud creates the service, the **Connect to Agent Memory** dialog op
 **Customize settings** opens the **Create Agent Memory service** page, which has these sections:
 
 1. The [General settings](#general-settings) section defines basic properties of your service.
-1. The [Memory configuration](#memory-configuration) section allows you to define the time-to-live (TTL) of your agent's memories, set how often memories are extracted, and control automatic summarization of session memory.
+1. The [Memory configuration](#memory-configuration) section controls memory expiry, how often extraction runs, and how the service summarizes sessions.
 1. The [AI model and credentials](#ai-model-and-credentials) section allows you to use your own model provider key and select the models used by the service.
 1. The [Memory types & extraction](#memory-types-and-extraction) section allows you to define custom memory types with their own extraction strategies.
 1. The [Sensitive-data exclusions](#sensitive-data-exclusions) section allows you to keep sensitive content out of long-term memory.
@@ -74,7 +74,7 @@ The **General settings** section defines basic properties of your service.
 
 ### Memory configuration
 
-The **Memory configuration** section allows you to define the time-to-live (TTL) of your agent's memories, set how often memories are extracted, and control automatic summarization of session memory.
+The **Memory configuration** section lets you set the time-to-live (TTL) for session and long-term memory, set the extraction cadence, and control session summarization.
 
 ![The Memory configuration section.](/images/rc/agent-memory-memory-configuration.png)
 
@@ -83,6 +83,8 @@ The **Memory configuration** section allows you to define the time-to-live (TTL)
 | **Short-term TTL** | Defines the time-to-live (TTL) of your agent's **short-term memory** (also known as **session memory**). You can define this TTL in seconds, minutes, hours, or days, up to 365 days. Default: 24 hours |
 | **Long-term TTL** | Defines the time-to-live (TTL) of your agent's **long-term memory**. You can define this TTL in seconds, minutes, hours, or days, up to 365 days. Default: 365 days |
 | **Extraction cadence** | How often the extraction pipeline runs while a session is active. Leave this blank to use the default of 5 minutes, or set a value between 60 and 600 seconds to override it. |
+
+**Background extraction** and **Built-in extraction** are on by default. To change them, [edit the service after you create it](/content/operate/iris/agent-memory/view-service.md#session-extraction-and-recaps).
 
 #### Automatic summarization
 
@@ -96,6 +98,10 @@ Use the **Automatic summarization** toggle to enable or disable this behavior. I
 | **Keep most recent (messages)** | The number of most recent messages that are always kept in full and never summarized. Default: 10 |
 
 For example, with **Summarize after** set to 20 and **Keep most recent** set to 10, once a session reaches 20 messages, the oldest 10 messages are summarized automatically and the 10 most recent are kept in full.
+
+#### Store session summaries in long-term memory
+
+Under **Long-term memory**, turn on **Store session summaries in long-term memory** to keep a searchable recap that updates as extraction processes the session. This setting is off by default and works independently of **Automatic summarization**. For example, an agent can search long-term memory for a recap of a previous conversation about a booking. See [Store searchable session recaps](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#store-searchable-session-recaps).
 
 ### AI model and credentials {#ai-model-and-credentials}
 
@@ -156,11 +162,11 @@ The **Sensitive-data exclusions** section lets you define information that shoul
 - [Custom detectors](#custom-detectors) match patterns you write yourself, such as internal reference numbers.
 - [Semantic exclusions](#semantic-exclusions) describe what to exclude in plain language, catching concepts that a pattern cannot.
 
-Detector matches are applied deterministically. Semantic exclusions only steer the extraction model, so they are advisory.
+Detectors match patterns deterministically. Semantic exclusions use model judgment.
 
 ![The Sensitive-data exclusions section.](/images/rc/agent-memory-sensitive-data-exclusions.png)
 
-Built-in and custom detectors apply during automatic extraction and to direct creates and content updates through the API or an SDK. Semantic exclusions apply only during automatic extraction. Session memory is unaffected: events and their summaries are kept as sent. See [direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions) for rejection responses and screening limits.
+Built-in and custom detectors apply during automatic extraction and to direct creates and content updates through the API or an SDK. The semantic prompt guides automatic extraction and also applies during [direct-write semantic screening](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#semantic-screening-on-direct-writes) when that check is active. These settings control what reaches long-term memory. See [Direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions) for rejection responses and screening limits.
 
 #### Built-in detectors
 
@@ -208,7 +214,7 @@ Semantic exclusions let you describe, in plain language, what should not be kept
 
 | Setting name          |Description|
 |:----------------------|:----------|
-| **Semantic exclusions** | Whether semantic exclusions are applied when memories are extracted. Disabled by default. |
+| **Semantic exclusions** | Whether to use a semantic exclusion prompt. Disabled by default. |
 | **Exclusion prompt** | A plain-language description, up to 2,000 characters, of what should never be kept in long-term memory. Required when semantic exclusions are enabled. |
 
 For example, a prompt might tell the pipeline never to keep passwords, access tokens, recovery codes, payment card information, or booking confirmation codes, and to keep only a general memory when a conversation includes them.
@@ -216,7 +222,7 @@ For example, a prompt might tell the pipeline never to keep passwords, access to
 Where useful context remains, the extraction model prefers a generalized memory that omits the excluded details rather than dropping the memory entirely. For example, "The user's card ending 4242 was declined" can become "The user had a payment failure".
 
 > [!WARNING]
-> Semantic exclusions are **advisory**. They steer the extraction model, but they do not guarantee that sensitive content is excluded, and sensitive session content still reaches the extraction model provider. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
+> Semantic exclusions depend on model judgment and do not guarantee exclusion. Content can still reach the extraction or classification model provider. Do not rely on semantic exclusions as your only control for regulated or highly sensitive data.
 
 ### Create service
 

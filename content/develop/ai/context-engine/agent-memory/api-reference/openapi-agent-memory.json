@@ -6794,6 +6794,1144 @@
                     "Namespaces"
                 ]
             }
+        },
+        "/iris/data/v1/agent-memory/stores/{storeId}/sessions/{sessionId}/events/bulk-delete": {
+            "post": {
+                "description": "Deletes session events matching the given filter. All filter conditions must match (AND).",
+                "operationId": "DeleteSessionEvents",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeleteSessionEventsRequestContent"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "DeleteSessionEvents 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DeleteSessionEventsResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            }
+        },
+        "/iris/data/v1/agent-memory/stores/{storeId}/sessions/{sessionId}/import": {
+            "get": {
+                "description": "Returns the stored outcome of a session's transcript import while it is retained.",
+                "operationId": "GetSessionImport",
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "GetSessionImport 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetSessionImportResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            },
+            "post": {
+                "description": "Imports one complete, ordered transcript into a session in a single write. Every event is validated before anything is stored; an invalid or oversized transcript writes nothing.\n\nReuse the same idempotencyKey and request after a lost response to receive the same outcome, or the current outcome once a longer transcript has extended that import. If the session already holds a prefix of the transcript whose sourceEventId values and payloads match, only the missing suffix is appended. A transcript that only adds events after a stored import's transcript extends it, once that import's extraction has finished. Identity is never inferred from text or timestamps.\n\nThe first event's actorId becomes the session owner. Each event keeps its own actorId, role, content, metadata, and createdAt (event time); systemTimestamp records ingestion time.\n",
+                "operationId": "ImportSession",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImportSessionRequestContent"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID. The session is created when it does not exist.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID. The session is created when it does not exist."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "ImportSession 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImportSessionResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "SessionImportConflictError 409 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionImportConflictErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "IngestionHookStoppedError 422 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IngestionHookStoppedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "IngestionHookRetryError 503 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IngestionHookRetryErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            }
+        },
+        "/iris/data/v1/agent-memory/stores/{storeId}/sessions/{sessionId}/import/retry": {
+            "post": {
+                "description": "Resubmits extraction for every strategy of the session's import that is FAILED, PARTIAL, or PENDING. Extraction resumes after the last processed event; the transcript is not resent. Returns 503 when the job queue does not accept a strategy's retry; sending the retry again is safe.",
+                "operationId": "RetrySessionImportExtraction",
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "RetrySessionImportExtraction 202 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RetrySessionImportExtractionResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "ServiceUnavailableError 503 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            }
+        },
+        "/iris/data/v1/agent-memory/stores/{storeId}/sessions/{sessionId}/properties/{propertyId}": {
+            "get": {
+                "description": "Returns a single property value from a session by property name.",
+                "operationId": "GetSessionProperty",
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "propertyId",
+                        "in": "path",
+                        "description": "The property name.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[a-zA-Z0-9_-]+$",
+                            "description": "The property name."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "GetSessionProperty 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetSessionPropertyResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            },
+            "put": {
+                "description": "Sets a property value on a session. Creates the property if it does not exist, or replaces it if it does.",
+                "operationId": "PutSessionProperty",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PutSessionPropertyInputPayload"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "propertyId",
+                        "in": "path",
+                        "description": "The property name.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[a-zA-Z0-9_-]+$",
+                            "description": "The property name."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PutSessionProperty 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PutSessionPropertyResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            }
+        },
+        "/iris/data/v1/agent-memory/stores/{storeId}/sessions/{sessionId}/summary": {
+            "put": {
+                "description": "Sets or replaces the session summary. This endpoint is not intended for direct use by end-users in the general case; the service maintains summaries automatically as part of its background summarization workflow.",
+                "operationId": "SetSessionSummary",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetSessionSummaryRequestContent"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "parameters": [
+                    {
+                        "name": "storeId",
+                        "in": "path",
+                        "description": "The store instance ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 35,
+                            "minLength": 35,
+                            "pattern": "^st_[0-9a-f]{32}$",
+                            "description": "The store instance ID."
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "description": "The session ID.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "description": "The session ID."
+                        },
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "SetSessionSummary 204 response"
+                    },
+                    "400": {
+                        "description": "BadRequestError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "AuthenticationError 401 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "ForbiddenError 403 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFoundError 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "TimeoutError 408 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimeoutErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLargeError 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "423": {
+                        "description": "ResourceSuspendedError 423 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceSuspendedErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "424": {
+                        "description": "FailedDependencyError 424 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "TooManyRequestsError 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyRequestsErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "UnexpectedError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Session Memory"
+                ]
+            }
         }
     },
     "components": {
@@ -6840,6 +7978,13 @@
                     },
                     "metadata": {
                         "description": "Optional metadata as any valid JSON value, with at most 120 nested objects or arrays. Excessive nesting returns HTTP 400 without writing the event."
+                    },
+                    "sourceEventId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "description": "Optional stable ID of this event in the source system, such as a transcript turn ID. Stored and returned unchanged. A later transcript import uses it to verify that stored turns form a prefix of the imported transcript; matching text or timestamps never establish identity."
                     }
                 },
                 "required": [
@@ -7674,6 +8819,43 @@
                     }
                 }
             },
+            "DeleteSessionEventsRequestContent": {
+                "type": "object",
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/SessionEventFilter"
+                    }
+                },
+                "required": [
+                    "filter"
+                ]
+            },
+            "DeleteSessionEventsResponseContent": {
+                "type": "object",
+                "properties": {
+                    "deleted": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 36,
+                            "minLength": 36,
+                            "pattern": "^evt_[0-9a-f]{32}$",
+                            "description": "Server-generated event identifier: evt_ followed by 32 lowercase hex characters."
+                        },
+                        "description": "IDs of deleted events. Empty when no events match, including retries."
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BulkOperationError"
+                        },
+                        "description": "Per-event errors. Filtered session deletion is atomic; failures return a top-level error."
+                    }
+                },
+                "required": [
+                    "deleted"
+                ]
+            },
             "DeleteSummaryViewResponseContent": {
                 "type": "object",
                 "properties": {
@@ -7691,6 +8873,15 @@
                 "required": [
                     "state",
                     "viewId"
+                ]
+            },
+            "DocumentCompletionDeliveryState": {
+                "type": "string",
+                "enum": [
+                    "PENDING",
+                    "DELIVERED",
+                    "FAILED",
+                    "CANCELLED"
                 ]
             },
             "DocumentIngestionCleanupState": {
@@ -7778,6 +8969,15 @@
                     "deletedAt": {
                         "type": "number",
                         "format": "double"
+                    },
+                    "completionDelivery": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/DocumentCompletionDeliveryState"
+                            }
+                        ],
+                        "description": "Redis Cloud only. Delivery of the store's completion notification. Processing reports the ingestion result independently.",
+                        "x-deployment": "cloud"
                     }
                 },
                 "required": [
@@ -7811,6 +9011,22 @@
                 "required": [
                     "documentId",
                     "revision"
+                ]
+            },
+            "EventIdPositionFilter": {
+                "type": "object",
+                "description": "Positional filter on event ID. Uses array position to determine ordering.",
+                "properties": {
+                    "before": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "minLength": 36,
+                        "pattern": "^evt_[0-9a-f]{32}$",
+                        "description": "Delete all events before this event in the session (exclusive \u2014 the event itself is kept as a positional marker). The value must be a valid 32-character alphanumeric event ID."
+                    }
+                },
+                "required": [
+                    "before"
                 ]
             },
             "EvidenceProducer": {
@@ -8130,6 +9346,17 @@
                     "event"
                 ]
             },
+            "GetSessionImportResponseContent": {
+                "type": "object",
+                "properties": {
+                    "sessionImport": {
+                        "$ref": "#/components/schemas/SessionImport"
+                    }
+                },
+                "required": [
+                    "sessionImport"
+                ]
+            },
             "GetSessionMemoryResponseContent": {
                 "type": "object",
                 "description": "Session memory state for a session.",
@@ -8180,6 +9407,26 @@
                     "events",
                     "ownerId",
                     "sessionId"
+                ]
+            },
+            "GetSessionPropertyResponseContent": {
+                "type": "object",
+                "description": "Response containing a single session property.",
+                "properties": {
+                    "propertyId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[a-zA-Z0-9_-]+$",
+                        "description": "The property name."
+                    },
+                    "value": {
+                        "description": "The property value as any valid JSON."
+                    }
+                },
+                "required": [
+                    "propertyId",
+                    "value"
                 ]
             },
             "GetSummaryViewResponseContent": {
@@ -8373,6 +9620,54 @@
                 "additionalProperties": {
                     "type": "string"
                 }
+            },
+            "ImportSessionRequestContent": {
+                "type": "object",
+                "properties": {
+                    "idempotencyKey": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "pattern": "^[ -~]+$",
+                        "description": "Required retry key. Reuse it only with an identical request; a different request with the same key returns 409."
+                    },
+                    "namespaceId": {
+                        "type": "string",
+                        "maxLength": 35,
+                        "minLength": 35,
+                        "pattern": "^ns_[0-9a-f]{32}$",
+                        "description": "Existing namespace for a new session. An existing session keeps its placement."
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SessionImportEvent"
+                        },
+                        "maxItems": 1000,
+                        "minItems": 1,
+                        "description": "The transcript, in order: 1 to 1,000 events, and at most 8 MiB of encoded request body."
+                    }
+                },
+                "required": [
+                    "events",
+                    "idempotencyKey"
+                ]
+            },
+            "ImportSessionResponseContent": {
+                "type": "object",
+                "properties": {
+                    "sessionImport": {
+                        "$ref": "#/components/schemas/SessionImport"
+                    },
+                    "replayed": {
+                        "type": "boolean",
+                        "description": "True when this request wrote nothing because the same import was already stored."
+                    }
+                },
+                "required": [
+                    "replayed",
+                    "sessionImport"
+                ]
             },
             "IngestionHookRetryErrorResponseContent": {
                 "type": "object",
@@ -9488,6 +10783,29 @@
                     "policy"
                 ]
             },
+            "PutSessionPropertyInputPayload": {
+                "description": "The property value as any valid JSON, with at most 120 nested objects or arrays. Excessive nesting returns HTTP 400 without changing the property."
+            },
+            "PutSessionPropertyResponseContent": {
+                "type": "object",
+                "description": "Response confirming the property was set.",
+                "properties": {
+                    "propertyId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[a-zA-Z0-9_-]+$",
+                        "description": "The property name."
+                    },
+                    "value": {
+                        "description": "The property value as any valid JSON."
+                    }
+                },
+                "required": [
+                    "propertyId",
+                    "value"
+                ]
+            },
             "RefreshSummaryViewRequestContent": {
                 "type": "object",
                 "properties": {
@@ -9527,7 +10845,7 @@
             },
             "RegexSpec": {
                 "type": "object",
-                "description": "A regular expression to match against.\n\nEvaluated by RE2, which runs in linear time — so an expensive pattern is not a\ndenial-of-service risk, but lookaround and backreferences are unavailable.\nRejected on write if it does not compile, or if it can match without consuming\ntext: such a pattern matches at every position, so it would exclude every memory\nthe store writes.",
+                "description": "A regular expression to match against.\n\nEvaluated by RE2, which runs in linear time \u2014 so an expensive pattern is not a\ndenial-of-service risk, but lookaround and backreferences are unavailable.\nRejected on write if it does not compile, or if it can match without consuming\ntext: such a pattern matches at every position, so it would exclude every memory\nthe store writes.",
                 "properties": {
                     "pattern": {
                         "type": "string",
@@ -9779,6 +11097,19 @@
                     },
                     "metadata": {
                         "description": "Optional metadata as any valid JSON value."
+                    },
+                    "sourceEventId": {
+                        "type": "string",
+                        "description": "The caller-supplied source event ID, when one was provided."
+                    },
+                    "importId": {
+                        "type": "string",
+                        "description": "The import that added this event, when it was added by ImportSession."
+                    },
+                    "importPosition": {
+                        "type": "integer",
+                        "description": "This event's position, from 0, among the events its import appended. Deleting an event does not change the others.",
+                        "format": "int32"
                     }
                 },
                 "required": [
@@ -9789,6 +11120,18 @@
                     "role",
                     "sessionId",
                     "systemTimestamp"
+                ]
+            },
+            "SessionEventFilter": {
+                "type": "object",
+                "description": "Filter conditions for session events.",
+                "properties": {
+                    "eventId": {
+                        "$ref": "#/components/schemas/EventIdPositionFilter"
+                    }
+                },
+                "required": [
+                    "eventId"
                 ]
             },
             "SessionIdFilter": {
@@ -9832,6 +11175,240 @@
                         "description": "Matches all of the given values."
                     }
                 }
+            },
+            "SessionImport": {
+                "type": "object",
+                "description": "The outcome of a transcript import. The commit and extraction are reported separately.",
+                "properties": {
+                    "sessionId": {
+                        "type": "string"
+                    },
+                    "importId": {
+                        "type": "string",
+                        "description": "Server-generated import ID."
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "namespaceId": {
+                        "type": "string"
+                    },
+                    "eventCount": {
+                        "type": "integer",
+                        "description": "Number of events in the imported transcript.",
+                        "format": "int32"
+                    },
+                    "reusedEventCount": {
+                        "type": "integer",
+                        "description": "Leading events that were already stored and were reused.",
+                        "format": "int32"
+                    },
+                    "appendedEventCount": {
+                        "type": "integer",
+                        "description": "Events this import appended.",
+                        "format": "int32"
+                    },
+                    "commitStatus": {
+                        "$ref": "#/components/schemas/SessionImportCommitStatus"
+                    },
+                    "committedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "description": "When this outcome stops being retained: 7 days after its last change, and never after the session expires.",
+                        "format": "date-time"
+                    },
+                    "extraction": {
+                        "$ref": "#/components/schemas/SessionImportExtraction"
+                    }
+                },
+                "required": [
+                    "appendedEventCount",
+                    "commitStatus",
+                    "committedAt",
+                    "eventCount",
+                    "expiresAt",
+                    "extraction",
+                    "importId",
+                    "ownerId",
+                    "reusedEventCount",
+                    "sessionId"
+                ]
+            },
+            "SessionImportCommitStatus": {
+                "type": "string",
+                "enum": [
+                    "COMMITTED"
+                ]
+            },
+            "SessionImportConflictErrorResponseContent": {
+                "type": "object",
+                "description": "The import conflicts with the key's earlier request or with the stored session. Stored turns are unchanged.",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "A short, human-readable summary of the problem\n                                      type.  It SHOULD NOT change from occurrence to occurrence of the\n                                      problem, except for purposes of localization (e.g., using\n                                      proactive content negotiation; see [RFC7231], Section 3.4)."
+                    },
+                    "status": {
+                        "type": "integer",
+                        "default": 409,
+                        "description": "The HTTP status code ([RFC7231], Section 6) generated by the origin server for this occurrence of the problem.",
+                        "format": "int32"
+                    },
+                    "detail": {
+                        "type": "string",
+                        "description": "A human-readable explanation specific to this occurrence of the problem."
+                    },
+                    "instance": {
+                        "type": "string",
+                        "description": "A URI reference that identifies the specific occurrence of the problem.  It may or may not yield further information if dereferenced."
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/SessionImportConflictErrorType"
+                    },
+                    "reason": {
+                        "$ref": "#/components/schemas/SessionImportConflictReason"
+                    }
+                },
+                "required": [
+                    "reason",
+                    "status",
+                    "title",
+                    "type"
+                ],
+                "externalDocs": {
+                    "description": "RFC 9457",
+                    "url": "https://www.rfc-editor.org/rfc/rfc9457.html"
+                }
+            },
+            "SessionImportConflictErrorType": {
+                "type": "string",
+                "enum": [
+                    "/errors/session-import-conflict"
+                ]
+            },
+            "SessionImportConflictReason": {
+                "type": "string",
+                "enum": [
+                    "IDEMPOTENCY_MISMATCH",
+                    "TRANSCRIPT_CHANGED",
+                    "PREFIX_MISMATCH",
+                    "UNVERIFIABLE_SESSION",
+                    "EXTRACTION_UNFINISHED"
+                ]
+            },
+            "SessionImportEvent": {
+                "type": "object",
+                "description": "One transcript event. Field rules match AddSessionEvent; sourceEventId is required and unique within the request.",
+                "properties": {
+                    "sourceEventId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "description": "Stable ID of this event in the source system."
+                    },
+                    "actorId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^(?:[\\w+=@-][\\w+=.@-]*|\\.[\\w+=@-][\\w+=.@-]*|\\.\\.[\\w+=.@-]+)$",
+                        "description": "Actor identifier for this event."
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/MessageRole"
+                    },
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Content"
+                        },
+                        "description": "The message content as an array of typed content parts."
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "description": "When the event happened (UTC).",
+                        "format": "date-time"
+                    },
+                    "metadata": {
+                        "description": "Optional metadata as any valid JSON value, with at most 120 nested objects or arrays."
+                    }
+                },
+                "required": [
+                    "actorId",
+                    "content",
+                    "createdAt",
+                    "role",
+                    "sourceEventId"
+                ]
+            },
+            "SessionImportExtraction": {
+                "type": "object",
+                "description": "Long-term memory extraction of the appended events. The status is the least complete strategy status.",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/SessionImportExtractionStatus"
+                    },
+                    "strategies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SessionImportStrategy"
+                        }
+                    }
+                },
+                "required": [
+                    "status",
+                    "strategies"
+                ]
+            },
+            "SessionImportExtractionStatus": {
+                "type": "string",
+                "description": "SKIPPED means extraction was disabled when the transcript was committed.",
+                "enum": [
+                    "PENDING",
+                    "RUNNING",
+                    "SUCCEEDED",
+                    "PARTIAL",
+                    "FAILED",
+                    "SKIPPED"
+                ]
+            },
+            "SessionImportStrategy": {
+                "type": "object",
+                "properties": {
+                    "strategy": {
+                        "type": "string",
+                        "description": "instruct, or custom:<memory type> for a custom memory type."
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SessionImportExtractionStatus"
+                    },
+                    "processedEventCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalEventCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "lastError": {
+                        "type": "string",
+                        "description": "A safe description of the last failure."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "processedEventCount",
+                    "status",
+                    "strategy",
+                    "totalEventCount",
+                    "updatedAt"
+                ]
             },
             "SessionListItem": {
                 "type": "object",
@@ -9991,6 +11568,35 @@
                     "summarizedUpToEventId",
                     "text",
                     "updatedAt"
+                ]
+            },
+            "SetSessionSummaryRequestContent": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "description": "The summary text content. Maximum size: 32 KB."
+                    },
+                    "summarizedUpToEventId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "minLength": 36,
+                        "pattern": "^evt_[0-9a-f]{32}$",
+                        "description": "Boundary event ID. This event and all events before it (by array position) are considered summarized and will not be returned by the Get Session Memory API. Instead, the summary text plus any events strictly after this boundary are returned. Events at or before this boundary are subject to automatic cleanup."
+                    },
+                    "metadata": {
+                        "description": "Optional metadata as any valid JSON value (e.g., model name, token count)."
+                    },
+                    "summarizedEvents": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Cumulative number of session events folded into this summary. Set by the background summarization workflow; when omitted, the server preserves the previously stored value. Always positive.",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "summarizedUpToEventId",
+                    "text"
                 ]
             },
             "StoreHealthFeature": {
@@ -11237,6 +12843,17 @@
                     "memoryId",
                     "text",
                     "updatedAt"
+                ]
+            },
+            "RetrySessionImportExtractionResponseContent": {
+                "type": "object",
+                "properties": {
+                    "sessionImport": {
+                        "$ref": "#/components/schemas/SessionImport"
+                    }
+                },
+                "required": [
+                    "sessionImport"
                 ]
             },
             "SearchNamespacesRequestContent": {

@@ -13,7 +13,7 @@ weight: 15
 
 Ingestion webhooks let your application accept, reject, or transform content before Redis Agent Memory saves it. A callback returns a decision; successful HTTP delivery alone does not approve a write.
 
-Ingestion webhooks require a self-managed deployment with the Redis background-job backend. Hooks are off by default.
+In Redis Cloud, ingestion webhooks require an account enrolled for the feature and an approved public HTTPS receiver on port 443. In self-managed deployments, enable webhooks and the Redis background-job backend. Each store has its own policy.
 
 ## Choose what to review
 
@@ -49,11 +49,21 @@ Configuration, reads, searches, automatic expiration, and store teardown are out
 
 ## Prepare the deployment
 
-Ask your operator to [enable ingestion webhooks](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-ingestion-webhooks) and configure the signing-secret backend.
+For Redis Cloud, arrange access and receiver approval before setting a policy. For self-managed deployments, ask your operator to [enable ingestion webhooks](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-ingestion-webhooks) and configure the signing-secret backend.
 
 ## Configure a store policy
 
-Your operator must [configure a store policy](/content/operate/iris/agent-memory/self-managed/api-examples.md#configure-a-webhook-policy), then provide the receiver with its signing keys and key IDs through a secret store. The receiver example reads them from `HOOK_KEYS_JSON`. Enable delivery after the receiver is ready.
+In Redis Cloud, a store administrator reads and replaces the policy with `GET` and `PUT` on the Control Plane path `/iris/v1/agent-memory/stores/{storeId}/ingestion-hooks`. Send the current `revision` as `expectedRevision`. Include every endpoint you want to keep because the request replaces the policy. To pause delivery and keep its configuration, send `enabled: false` and retain the endpoint settings.
+
+For a self-managed store, follow [Configure a webhook policy](/content/operate/iris/agent-memory/self-managed/api-examples.md#configure-a-webhook-policy).
+
+Give the receiver its signing keys and the returned key IDs through a secret store. The receiver example reads them from `HOOK_KEYS_JSON`. Enable delivery after the receiver is ready.
+
+### Receive MemoryETL completion notifications
+
+For an enrolled Cloud store, set `afterCompletion` with the approved receiver URL and a signing key. The service sends a signed `document.complete` event when a document submitted under that subscription reaches a terminal state. The event includes the ingestion ID, processing status, and record counts.
+
+Verify the signature and deduplicate on `eventId`. Return HTTP `2xx` to acknowledge the notification. The service may retry delivery with the same event ID. The document's status reports `completionDelivery` separately from `processing`. Changing the receiver URL, removing the completion endpoint, or disabling the policy cancels pending notifications for that subscription.
 
 ## Verify callbacks and return decisions
 

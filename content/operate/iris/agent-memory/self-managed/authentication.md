@@ -150,6 +150,14 @@ Operation mapping:
 
 For a federated service subject that needs to read across owners, grant `read_all_owners` explicitly for the target store. This grant is read-only. Agent keys use their store grants and the store's ownership rules.
 
+### Restrict an agent key to namespaces
+
+In the Identity Service API, add `constraints` to a store grant for `read` or `write`. Set `schema` to `memory-namespaces-v1`. Use `namespaces` for exact namespace IDs and `roots` for root namespace IDs and their descendants. Each list accepts up to 100 IDs. Include `""` in `namespaces` to include records without a namespace.
+
+Use a scoped key to search or write long-term memories or to work with a session whose ID you know. Importing a transcript into a new session requires write access to its destination. Session listing, namespace administration, Summary Views, and document operations require a whole-store grant. Hybrid search requires a scope that excludes records without a namespace. The service checks the namespace scope in addition to any ownership rules. When you grant access to a root, a newly created child namespace also falls within that scope.
+
+When you change a key's grants through Identity Service, read the key with `GET /v1/api-keys/{keyId}` and pass the returned `ETag` in the `If-Match` header on `PATCH`. This also protects a key revocation with `DELETE`. If the key changed since your read, the request returns `412` and leaves the key unchanged.
+
 ### Authenticate with an Iris access token
 
 Requires self-managed Redis Iris 1.1 or later.
