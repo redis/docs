@@ -2,11 +2,13 @@
 Redis matchmaking helper.
 
 Players wait in two sorted sets per game mode: one scored by skill and one
-scored by join time. A Lua script claims a whole group in one atomic step: it
-takes the longest-waiting player (the anchor), finds team_size - 1 other
-waiting players whose skill is within the anchor's acceptable range, removes
-them from the queue, and creates the session hash before any other client can
-see the queue again.
+scored by join time. A hash per mode holds each waiting player's details. A Lua
+script claims a whole group in one atomic step: it takes the longest-waiting
+player (the anchor), finds team_size - 1 other waiting players whose skill is
+within the anchor's acceptable range, removes them from the queue, and creates
+the session hash before any other client can see the queue again. Every key
+the scripts touch is passed in KEYS, so they are safe on Redis Cluster when the
+keys share a hash slot.
 """
 
 from __future__ import annotations
@@ -19,14 +21,15 @@ from typing import Optional
 
 import redis
 
-# KEYS[1] skill sorted set, KEYS[2] join-time sorted set, KEYS[3] session hash
+# KEYS[1] skill sorted set, KEYS[2] join-time sorted set, KEYS[3] players hash,
+# KEYS[4] session hash
 # ARGV: now, team_size, base_range, widen_per_second, max_range, session_ttl,
-#       player key prefix (ends with "<mode>:"), mode, session id
+#       player_ttl, mode, session id
 #
 # The script never reads the server clock. The caller passes `now`, so the
 # result is deterministic and the effects replicate safely.
 MATCH_SCRIPT = """
-local skill_key, time_key, session_key = KEYS[1], KEYS[2], KEYS[3]
+local skill_key, time_key, players_key, session_key = KEYS[1], KEYS[2], KEYS[3], KEYS[4]
 local now_str = ARGV[1]
 local now = tonumber(now_str)
 local team_size = tonumber(ARGV[2])
@@ -34,24 +37,31 @@ local base_range = tonumber(ARGV[3])
 local widen = tonumber(ARGV[4])
 local max_range = tonumber(ARGV[5])
 local session_ttl = tonumber(ARGV[6])
-local player_prefix = ARGV[7]
+local player_ttl = tonumber(ARGV[7])
 local mode = ARGV[8]
 local session_id = ARGV[9]
 
 local function drop(id)
   redis.call('ZREM', skill_key, id)
   redis.call('ZREM', time_key, id)
+  redis.call('HDEL', players_key, id)
 end
 
--- A queue entry is live only if its player hash still exists and it is in
--- both sorted sets. Anything else is a stale entry: remove it.
+-- A player who has waited longer than player_ttl has expired: remove them.
+local cutoff = string.format('%.17g', now - player_ttl)
+for _, id in ipairs(redis.call('ZRANGEBYSCORE', time_key, '-inf', cutoff)) do
+  drop(id)
+end
+
+-- A queue entry is live only if its player record exists and it is in both
+-- sorted sets. Anything else is a stale entry: remove it.
 local anchor, joined, anchor_skill
 while true do
   local head = redis.call('ZRANGE', time_key, 0, 0, 'WITHSCORES')
   if #head == 0 then return false end
   local id = head[1]
   local skill = redis.call('ZSCORE', skill_key, id)
-  if skill and redis.call('EXISTS', player_prefix .. id) == 1 then
+  if skill and redis.call('HEXISTS', players_key, id) == 1 then
     anchor, joined, anchor_skill = id, tonumber(head[2]), tonumber(skill)
     break
   end
@@ -71,7 +81,7 @@ if team_size > 1 then
   for _, id in ipairs(redis.call('ZRANGEBYSCORE', skill_key, lo, hi)) do
     if id ~= anchor then
       local t = redis.call('ZSCORE', time_key, id)
-      if t == false or redis.call('EXISTS', player_prefix .. id) == 0 then
+      if t == false or redis.call('HEXISTS', players_key, id) == 0 then
         drop(id)
       else
         pool[#pool + 1] = { id = id, t = tonumber(t) }
@@ -87,25 +97,28 @@ if team_size > 1 then
   for i = 1, team_size - 1 do members[#members + 1] = pool[i].id end
 end
 
+local names = {}
 for _, id in ipairs(members) do
+  local record = cjson.decode(redis.call('HGET', players_key, id))
+  names[#names + 1] = record.name or id
   drop(id)
-  redis.call('HSET', player_prefix .. id, 'session_id', session_id)
 end
 redis.call('HSET', session_key,
   'session_id', session_id,
   'mode', mode,
   'created_at', now_str,
-  'players', cjson.encode(members))
+  'players', cjson.encode(members),
+  'names', cjson.encode(names))
 redis.call('EXPIRE', session_key, session_ttl)
 return members
 """
 
-# KEYS[1] skill sorted set, KEYS[2] join-time sorted set, KEYS[3] player hash
+# KEYS[1] skill sorted set, KEYS[2] join-time sorted set, KEYS[3] players hash
 # ARGV[1] player id
 LEAVE_SCRIPT = """
 local removed = redis.call('ZREM', KEYS[1], ARGV[1])
 redis.call('ZREM', KEYS[2], ARGV[1])
-if removed == 1 then redis.call('DEL', KEYS[3]) end
+if removed == 1 then redis.call('HDEL', KEYS[3], ARGV[1]) end
 return removed
 """
 
@@ -154,11 +167,8 @@ class Matchmaker:
     def _time_key(self, mode: str) -> str:
         return f"{self.prefix}:queue:{mode}:time"
 
-    def _player_prefix(self, mode: str) -> str:
-        return f"{self.prefix}:player:{mode}:"
-
-    def _player_key(self, mode: str, player_id: str) -> str:
-        return f"{self._player_prefix(mode)}{player_id}"
+    def _players_key(self, mode: str) -> str:
+        return f"{self.prefix}:players:{mode}"
 
     def _session_key(self, session_id: str) -> str:
         return f"{self.prefix}:session:{session_id}"
@@ -178,17 +188,13 @@ class Matchmaker:
         if not math.isfinite(skill):
             raise ValueError("skill must be a finite number")
         now = time.time() if now is None else float(now)
-        player_key = self._player_key(mode, player_id)
-        pipe = self.redis.pipeline(transaction=True)
-        pipe.delete(player_key)
-        pipe.hset(player_key, mapping={
-            "player_id": player_id,
+        record = json.dumps({
             "name": name if name is not None else player_id,
-            "mode": mode,
-            "skill": repr(skill),
-            "joined_at": repr(now),
+            "skill": skill,
+            "joined_at": now,
         })
-        pipe.expire(player_key, self.player_ttl)
+        pipe = self.redis.pipeline(transaction=True)
+        pipe.hset(self._players_key(mode), player_id, record)
         pipe.zadd(self._skill_key(mode), {player_id: skill})
         pipe.zadd(self._time_key(mode), {player_id: now})
         pipe.execute()
@@ -197,7 +203,7 @@ class Matchmaker:
         """Remove a waiting player. Returns True if the player was waiting."""
         player_id = str(player_id)
         removed = self._leave(
-            keys=[self._skill_key(mode), self._time_key(mode), self._player_key(mode, player_id)],
+            keys=[self._skill_key(mode), self._time_key(mode), self._players_key(mode)],
             args=[player_id],
         )
         return bool(removed)
@@ -207,10 +213,13 @@ class Matchmaker:
         now = time.time() if now is None else float(now)
         session_id = uuid.uuid4().hex
         members = self._match(
-            keys=[self._skill_key(mode), self._time_key(mode), self._session_key(session_id)],
+            keys=[
+                self._skill_key(mode), self._time_key(mode),
+                self._players_key(mode), self._session_key(session_id),
+            ],
             args=[
                 repr(now), self.team_size, self.base_range, self.widen_per_second,
-                self.max_range, self.session_ttl, self._player_prefix(mode), mode, session_id,
+                self.max_range, self.session_ttl, self.player_ttl, mode, session_id,
             ],
         )
         if not members:
@@ -231,6 +240,7 @@ class Matchmaker:
             "session_id": data["session_id"],
             "mode": data["mode"],
             "players": [str(p) for p in json.loads(data["players"])],
+            "names": [str(n) for n in json.loads(data["names"])],
             "created_at": float(data["created_at"]),
         }
 

@@ -142,12 +142,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         queues = {}
         for mode in MODES:
             ids = [text(i) for i in r.zrange(mm._time_key(mode), 0, 49)]
-            pipe = r.pipeline(transaction=False)
-            for pid in ids:
-                pipe.hgetall(mm._player_key(mode, pid))
+            records = r.hmget(mm._players_key(mode), ids) if ids else []
             players = []
-            for pid, fields in zip(ids, pipe.execute()):
-                f = {text(k): text(v) for k, v in fields.items()}
+            for pid, record in zip(ids, records):
+                f = json.loads(record) if record else {}
                 waited = max(0.0, now - float(f.get("joined_at", now)))
                 players.append({
                     "player_id": pid, "name": f.get("name", pid),
@@ -162,11 +160,6 @@ class DemoHandler(BaseHTTPRequestHandler):
             session = mm.get_session(sid)
             if session is None:
                 continue
-            names = []
-            for pid in session["players"]:
-                name = r.hget(mm._player_key(session["mode"], pid), "name")
-                names.append(text(name) if name else pid)
-            session["names"] = names
             session["ttl"] = r.ttl(key)
             sessions.append(session)
         sessions.sort(key=lambda s: -s["created_at"])

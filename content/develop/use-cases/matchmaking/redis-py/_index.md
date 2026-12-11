@@ -23,13 +23,13 @@ Players join a queue for a game mode. A matcher repeatedly asks Redis for a grou
 In this example:
 
 * Each mode has two sorted sets: one scored by skill and one scored by join time.
-* Each player is a hash with a TTL. Each session is a hash with a TTL.
-* The queue sorted sets have no TTL. Every other key expires.
+* Each mode has one hash that holds its waiting players' details. Each session is a hash with a TTL.
+* The queue sorted sets and the players hash have no TTL. The claim script removes a player who has waited longer than `player_ttl`. Session hashes expire.
 
 ## How it works
 
 1. The application calls `mm.join(player_id, mode, skill, name=...)`.
-2. The helper writes the player hash, sets its TTL, and adds the player to both sorted sets in one transaction.
+2. The helper writes the player's record to the mode's players hash and adds the player to both sorted sets in one transaction.
 3. A matcher calls `mm.try_match(mode)`.
 4. A Lua script takes the longest-waiting player (the *anchor*) from the join-time set.
 5. The script computes the anchor's acceptable range: `min(max_range, base_range + widen_per_second * seconds_waited)`.
@@ -71,8 +71,8 @@ The methods that take a time accept an optional `now` (Unix seconds) so you can 
 ```text
 mm:queue:{mode}:skill        (sorted set)  player ID -> skill
 mm:queue:{mode}:time         (sorted set)  player ID -> join time (Unix seconds)
-mm:player:{mode}:{id}        (hash, TTL)   name, skill, joined_at, session_id
-mm:session:{session_id}      (hash, TTL)   mode, players (JSON list), created_at
+mm:players:{mode}            (hash)        player ID -> JSON record: name, skill, joined_at
+mm:session:{session_id}      (hash, TTL)   mode, players (JSON list), names (JSON list), created_at
 ```
 
 The helper builds every key from the `prefix` argument (default `mm`).
@@ -82,19 +82,17 @@ The implementation uses:
 * [`ZADD`](/content/commands/zadd.md), [`ZREM`](/content/commands/zrem.md), and [`ZCARD`](/content/commands/zcard.md) to manage the queues
 * [`ZRANGE`](/content/commands/zrange.md) to read the longest-waiting player
 * [`ZRANGEBYSCORE`](/content/commands/zrangebyscore.md) to select players inside the anchor's skill range
-* [`HSET`](/content/commands/hset.md) and [`HGETALL`](/content/commands/hgetall.md) for player and session records
-* [`EXPIRE`](/content/commands/expire.md) on every player and session hash
+* [`HSET`](/content/commands/hset.md), [`HGET`](/content/commands/hget.md), [`HDEL`](/content/commands/hdel.md), and [`HGETALL`](/content/commands/hgetall.md) for player and session records
+* [`EXPIRE`](/content/commands/expire.md) on every session hash
 * [Lua scripting](/content/develop/programmability/eval-intro.md) ([`EVALSHA`](/content/commands/evalsha.md)) for the claim and leave steps
 
 ## Joining the queue
 
-`join()` writes everything in one `MULTI`/`EXEC` transaction, so the queue never holds a player whose hash is missing:
+`join()` writes everything in one `MULTI`/`EXEC` transaction, so the queue never holds a player whose record is missing:
 
 ```python
 pipe = self.redis.pipeline(transaction=True)
-pipe.delete(player_key)
-pipe.hset(player_key, mapping={...})
-pipe.expire(player_key, self.player_ttl)
+pipe.hset(self._players_key(mode), player_id, record)
 pipe.zadd(self._skill_key(mode), {player_id: skill})
 pipe.zadd(self._time_key(mode), {player_id: now})
 pipe.execute()
@@ -124,10 +122,10 @@ Redis runs the script as a single unit, so two matchers can't claim the same pla
 
 ## Leaving the queue
 
-`leave()` is also a script, so removing a player and deleting the player hash can't interleave with a match:
+`leave()` is also a script, so removing a player and deleting the player's record can't interleave with a match:
 
 ```python
-removed = self._leave(keys=[skill_key, time_key, player_key], args=[player_id])
+removed = self._leave(keys=[skill_key, time_key, players_key], args=[player_id])
 return bool(removed)
 ```
 
@@ -135,7 +133,7 @@ It returns `True` only if the player was still waiting. A player who was already
 
 ## Stale entries
 
-A player hash expires after `player_ttl` seconds. While it scans, the claim script removes any queue entry whose player hash is gone, so a player who disappeared can't be matched. The script deletes only the entries it meets, and it also does so on a call that returns no match.
+A player expires after waiting `player_ttl` seconds. At the start of every call, the claim script removes each player whose join time is older than that, along with their record, so a player who disappeared can't be matched. It does this on a call that returns no match too. It also removes any queue entry that is missing from one of the sorted sets or from the players hash.
 
 ## Prerequisites
 
@@ -207,7 +205,7 @@ The demo matcher loops over the modes, calls `try_match()` until it returns `Non
 
 ### Set `player_ttl` above your longest wait
 
-A player whose hash expires is dropped from the queue the next time the matcher meets the entry. Set `player_ttl` above the longest time you expect a player to wait, and call `join()` again to refresh a player you want to keep.
+A player who has waited longer than `player_ttl` is dropped from the queue the next time a matcher runs. Set `player_ttl` above the longest time you expect a player to wait. Calling `join()` again resets the wait, so it also refreshes a player you want to keep. Nothing removes expired players while no matcher runs.
 
 ### Watch the cost of a wide range
 
@@ -215,7 +213,7 @@ The script reads every player inside the anchor's range. Cap that with `max_rang
 
 ### Use a hash tag in the prefix on Redis Cluster
 
-The claim script reads player hashes by building their key names inside the script. On Redis Cluster, set the prefix to include a hash tag, such as `prefix="{mm}"`, so every key lands in the same slot. All matchmaking keys then live on one shard.
+Every script receives all the keys it touches in `KEYS`, but a script and a transaction still need those keys in one slot on Redis Cluster. Set the prefix to include a hash tag, such as `prefix="{mm}"`, so every key lands in the same slot. All matchmaking keys then live on one shard. Without the tag, `join()` fails with a cross-slot error.
 
 ### Inspect the queue directly in Redis
 

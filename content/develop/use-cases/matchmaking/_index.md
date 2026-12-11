@@ -69,11 +69,11 @@ Redis provides the following features that make it a good fit for matchmaking:
     [`ZRANGEBYSCORE`](/content/commands/zrangebyscore.md) selects a skill window, and
     [`ZREM`](/content/commands/zrem.md) removes players who are matched or leave.
 -   [Hashes](/content/develop/data-types/hashes.md) hold per-player and per-session details, so the queue entries stay small.
-    [`EXPIRE`](/content/commands/expire.md) bounds how long a player or session record lives.
+    [`EXPIRE`](/content/commands/expire.md) bounds how long a session record lives.
 -   [Lua scripting](/content/develop/programmability/eval-intro.md) makes the claim step atomic.
 
 > [!NOTE]
-> A script that touches a queue, player hashes, and a session must run on keys in the same hash slot when you use Redis Cluster. See [Multi-key operations](/content/develop/using-commands/multi-key-operations.md) for how to design key names so that related keys share a slot.
+> A script that touches a queue, the players hash, and a session must run on keys in the same hash slot when you use Redis Cluster. See [Multi-key operations](/content/develop/using-commands/multi-key-operations.md) for how to design key names so that related keys share a slot.
 
 ## Ecosystem
 
