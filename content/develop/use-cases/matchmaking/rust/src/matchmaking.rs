@@ -230,11 +230,15 @@ impl Matchmaker {
         if opts.team_size < 1 {
             return Err(MatchmakerError::Invalid("team_size must be at least 1".into()));
         }
-        if opts.base_range < 0.0 || opts.widen_per_second < 0.0 || opts.max_range < 0.0 {
-            return Err(MatchmakerError::Invalid("ranges must not be negative".into()));
+        let range_ok = |v: f64| v.is_finite() && v >= 0.0;
+        if !(range_ok(opts.base_range) && range_ok(opts.widen_per_second) && range_ok(opts.max_range)) {
+            return Err(MatchmakerError::Invalid("ranges must be finite and not negative".into()));
         }
+        // The TTL fields are integers, so only the lower bound needs a check.
         if opts.session_ttl < 1 || opts.player_ttl < 1 {
-            return Err(MatchmakerError::Invalid("TTLs must be at least 1 second".into()));
+            return Err(MatchmakerError::Invalid(
+                "TTLs must be whole numbers of at least 1 second".into(),
+            ));
         }
         Ok(Self {
             conn,
@@ -286,6 +290,9 @@ impl Matchmaker {
             return Err(MatchmakerError::Invalid("skill must be a finite number".into()));
         }
         let now = now.unwrap_or_else(unix_now);
+        if !now.is_finite() {
+            return Err(MatchmakerError::Invalid("now must be a finite number".into()));
+        }
         let record = serde_json::to_string(&PlayerRecord {
             name: name.unwrap_or(player_id),
             skill,
@@ -327,6 +334,9 @@ impl Matchmaker {
         now: Option<f64>,
     ) -> Result<Option<MatchedSession>, MatchmakerError> {
         let now = now.unwrap_or_else(unix_now);
+        if !now.is_finite() {
+            return Err(MatchmakerError::Invalid("now must be a finite number".into()));
+        }
         let session_id = random_hex();
         let mut conn = self.conn.clone();
         let members: Option<Vec<String>> = self
