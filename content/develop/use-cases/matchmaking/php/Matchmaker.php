@@ -168,6 +168,19 @@ LUA;
         $this->leaveSha = sha1(self::LEAVE_SCRIPT);
     }
 
+    /**
+     * Reject text that isn't valid UTF-8. The session record stores IDs as
+     * JSON, and json_decode() would fail on them when the session is read.
+     */
+    private static function requireUtf8(string ...$texts): void
+    {
+        foreach ($texts as $text) {
+            if (preg_match('//u', $text) !== 1) {
+                throw new InvalidArgumentException('player ID and mode must be valid UTF-8');
+            }
+        }
+    }
+
     private static function isNumber(mixed $value): bool
     {
         return is_int($value) || is_float($value);
@@ -225,6 +238,7 @@ LUA;
      */
     public function join(string $playerId, string $mode, float $skill, ?string $name = null, mixed $now = null): void
     {
+        self::requireUtf8($playerId, $mode);
         if (!is_finite($skill)) {
             throw new InvalidArgumentException('skill must be a finite number');
         }
@@ -252,6 +266,7 @@ LUA;
      */
     public function leave(string $playerId, string $mode): bool
     {
+        self::requireUtf8($playerId, $mode);
         $removed = $this->runScript(
             self::LEAVE_SCRIPT,
             $this->leaveSha,
@@ -268,6 +283,7 @@ LUA;
      */
     public function tryMatch(string $mode, mixed $now = null): ?array
     {
+        self::requireUtf8($mode);
         $now = self::resolveNow($now);
         $sessionId = bin2hex(random_bytes(16));
         $members = $this->runScript(
