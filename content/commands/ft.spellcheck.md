@@ -88,7 +88,7 @@ is index with the indexed terms.
 <details open>
 <summary><code>query</code></summary> 
 
-is search query.
+is search query. Each term in the query must be at least [`search-min-prefix`](/content/develop/ai/search-and-query/administration/configuration.md#search-min-prefix) bytes long (2 by default); otherwise the command returns an error.
 </details>
 
 See [Spellchecking](/content/develop/ai/search-and-query/advanced-concepts/spellcheck.md) for more details.

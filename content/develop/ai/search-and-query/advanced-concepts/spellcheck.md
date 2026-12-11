@@ -24,15 +24,19 @@ In such cases, and as of v1.4, RediSearch can be used for generating alternative
 
   1. Not a stop word
   2. Not in the index
-  3. At least 3 characters long
+  3. At least [`search-min-prefix`](/content/develop/ai/search-and-query/administration/configuration.md#search-min-prefix) bytes long (2 by default)
 
 The alternatives for a misspelled term are generated from the corpus of already-indexed terms and, optionally, one or more custom dictionaries. Alternatives become spelling suggestions based on their respective Levenshtein distances from the misspelled term. Each spelling suggestion is given a normalized score based on its occurrences in the index.
+
+A query that contains a term shorter than `search-min-prefix` is rejected with an error, rather than spellchecked.
 
 To obtain the spelling corrections for a query, refer to the documentation of the [`FT.SPELLCHECK`](/content/commands/ft.spellcheck.md) command.
 
 ## Custom dictionaries
 
 A dictionary is a set of terms. Dictionaries can be added with terms, have terms deleted from them, and have their entire contents dumped using the [`FT.DICTADD`](/content/commands/ft.dictadd.md), [`FT.DICTDEL`](/content/commands/ft.dictdel.md) and [`FT.DICTDUMP`](/content/commands/ft.dictdump.md) commands, respectively.
+
+Terms added to a dictionary must also be at least `search-min-prefix` bytes long. If any term is shorter, [`FT.DICTADD`](/content/commands/ft.dictadd.md) returns an error and adds none of the terms.
 
 Dictionaries can be used to modify the behavior of spelling corrections by including or excluding their contents from potential spelling correction suggestions.
 

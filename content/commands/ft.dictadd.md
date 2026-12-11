@@ -53,7 +53,7 @@ is dictionary name.
 <details open>
 <summary><code>term</code></summary>
 
-term to add to the dictionary.
+term to add to the dictionary. Each term must be at least [`search-min-prefix`](/content/develop/ai/search-and-query/administration/configuration.md#search-min-prefix) bytes long (2 by default). If any term is shorter, the command returns an error and adds none of the terms.
 </details>
 
 ## Examples
