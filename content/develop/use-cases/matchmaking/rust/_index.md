@@ -45,7 +45,9 @@ The `Matchmaker` struct wraps the queue operations
 ([source](https://github.com/redis/docs/blob/main/content/develop/use-cases/matchmaking/rust/src/matchmaking.rs)):
 
 ```rust
-use redis::aio::ConnectionManager;
+use std::time::Duration;
+
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 use redis::Client;
 
 mod matchmaking;
@@ -54,7 +56,12 @@ use matchmaking::{Matchmaker, MatchmakerOptions};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = Client::open("redis://localhost:6379/0")?;
-    let conn = ConnectionManager::new(client).await?;
+    // redis-rs gives each command 500 ms by default. Allow 5 seconds so a slow
+    // claim script doesn't report an error for a command that Redis still applies.
+    let config = ConnectionManagerConfig::new()
+        .set_response_timeout(Some(Duration::from_secs(5)))
+        .set_connection_timeout(Some(Duration::from_secs(5)));
+    let conn = ConnectionManager::new_with_config(client, config).await?;
     let mm = Matchmaker::new(
         conn,
         MatchmakerOptions {
@@ -185,7 +192,7 @@ rand = "0.8"
 form_urlencoded = "1"
 ```
 
-The `connection-manager` feature gives you `ConnectionManager`, a cheap, cloneable, auto-reconnecting handle that you can share across many `tokio::spawn`ed tasks.
+The `connection-manager` feature gives you `ConnectionManager`, a cheap, cloneable, auto-reconnecting handle that you can share across many `tokio::spawn`ed tasks. The crate applies a 500 ms response timeout to each command by default, which a claim script on a large queue can exceed. A command can still take effect in Redis after the client times out, so the demo sets the response timeout to 5 seconds.
 
 The helper uses the connection's default settings and returns IDs as `String`.
 

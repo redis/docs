@@ -456,9 +456,13 @@ async fn main() {
         eprintln!("Invalid Redis address {}:{}: {}", redis_host, redis_port, e);
         std::process::exit(1);
     });
-    // The default 500 ms response timeout in redis-rs 1.x is fine for these short
-    // commands, so the connection keeps it.
-    let conn = ConnectionManager::new_with_config(client, ConnectionManagerConfig::new())
+    // The default response timeout in redis-rs 1.x is 500 ms. The claim script can
+    // take longer on a large queue, and Redis can still apply a command after the
+    // client gives up on it, so allow 5 seconds for a reply.
+    let config = ConnectionManagerConfig::new()
+        .set_response_timeout(Some(Duration::from_secs(5)))
+        .set_connection_timeout(Some(Duration::from_secs(5)));
+    let conn = ConnectionManager::new_with_config(client, config)
         .await
         .unwrap_or_else(|e| {
             eprintln!("Cannot reach Redis at {}:{}: {}", redis_host, redis_port, e);
