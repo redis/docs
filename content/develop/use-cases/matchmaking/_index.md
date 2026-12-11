@@ -79,9 +79,7 @@ Redis provides the following features that make it a good fit for matchmaking:
 
 The following projects are related to matchmaking:
 
-<!-- TODO: Confirm how each project uses Redis against its current documentation before publishing. -->
-
--   **Any language (Kubernetes)**: [Open Match](https://open-match.dev/) is an open source matchmaking framework for games.
+-   **Any language (Kubernetes)**: [Open Match](https://open-match.dev/) is an open source matchmaking framework for games. [Open Match 2](https://open-match.dev/site/v2/overview/), which is in public preview, stores tickets in Redis in production and uses Redis to replicate them between its core instances.
 -   **Node.js**: [Colyseus](https://docs.colyseus.io/server/presence) is a multiplayer game server framework with Redis presence and driver packages (`@colyseus/redis-presence` and `@colyseus/redis-driver`) that let several server processes share room data.
 
 ## Code examples to build your own Redis matchmaking
