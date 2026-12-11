@@ -206,6 +206,10 @@ The RDI installer collects all necessary configuration details and alerts you to
 offering options to abort, apply fixes, or provide additional information. 
 Once complete, it guides you through creating secrets and setting up your pipeline.
 
+In RDI 2.4.0, the installer asks where to store the leader-election lease. For two VMs
+at one site, keep the default RDI database lease. For disaster recovery across regions,
+[prepare the external lease store](#configure-the-leader-election-store) before installation.
+
 > [!NOTE]
 > It is strongly recommended to specify a hostname rather than an IP address for
 > connecting to your RDI database, for the following reasons:
@@ -266,10 +270,9 @@ After the installation is complete, you must set the source and target database 
 on both VMs as described in [Deploy a pipeline](/content/integrate/redis-data-integration/data-pipelines/deploy.md). If you use `redis-di` to deploy your configuration, you only need to do this on one of the VMs, not both.
 
 In a High Availability setup, the RDI pipeline is only active on the primary instance (VM).
-The two RDI instances will use the RDI database for leader election. If the primary instance fails 
-to renew the lease in the RDI database, it will lose the leadership and a failover to the secondary instance
-will take place. After the failover, the secondary instance will become the primary one, 
-and the RDI pipeline will be active on that VM.
+Use the shared RDI database for leader election. If the leader cannot renew the lease,
+it stops leading. The follower can take over after the lease expires, and the pipelines
+run on that VM.
 
 The secondary instance keeps the pipeline and its configuration, and reports it with the
 `standby` status, but runs none of its collectors or its stream processor, and it does not
@@ -287,6 +290,254 @@ You may find it useful to trigger a failover deliberately, either to check that 
 configured to handle it, or to move the pipelines to the other instance before maintenance. See
 [Test HA failover](/content/integrate/redis-data-integration/installation/ha-test.md) to learn
 how to do this.
+
+## Configure the leader-election store
+
+For local HA, use the default lease (`redsync`) in the RDI database that both VMs share.
+An upgrade keeps the existing lease store.
+
+From RDI 2.4.0, VM installations can use either of these lease stores for cross-region
+disaster recovery (DR):
+
+- **Google Cloud Storage (GCS, `gcs`)**. Use the same object name in one dual-region or
+  multi-region bucket. Follow
+  [Create the bucket](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#create-the-bucket)
+  and [Grant the operator access](/content/integrate/redis-data-integration/installation/disaster-recovery/gcs.md#grant-the-operator-access).
+- **Amazon DynamoDB (`dynamodb`)**. Use different replica Regions of one global table with
+  multi-Region strong consistency (MRSC). Use the same lease item key on both VMs. RDI
+  rejects eventually consistent global tables. Follow
+  [Create the DynamoDB table](/content/integrate/redis-data-integration/installation/disaster-recovery/dynamodb.md#create-the-table)
+  and [Grant the operator access](/content/integrate/redis-data-integration/installation/disaster-recovery/dynamodb.md#grant-the-operator-access).
+
+Use the VM commands in this section after you prepare the lease resource and grant access.
+Complete the [DR prerequisites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites)
+to prepare the RDI database, source, and target at both sites.
+
+### Set the store on a VM
+
+Run `redis-di configure-rdi` on the intended VM, using the same privileged account and
+administration context as the installer. It administers the cluster selected by
+`KUBECONFIG`, independently of the `redis-di` API context.
+
+On each VM, select its K3s configuration and RDI namespace. Change these values if you
+installed K3s or RDI in another location or namespace:
+
+```bash
+RDI_VM_KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+RDI_VM_NAMESPACE=rdi
+sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" get nodes -o wide
+sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+  --namespace "$RDI_VM_NAMESPACE" get deployment/rdi-operator
+```
+
+Confirm that the node is the intended VM and the operator is in the intended namespace.
+The commands in this section explicitly use the same kubeconfig and namespace for changes
+and checks. Their `env -u` options remove database connection environment variables, so a
+lease-only change does not also change the RDI database connection.
+
+For an existing HA pair, use [Change the store of an HA pair](#change-the-store-of-an-ha-pair)
+instead of changing one VM independently.
+
+To use GCS with a service account key file in JavaScript Object Notation (JSON) format:
+
+```bash
+sudo env -u RDI_REDIS_HOST -u RDI_REDIS_PORT \
+  -u RDI_REDIS_USERNAME -u RDI_REDIS_PASSWORD \
+  KUBECONFIG="$RDI_VM_KUBECONFIG" \
+  redis-di configure-rdi --rdi-namespace "$RDI_VM_NAMESPACE" --lease-type gcs \
+  --gcs-lease-bucket "<lease-bucket>" \
+  --gcs-lease-object "<lease-object>" \
+  --lease-credentials "<absolute-path-to-service-account-key.json>"
+```
+
+To use DynamoDB with an Amazon Web Services (AWS) shared credentials file containing a
+`[default]` profile:
+
+```bash
+sudo env -u RDI_REDIS_HOST -u RDI_REDIS_PORT \
+  -u RDI_REDIS_USERNAME -u RDI_REDIS_PASSWORD \
+  KUBECONFIG="$RDI_VM_KUBECONFIG" \
+  redis-di configure-rdi --rdi-namespace "$RDI_VM_NAMESPACE" --lease-type dynamodb \
+  --dynamodb-lease-region "<table-replica-region>" \
+  --dynamodb-lease-table "<lease-table>" \
+  --dynamodb-lease-key "<lease-item-key>" \
+  --lease-credentials "<absolute-path-to-aws-credentials-file>"
+```
+
+The DynamoDB key defaults to `rdi-lease` if you omit `--dynamodb-lease-key`. Use a separate
+object or item key for each independent DR setup.
+
+RDI copies the supplied file into a Kubernetes Secret and mounts it in the operator. Keep
+the source file readable only by the installation administrator. Changing the source file
+later does not update the mounted credentials. Repeat the configuration with the new file,
+using the same explicit kubeconfig and namespace.
+
+You can omit `--lease-credentials` when the operator can obtain credentials from its cloud
+provider's default credential chain. The identity must be available inside the operator pod;
+logging in to a cloud CLI in your shell does not supply it to the operator.
+
+To use the RDI database again:
+
+```bash
+sudo env -u RDI_REDIS_HOST -u RDI_REDIS_PORT \
+  -u RDI_REDIS_USERNAME -u RDI_REDIS_PASSWORD \
+  KUBECONFIG="$RDI_VM_KUBECONFIG" \
+  redis-di configure-rdi --rdi-namespace "$RDI_VM_NAMESPACE" --lease-type redsync
+```
+
+> [!WARNING]
+> `--lease-type` replaces all stored lease settings. Supply every setting needed by the
+> selected store, including the credentials file if you use one. Omitting that file when
+> passing `--lease-type` removes the stored lease credentials. Without `--lease-type`, only
+> the supplied settings change.
+
+Do not add database connection options such as `--rdi-host` or `--rdi-port` to these
+commands. The installer-created administration context supplies their defaults.
+
+These VM commands select one lease store. They do not configure a hierarchical lease or
+expose Cosmos DB lease settings. After changing a single VM, [verify the store change](#verify-a-store-change).
+For an HA pair, use the complete procedure in [Change the store of an HA pair](#change-the-store-of-an-ha-pair).
+
+### Verify a store change
+
+Use the kubeconfig and namespace selected in [Set the store on a VM](#set-the-store-on-a-vm).
+A successful configuration write does not prove that the operator can access the lease store.
+
+1. Restart the operator so that it loads the new settings and mounted credentials:
+
+   ```bash
+   sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+     --namespace "$RDI_VM_NAMESPACE" rollout restart deployment/rdi-operator
+   ```
+
+1. Wait for the operator rollout:
+
+   ```bash
+   sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+     --namespace "$RDI_VM_NAMESPACE" rollout status deployment/rdi-operator --timeout=5m
+   ```
+
+1. Check the stored settings and operator logs for store or credential errors:
+
+   ```bash
+   sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+     --namespace "$RDI_VM_NAMESPACE" get configmap rdi-leader-election -o yaml
+   sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+     --namespace "$RDI_VM_NAMESPACE" logs deployment/rdi-operator --tail=100
+   ```
+
+1. Check leadership and each pipeline through an [API context](/content/integrate/redis-data-integration/reference/cli/_index.md#contexts)
+   pointing directly to this VM. Use its API authentication, Transport Layer Security (TLS)
+   settings, and installation HTTPS port, `443` by default, rather than the RDI database port.
+
+   ```bash
+   redis-di --context "<vm-api-context>" info
+   redis-di --context "<vm-api-context>" describe "<pipeline>"
+   ```
+
+   A single active VM should report `leader` and healthy pipelines. During an HA store change,
+   both VMs must remain in standby and report `follower` until you reach the resume steps in
+   [Change the store of an HA pair](#change-the-store-of-an-ha-pair).
+
+### Change the store of an HA pair
+
+Use a maintenance window: this procedure pauses every pipeline while you change both VMs.
+Do not allow one VM to lead on the old lease while the other can lead on the new lease.
+Setting `standby_mode` to `true` prevents an instance from competing for leadership. Its
+`info` output still reports `follower`, so check both its mode and its runtime setting.
+
+Create `redis-di` [API contexts](/content/integrate/redis-data-integration/reference/cli/_index.md#contexts)
+for the two VMs, named `vm-a` and `vm-b`. Each context must point directly to that VM's API,
+with its API authentication and TLS settings. The `--context` commands in this procedure
+can run from an administration workstation. Run `configure-rdi` and `k3s kubectl` on the
+intended VM with its explicit kubeconfig and namespace, as in [Set the store on a VM](#set-the-store-on-a-vm).
+
+1. Record each VM's current store, complete lease settings, credentials source, and
+   `standby_mode`. Keep the old lease resources and credentials available for rollback.
+
+   ```bash
+   redis-di --context vm-a info
+   redis-di --context vm-b info
+   redis-di --context vm-a get-setting standby_mode
+   redis-di --context vm-b get-setting standby_mode
+   ```
+
+   On each VM, record the stored lease settings:
+
+   ```bash
+   sudo k3s kubectl --kubeconfig "$RDI_VM_KUBECONFIG" \
+     --namespace "$RDI_VM_NAMESPACE" get configmap rdi-leader-election -o yaml
+   ```
+
+   Continue only if one VM reports `Leader Election Mode: leader` and the other reports
+   `follower`. The following example assumes `vm-a` is the leader; exchange the names if needed.
+
+1. Put the follower in standby:
+
+   ```bash
+   redis-di --context vm-b set-setting standby_mode true
+   ```
+
+1. Put the leader in standby:
+
+   ```bash
+   redis-di --context vm-a set-setting standby_mode true
+   ```
+
+1. Verify that both instances report `follower`, both `standby_mode` values are `true`, and
+   each pipeline reports `standby` with its components stopped. An instance that has never
+   led may have no pipelines. Run `info`, `get-setting standby_mode`, and
+   `describe "<pipeline>"` against each context. Wait for in-flight work to stop before continuing.
+
+1. Run the chosen [store configuration command](#set-the-store-on-a-vm) on each VM, follower
+   first. Use the same lease on both VMs. Keep each VM's existing RDI database connection and
+   instance identity unchanged.
+
+1. Complete [Verify a store change](#verify-a-store-change) on both VMs while they are in
+   standby. Confirm that both use the same lease before you resume either one.
+
+   For DynamoDB, use `aws dynamodb describe-table` in each configured Region with the AWS
+   identity that the corresponding operator uses. Check the table's Amazon Resource Name
+   (ARN), replica Regions, and consistency mode to confirm that the tables are replicas in
+   different Regions of one MRSC global table. Check that both VMs use the same item key.
+
+   If either configuration or rollout fails, leave both VMs in standby and
+   [recover the incomplete change](#recover-an-incomplete-change).
+
+1. Restore `vm-a`'s recorded `standby_mode`. If it was `<none>`, delete the temporary setting:
+
+   ```bash
+   redis-di --context vm-a delete-setting standby_mode
+   ```
+
+   If it was `false`, run `redis-di --context vm-a set-setting standby_mode false` instead.
+
+1. Verify that `vm-a` reports `leader` and that each expected pipeline resumes without errors.
+   Keep `vm-b` in standby until this check succeeds. If the check fails, put `vm-a` back in
+   standby and verify that its pipelines stop before correcting or rolling back the change.
+
+1. Test the handover to `vm-b` before ending the maintenance window. For DR,
+   [prepare the destination source](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#choose-a-failover-mode)
+   before enabling `vm-b`. Run `redis-di --context vm-b set-setting standby_mode false`
+   to let it take part in leader election, then
+   follow [Trigger a failover manually](/content/integrate/redis-data-integration/installation/ha-test.md#trigger-a-failover-manually)
+   through the data delivery check. Confirm that `vm-b` reports `leader` and that a new
+   source change reaches the target. Keep `vm-a` in standby until the next step.
+   If the test fails, put both VMs in standby and
+   [recover the incomplete change](#recover-an-incomplete-change).
+
+1. If the test switched source databases, prepare the original source for capture before
+   re-enabling `vm-a`. Restore both VMs' recorded `standby_mode` settings. Confirm that
+   exactly one VM reports `leader` and the other reports `follower`. For automatic failover,
+   verify that neither VM is in standby.
+
+### Recover an incomplete change
+
+Leave both VMs in standby while you correct a failed store or credential configuration.
+If you roll back, reapply the complete old lease settings and credentials on **both** VMs,
+then restart and check both operators before restoring either VM's recorded `standby_mode`.
+Resume the intended leader first and verify its pipelines before you enable its peer.
+Do not delete a lease object or item to force a takeover.
 
 ## Prepare your source databases
 
