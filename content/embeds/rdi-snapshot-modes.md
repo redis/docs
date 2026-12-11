@@ -3,8 +3,9 @@ A missing offset means there is no saved position, as on first deployment or aft
 reset. An unavailable position means an offset exists, but the source no longer has
 the log history needed to resume from it.
 
-With the default `initial` mode, the collector snapshots when there is no saved
-position, then streams changes. A restart with a completed snapshot and a valid saved
+Use the default `initial` mode unless you have a specific reason to choose another.
+In this mode, the collector takes a snapshot when there is no saved position, then
+streams changes. A restart with a completed snapshot and a valid saved
 position resumes streaming. Deployment or restart alone does not require a new snapshot.
 If the saved position is no longer available, `initial` does not automatically
 re-snapshot to recover, and the collector stops and reports an error.
@@ -51,21 +52,3 @@ monitoring. Check snapshot completion separately from collector connectivity;
 
 An interrupted initial snapshot can restart when the collector starts again, including
 with `initial` and `initial_only`.
-
-For Debezium 3.5, note these connector differences:
-
-- PostgreSQL `no_data` performs no snapshot. It resumes from a saved log sequence
-  number (LSN), or from the replication slot's creation position when no LSN is saved.
-  This requires the relevant write-ahead log (WAL) history to remain available.
-- Other connectors can capture schema or initialize a position without copying
-  existing rows in `no_data` mode.
-- `never` is a deprecated alias for `no_data` in PostgreSQL and MongoDB. MySQL and
-  MariaDB retain `never` with connector-specific prerequisites. Oracle and SQL Server
-  do not offer `never`; use `no_data` to skip existing rows.
-
-See the Debezium 3.5 connector references for [MariaDB](https://debezium.io/documentation/reference/3.5/connectors/mariadb.html),
-[MongoDB](https://debezium.io/documentation/reference/3.5/connectors/mongodb.html),
-[MySQL](https://debezium.io/documentation/reference/3.5/connectors/mysql.html),
-[Oracle](https://debezium.io/documentation/reference/3.5/connectors/oracle.html),
-[PostgreSQL](https://debezium.io/documentation/reference/3.5/connectors/postgresql.html),
-and [SQL Server](https://debezium.io/documentation/reference/3.5/connectors/sqlserver.html).

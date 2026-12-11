@@ -388,6 +388,54 @@ REVOKE LOCK ANY TABLE FROM c##dbzuser container=all;
 Once you have followed the steps above, your Oracle database is ready
 for Debezium to use.
 
+Before you change the schema of a captured table, see
+[Change tables after the initial snapshot finishes](#change-tables-after-the-initial-snapshot-finishes).
+
+### Tune LogMiner
+
+RDI 2.4.0 and later ignore the `log.mining.batch.size.*` properties, because the Debezium
+collector no longer sizes each LogMiner iteration by a range of SCNs. Remove them from the
+`advanced.source` section of the source, and set the log count properties instead.
+
+When the collector catches up, `log.mining.log.count.min` sets its starting target for the
+number of redo logs per redo thread in each iteration. The default is `2`. Start with the
+defaults and raise the values in small steps if the collector falls behind:
+
+```yaml
+sources:
+  <source-name>:
+    advanced:
+      source:
+        log.mining.log.count.min: 4
+        log.mining.log.count.growth.max: 8
+```
+
+- `log.mining.log.count.growth.max` limits automatic growth of the mining window per redo
+  thread. The default is `4` logs. The collector can read more logs if it needs to reread
+  them after a restart or while a transaction stays open.
+- Keep `log.mining.log.count.growth.max` above `log.mining.log.count.min`. If it is equal or
+  lower, the collector logs a warning and keeps `log.mining.log.count.min` as its target.
+- To mine all available logs in one pass, set `log.mining.log.count.min` to `0`.
+
+These settings work with all LogMiner strategies except `redo_log_catalog`. If you use `hybrid`,
+you can keep it. The RDI default is `online_catalog`.
+
+If long-running transactions slow down mining or use too much memory, you can tune how the
+collector buffers them:
+
+- `log.mining.buffer.deferred.transaction.start`: Set it to `true` to keep only the metadata of a
+  transaction until the transaction changes data, so that it doesn't hold back the mining. The
+  default is `false`. The collector fails to start if you set it to `true` and `lob.enabled` is
+  also `true`.
+- `log.mining.buffer.deferred.transaction.retention.ms`: How long the collector keeps the metadata
+  of a transaction that hasn't changed data yet, when `log.mining.buffer.deferred.transaction.start`
+  is `true`. The default is `86400000` (24 hours). `0` keeps it until the transaction commits or
+  rolls back.
+- `log.mining.transaction.retention.ms`: RDI sets this to `1800000` (30 minutes) by default.
+  If a transaction that changed data stays open longer than this limit, the collector can
+  discard it. RDI then misses all its changes. Set this property to `0` to keep these
+  transactions until they commit or roll back.
+
 ## XStream
 
 [XStream](https://docs.oracle.com/en/database/oracle/oracle-database/19/xstrm/introduction-to-xstream.html#GUID-5939CB6C-8BA9-4594-8F96-B0453D246722)
@@ -961,6 +1009,18 @@ PROMPT =====================================================
 
 To support XStream connector, you must create a custom [Docker](https://www.docker.com/) image that includes the required Instant Client package libraries for Linux x64 from the Oracle website.
 
+Build the custom image from the Debezium Server image that your RDI version uses, so that
+the collector keeps the Debezium version and the RDI modifications that your configuration
+is validated against. To find the image, check the collector section of the `rdi-operator`
+configmap:
+
+```bash
+kubectl get configmap rdi-operator -n rdi -o yaml | grep -A 5 'collector:'
+```
+
+The examples below use `redislabs/debezium-server:3.7.1.Final-rdi.2`, the image that
+RDI 2.4.0 uses. Replace it with the repository and tag from your configmap.
+
 1.  On the Docker machine, download the Instant Client package for Linux x64 from the Oracle website
 
     ```bash
@@ -976,7 +1036,7 @@ To support XStream connector, you must create a custom [Docker](https://www.dock
 1.  Create a `Dockerfile` in the `./dbz-ora` directory with the following contents:
 
     ```docker
-    FROM debezium/server:3.0.8.Final
+    FROM redislabs/debezium-server:3.7.1.Final-rdi.2
 
     USER root
 
@@ -1004,9 +1064,9 @@ To support XStream connector, you must create a custom [Docker](https://www.dock
 1.  Add the image to the K3s image registry using the following commands:
 
     ```bash
-    docker tag dbz-ora quay.io/debezium/server:3.0.8.Final
-    docker image save quay.io/debezium/server:3.0.8.Final -o dbz3.0.8-xstream-linux-amd.tar
-    sudo k3s ctr images import dbz3.0.8-xstream-linux-amd.tar all
+    docker tag dbz-ora redislabs/debezium-server:3.7.1.Final-rdi.2-xstream
+    docker image save redislabs/debezium-server:3.7.1.Final-rdi.2-xstream -o dbz-xstream-linux-amd.tar
+    sudo k3s ctr images import dbz-xstream-linux-amd.tar all
     ```
 
 ### 8. Make RDI use the custom image (VM installation)
@@ -1017,22 +1077,24 @@ Edit the `rdi-operator` configmap:
 kubectl edit configmap rdi-operator -n rdi
 ```
 
-In the editor, find the collector section and change the image settings:
+In the editor, find the collector section and change the image tag to the tag of your
+custom image:
 
 ```yaml
       collector:
         image:
           pullPolicy: IfNotPresent
-          registry: docker.io # change this to `quay.io`
-          repository: redislabs/debezium-server # Change this to `debezium/server`
-          tag: 3.0.8.Final-rdi.1 # Change this to `3.0.8.Final`
+          registry: docker.io
+          repository: redislabs/debezium-server
+          tag: 3.7.1.Final-rdi.2 # Change this to `3.7.1.Final-rdi.2-xstream`
 ```
 
 Save the configmap. Once it is saved, the operator will restart automatically and will apply the changes.
 
 > [!NOTE]
 > After upgrading to another RDI version,
-> the changes to the configmap will be lost. You must repeat the above steps after each upgrade.
+> the changes to the configmap will be lost. You must repeat the above steps after each upgrade,
+> and rebuild the custom image from the Debezium Server image of the new RDI version.
 
 ### 9. Enable the Oracle configuration in RDI
 
@@ -1056,7 +1118,7 @@ sources:
         database.dbname: ORCLCDB
         database.pdb.name: ORCLPDB1
         database.connection.adapter: xstream
-        database.out.server.name: dbzxout
+        xstream.out.server.name: dbzxout
 ```
 
 > [!NOTE]
@@ -1071,6 +1133,18 @@ for a full list of properties you can use in the `advanced.source` subsection.
 After you have followed the steps above, your Oracle database is ready
 for Debezium to use.
 
+Before you change the schema of a captured table, see
+[Change tables after the initial snapshot finishes](#change-tables-after-the-initial-snapshot-finishes).
+
+## Change tables after the initial snapshot finishes
+
+With the default `snapshot.locking.mode`, `shared`, the Debezium collector holds a shared lock on
+each captured table until the initial snapshot finishes. Reads and writes can continue. The shared
+lock blocks schema changes that require exclusive table access. On Oracle 23.3 and later, a
+nonblocking change such as `ALTER TABLE ... ADD COLUMN` can still succeed and cause the snapshot
+to fail with `ORA-01466`. Run schema changes on captured tables after the initial snapshot
+finishes.
+
 ## Support for Oracle XMLTYPE columns (optional)
 
 If your Oracle database contains tables with columns of type
@@ -1080,7 +1154,10 @@ you must configure additional libraries for Debezium Server to process these col
 ### Create a custom Debezium Server image
 
 To support `XMLTYPE` columns, you must create a custom [Docker](https://www.docker.com/) image
-that includes the required Oracle XML libraries.
+that includes the required Oracle XML libraries. As with the
+[XStream image](#7-add-a-custom-docker-image-for-the-debezium-server), build it from the
+Debezium Server image that your RDI version uses. The examples below use
+`redislabs/debezium-server:3.7.1.Final-rdi.2`, the image that RDI 2.4.0 uses.
 
 1. Download the required libraries from Maven Central:
 
@@ -1096,7 +1173,7 @@ that includes the required Oracle XML libraries.
 2. Create a `Dockerfile` in the same directory:
 
    ```dockerfile
-   FROM quay.io/debezium/server:3.0.8.Final
+   FROM redislabs/debezium-server:3.7.1.Final-rdi.2
 
    USER root
 
@@ -1109,15 +1186,19 @@ that includes the required Oracle XML libraries.
    ```bash
    cd ..
    docker build -t dbz-xml xml
-   docker tag dbz-xml quay.io/debezium/server:3.0.8.Final
-   docker image save quay.io/debezium/server:3.0.8.Final -o dbz3.0.8-xml-linux-amd.tar
+   docker tag dbz-xml redislabs/debezium-server:3.7.1.Final-rdi.2-xml
+   docker image save redislabs/debezium-server:3.7.1.Final-rdi.2-xml -o dbz-xml-linux-amd.tar
    ```
 
 4. Add the image to your K3s image repository:
 
    ```bash
-   sudo k3s ctr images import dbz3.0.8-xml-linux-amd.tar all
+   sudo k3s ctr images import dbz-xml-linux-amd.tar all
    ```
+
+5. Change the collector image tag in the `rdi-operator` configmap to
+   `3.7.1.Final-rdi.2-xml`, as described in
+   [Make RDI use the custom image](#8-make-rdi-use-the-custom-image-vm-installation).
 
 ### Configure RDI for XMLTYPE support
 
