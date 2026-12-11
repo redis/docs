@@ -119,7 +119,7 @@ Returns an [alert object]({{< relref "/operate/rs/references/rest-api/objects/al
     },
    "enabled": true,
    "state": "off",
-   "severity": "WARNING",
+   "severity": "WARNING"
 }
 ```
 

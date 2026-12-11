@@ -42,8 +42,8 @@ For a list of which settings must be identical across all instances and which to
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 #### URL parameters
 

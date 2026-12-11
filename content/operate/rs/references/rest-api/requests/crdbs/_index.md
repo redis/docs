@@ -40,8 +40,8 @@ GET /v1/crdbs
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 ### Response {#get-all-response}
 
@@ -74,8 +74,8 @@ Get a specific Active-Active database.
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 #### URL parameters
 
@@ -98,6 +98,7 @@ Returns a [CRDB object]({{< relref "/operate/rs/references/rest-api/objects/crdb
 | Code | Description |
 |------|-------------|
 | [200 OK](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.2.1) | Active-Active database information is returned. |
+| [400 Bad Request](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.1) | The request is invalid or malformed. |
 | [401 Unauthorized](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.2) | Unauthorized request. Invalid credentials |
 | [404 Not Found](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.5) | Database or configuration does not exist. |
 
@@ -129,8 +130,8 @@ To add or remove instances, use [<nobr>`POST crdbs/{crdb_guid}/updates`</nobr>](
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 #### URL parameters
 
@@ -178,8 +179,8 @@ For a list of which settings must be identical across all instances and which to
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 #### Query parameters
 
@@ -268,8 +269,8 @@ Delete an Active-Active database.
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | integer (range: 1-999999) | Time (in seconds) to keep task result |
 
 #### URL parameters
 
@@ -286,6 +287,7 @@ Returns a [CRDB task object]({{< relref "/operate/rs/references/rest-api/objects
 | Code | Description |
 |------|-------------|
 | [200 OK](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.2.1) | Action was successful. |
+| [400 Bad Request](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.1) | The request is invalid or malformed. |
 | [401 Unauthorized](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.2) | Unauthorized request. Invalid credentials |
 | [404 Not Found](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.5) | Configuration or Active-Active database not found. |
 | [406&nbsp;Not&nbsp;Acceptable](http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html#sec10.4.7) | The Active-Active GUID is invalid or the Active-Active database was already deleted. |

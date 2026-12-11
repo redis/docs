@@ -14,7 +14,7 @@ weight: $weight
 
 | Method | Path | Description |
 |--------|------|-------------|
-| [GET](#get-bootstrap) | `/v1/boostrap` | Get the local node's bootstrap status |
+| [GET](#get-bootstrap) | `/v1/bootstrap` | Get the local node's bootstrap status |
 | [POST](#post-bootstrap) | `/v1/bootstrap/{action}` | Initiate bootstrapping |
 
 ## Get bootstrap status {#get-bootstrap}
