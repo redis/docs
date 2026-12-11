@@ -137,7 +137,7 @@ A player expires after waiting `player_ttl` seconds. At the start of every call,
 
 ## Prerequisites
 
-* A Redis server with Lua scripting. The example was tested against Redis 8.12. It uses only long-standing commands, but it hasn't been tested against older versions.
+* Redis 5.0 or later. The example's tests pass on Redis 5.0, 6.0, 6.2, 7.0, 7.2, 7.4, and 8.12. Earlier versions weren't tested.
 * Python 3.9 or later.
 * The `redis-py` client. Install it with:
 
