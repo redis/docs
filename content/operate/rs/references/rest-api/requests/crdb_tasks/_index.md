@@ -51,19 +51,13 @@ Returns a JSON array of [CRDB task objects]({{< relref "/operate/rs/references/r
 
 Get the status of an executed task.
 
-The status of a completed task is kept for 500 seconds by default.
+The status of a completed task is kept for 500 seconds by default. To keep it longer, set the `X-Result-TTL` header on the request that creates the task.
 
 ### Request {#get-request} 
 
 #### Example HTTP request
 
-    GET /v1/crdb_tasks/1
-
-#### Request headers
-
-| Key | Value | Description |
-|-----|-------|-------------|
-| X-Result-TTL | integer | Task time to live |
+    GET /v1/crdb_tasks/1d6b2b45-7c33-4e5a-9a8f-3c2e6b0f4a21
 
 #### URL parameters
 
@@ -86,6 +80,7 @@ Returns a [CRDB task object]({{< relref "/operate/rs/references/rest-api/objects
 | Code | Description |
 |------|-------------|
 | [200 OK](https://www.rfc-editor.org/rfc/rfc9110.html#name-200-ok) | Task status. |
+| [400 Bad Request](https://www.rfc-editor.org/rfc/rfc9110.html#name-400-bad-request) | The request is invalid or malformed. |
 | [401 Unauthorized](https://www.rfc-editor.org/rfc/rfc9110.html#name-401-unauthorized) | Unauthorized request. Invalid credentials |
 | [404 Not Found](https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found) | Task not found. |
 
@@ -104,7 +99,7 @@ A task that already reached the commit phase cannot be canceled.
 #### Example HTTP request
 
 ```sh
-POST /v1/crdb_tasks/1/actions/cancel
+POST /v1/crdb_tasks/1d6b2b45-7c33-4e5a-9a8f-3c2e6b0f4a21/actions/cancel
 ```
 
 #### URL parameters
@@ -128,6 +123,7 @@ Returns a status code.
 | Code | Description |
 |------|-------------|
 | [200 OK](https://www.rfc-editor.org/rfc/rfc9110.html#name-200-ok) | The request has been accepted. |
+| [400 Bad Request](https://www.rfc-editor.org/rfc/rfc9110.html#name-400-bad-request) | The request is invalid or malformed. |
 | [401 Unauthorized](https://www.rfc-editor.org/rfc/rfc9110.html#name-401-unauthorized) | Unauthorized request. Invalid credentials. |
 | [404 Not Found](https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found) | Task not found. |
 | [406 Not Acceptable](https://www.rfc-editor.org/rfc/rfc9110.html#name-406-not-acceptable) | Task cannot be canceled. |

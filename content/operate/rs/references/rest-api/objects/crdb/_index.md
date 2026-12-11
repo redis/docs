@@ -30,6 +30,6 @@ An object that represents an Active-Active database.
   "featureset_version": integer,
   "module_name": string
 }, ...] {{</code>}} |
-| name | string | Name of Active-Active database |
+| name | string | Name of Active-Active database. Each participating cluster also uses it as the local database name, unless `default_db_config` or the instance's `db_config` sets a `name`. A local database name must be 1-64 characters, use only letters, digits, and hyphens, and start and end with a letter or digit. |
 | protocol_version | integer | Active-Active database active protocol version |
 | <span class="break-all">volatile_config_fields</span> | array of strings | A list of database configuration fields that will be set even if unchanged |

@@ -34,6 +34,20 @@ returns with a response.
 
 The request must contain a [bootstrap configuration object]({{< relref "/operate/rs/references/rest-api/objects/bootstrap" >}}), similar to the one used for actual bootstrapping.
 
+#### Example JSON body
+
+```json
+{
+    "cluster": {
+        "nodes": ["<existing-node-address>"]
+    },
+    "credentials": {
+        "username": "<cluster-admin-username>",
+        "password": "<cluster-admin-password>"
+    }
+}
+```
+
 ### Response {#post-response} 
 
 If an error occurs, the call returns a `bootstrap_status` JSON object that contains the following fields:

@@ -62,7 +62,7 @@ Returns a hash of [alert objects]({{< relref "/operate/rs/references/rest-api/ob
         },
        "enabled": true,
        "state": "off",
-       "severity": "WARNING",
+       "severity": "WARNING"
     },
     "..."
 }
@@ -119,7 +119,7 @@ Returns an [alert object]({{< relref "/operate/rs/references/rest-api/objects/al
     },
    "enabled": true,
    "state": "off",
-   "severity": "WARNING",
+   "severity": "WARNING"
 }
 ```
 

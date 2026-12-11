@@ -54,7 +54,7 @@ Returns a JSON object that contains the cluster's certificates and keys.
 ```json
 {
     "api_cert": "-----BEGIN CERTIFICATE-----...-----END CERTIFICATE-----",
-    "api_key": "-----BEGIN RSA PRIVATE KEY-----...-----END RSA PRIVATE KEY-----"
+    "api_key": "-----BEGIN RSA PRIVATE KEY-----...-----END RSA PRIVATE KEY-----",
     "// additional certificates..."
 }
 ```
@@ -157,7 +157,7 @@ PUT /v1/cluster/update_cert
 {
     "name": "certificate1",
     "key": "-----BEGIN RSA PRIVATE KEY-----\n[key_content]\n-----END RSA PRIVATE KEY-----",
-    "certificate": "-----BEGIN CERTIFICATE-----\n[cert_content]\n-----END CERTIFICATE-----",
+    "certificate": "-----BEGIN CERTIFICATE-----\n[cert_content]\n-----END CERTIFICATE-----"
 }
 ```
 
