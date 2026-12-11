@@ -177,11 +177,14 @@ func WithName(name string) CallOption { return func(o *callOptions) { o.name = &
 // AtUnix sets the time, in Unix seconds, instead of using the current time.
 func AtUnix(now float64) CallOption { return func(o *callOptions) { o.now = &now } }
 
-func (o *callOptions) nowOrCurrent() float64 {
+func (o *callOptions) nowOrCurrent() (float64, error) {
 	if o.now != nil {
-		return *o.now
+		if math.IsNaN(*o.now) || math.IsInf(*o.now, 0) {
+			return 0, errors.New("now must be a finite number")
+		}
+		return *o.now, nil
 	}
-	return float64(time.Now().UnixNano()) / 1e9
+	return float64(time.Now().UnixNano()) / 1e9, nil
 }
 
 func buildCallOptions(opts []CallOption) *callOptions {
@@ -227,11 +230,14 @@ func NewMatchmaker(client redis.UniversalClient, opts ...Option) (*Matchmaker, e
 	if m.teamSize < 1 {
 		return nil, errors.New("team size must be at least 1")
 	}
-	if m.baseRange < 0 || m.widenPerSecond < 0 || m.maxRange < 0 {
-		return nil, errors.New("ranges must not be negative")
+	for _, v := range []float64{m.baseRange, m.widenPerSecond, m.maxRange} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			return nil, errors.New("ranges must be finite and not negative")
+		}
 	}
+	// The TTL options are ints, so they are always whole numbers.
 	if m.sessionTTL < 1 || m.playerTTL < 1 {
-		return nil, errors.New("TTLs must be at least 1 second")
+		return nil, errors.New("TTLs must be whole numbers of at least 1 second")
 	}
 	return m, nil
 }
@@ -257,7 +263,10 @@ func (m *Matchmaker) Join(ctx context.Context, playerID, mode string, skill floa
 		return errors.New("skill must be a finite number")
 	}
 	o := buildCallOptions(opts)
-	now := o.nowOrCurrent()
+	now, err := o.nowOrCurrent()
+	if err != nil {
+		return err
+	}
 	name := playerID
 	if o.name != nil {
 		name = *o.name
@@ -269,7 +278,7 @@ func (m *Matchmaker) Join(ctx context.Context, playerID, mode string, skill floa
 		return err
 	}
 	record := string(bytes.TrimSpace(buf.Bytes()))
-	_, err := m.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+	_, err = m.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
 		pipe.HSet(ctx, m.playersKey(mode), playerID, record)
 		pipe.ZAdd(ctx, m.skillKey(mode), redis.Z{Score: skill, Member: playerID})
 		pipe.ZAdd(ctx, m.timeKey(mode), redis.Z{Score: now, Member: playerID})
@@ -291,7 +300,10 @@ func (m *Matchmaker) Leave(ctx context.Context, playerID, mode string) (bool, er
 // TryMatch forms one session if the longest-waiting player can be matched. It
 // returns nil if no session formed.
 func (m *Matchmaker) TryMatch(ctx context.Context, mode string, opts ...CallOption) (*Match, error) {
-	now := buildCallOptions(opts).nowOrCurrent()
+	now, err := buildCallOptions(opts).nowOrCurrent()
+	if err != nil {
+		return nil, err
+	}
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, err
