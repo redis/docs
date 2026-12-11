@@ -126,8 +126,12 @@ class Matchmaker
                  widen_per_second: 10.0, max_range: 1000.0,
                  session_ttl: 600, player_ttl: 300)
     raise ArgumentError, 'team_size must be at least 1' if team_size < 1
-    raise ArgumentError, 'ranges must not be negative' if [base_range, widen_per_second, max_range].min < 0
-    raise ArgumentError, 'TTLs must be at least 1 second' if session_ttl < 1 || player_ttl < 1
+    unless [base_range, widen_per_second, max_range].all? { |v| v.is_a?(Numeric) && v.real? && v.to_f.finite? && v >= 0 }
+      raise ArgumentError, 'ranges must be finite and not negative'
+    end
+    unless [session_ttl, player_ttl].all? { |v| v.is_a?(Integer) && v >= 1 }
+      raise ArgumentError, 'TTLs must be whole numbers of at least 1 second'
+    end
 
     @redis = redis
     @prefix = prefix
@@ -154,7 +158,7 @@ class Matchmaker
     skill = Float(skill)
     raise ArgumentError, 'skill must be a finite number' unless skill.finite?
 
-    now = now.nil? ? Time.now.to_f : Float(now)
+    now = check_now(now)
     record = JSON.generate('name' => name.nil? ? player_id : name, 'skill' => skill, 'joined_at' => now)
     @redis.multi do |tx|
       tx.hset(players_key(mode), player_id, record)
@@ -174,7 +178,7 @@ class Matchmaker
 
   # Form one session if the longest-waiting player can be matched.
   def try_match(mode, now: nil)
-    now = now.nil? ? Time.now.to_f : Float(now)
+    now = check_now(now)
     session_id = SecureRandom.hex(16)
     members = run_script(
       MATCH_SCRIPT, @match_sha,
@@ -209,6 +213,14 @@ class Matchmaker
   end
 
   private
+
+  # `now` is Unix seconds. Absent means the current time. It must be finite.
+  def check_now(now)
+    return Time.now.to_f if now.nil?
+    raise ArgumentError, 'now must be a finite number' unless now.is_a?(Numeric) && now.real? && now.to_f.finite?
+
+    now.to_f
+  end
 
   # EVALSHA first; load the script with EVAL if the server doesn't have it yet.
   def run_script(script, sha, keys, argv)
