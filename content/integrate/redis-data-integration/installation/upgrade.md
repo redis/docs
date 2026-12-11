@@ -219,15 +219,51 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 
 | Step | From | When | Applies to |
 | :-- | :-- | :-- | :-- |
+| [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
 | [Replace the never snapshot mode of MySQL and MariaDB sources](#replace-the-never-snapshot-mode-of-mysql-and-mariadb-sources) | RDI 2.2.x or earlier, with a MySQL or MariaDB source | Before the upgrade | VM and Helm |
 | [Check the SQL Server jobs that read previous values](#check-the-sql-server-jobs-that-read-previous-values) | RDI 2.2.x or earlier, with a SQL Server source | Before the upgrade | VM and Helm |
-| [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
 | [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | Before and after the upgrade | VM and Helm |
 | [Replace the Oracle LogMiner batch properties](#replace-the-oracle-logminer-batch-properties) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Add the processor type to your configurations](#add-the-processor-type-to-your-configurations) | RDI 1.19.x or earlier | After the upgrade | VM and Helm |
+
+### Label the source and target secrets
+
+- **From**: RDI 1.19.x or earlier, including an installation that you already upgraded to RDI
+  2.0.x, 2.2.0, or 2.2.1, unless you have already labeled its secrets
+- **When**: Before the upgrade
+- **Applies to**: Helm installations, at both sites of a DR setup
+
+Add the labels to the secrets:
+
+```bash
+kubectl label secret source-db target-db -n rdi --overwrite \
+  app.kubernetes.io/name=pipeline \
+  app.kubernetes.io/instance=default \
+  product=rdi
+
+# With source TLS or mTLS
+kubectl label secret source-db-ssl -n rdi --overwrite \
+  app.kubernetes.io/name=pipeline \
+  app.kubernetes.io/instance=default \
+  product=rdi
+
+# With target TLS or mTLS
+kubectl label secret target-db-ssl -n rdi --overwrite \
+  app.kubernetes.io/name=pipeline \
+  app.kubernetes.io/instance=default \
+  product=rdi
+```
+
+After the upgrade, run `redis-di list-secrets`, and check that it lists the secrets of the source
+as well as those of the target. If it doesn't list the source, run the `kubectl label` commands,
+and then restart the operator:
+
+```bash
+kubectl rollout restart deployment/rdi-operator -n rdi
+```
 
 ### Replace the never snapshot mode of MySQL and MariaDB sources
 
@@ -267,42 +303,6 @@ configuration.
 
 See [SQL Server](/content/integrate/redis-data-integration/data-pipelines/supported-types.md#sql-server)
 for more information.
-
-### Label the source and target secrets
-
-- **From**: RDI 1.19.x or earlier, including an installation that you already upgraded to RDI
-  2.0.x, 2.2.0, or 2.2.1, unless you have already labeled its secrets
-- **When**: Before the upgrade
-- **Applies to**: Helm installations, at both sites of a DR setup
-
-Add the labels to the secrets:
-
-```bash
-kubectl label secret source-db target-db -n rdi --overwrite \
-  app.kubernetes.io/name=pipeline \
-  app.kubernetes.io/instance=default \
-  product=rdi
-
-# With source TLS or mTLS
-kubectl label secret source-db-ssl -n rdi --overwrite \
-  app.kubernetes.io/name=pipeline \
-  app.kubernetes.io/instance=default \
-  product=rdi
-
-# With target TLS or mTLS
-kubectl label secret target-db-ssl -n rdi --overwrite \
-  app.kubernetes.io/name=pipeline \
-  app.kubernetes.io/instance=default \
-  product=rdi
-```
-
-After the upgrade, run `redis-di list-secrets`, and check that it lists the secrets of the source
-as well as those of the target. If it doesn't list the source, run the `kubectl label` commands,
-and then restart the operator:
-
-```bash
-kubectl rollout restart deployment/rdi-operator -n rdi
-```
 
 ### Delete the operator Deployment
 
