@@ -295,13 +295,17 @@ def main() -> None:
             pass
         return
 
+    DemoHandler.mm = mm
+    # Bind the port first, so a port that is already in use fails before any matcher process exists.
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
+    except OSError as exc:
+        print(f"Cannot listen on {args.host}:{args.port}: {exc}")
+        sys.exit(1)
     matcher = None
     if not args.no_matcher:
         passthrough = [a for a in sys.argv[1:] if a != "--no-matcher"]
         matcher = subprocess.Popen([sys.executable, __file__, *passthrough, "--role", "matcher"])
-
-    DemoHandler.mm = mm
-    server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
     print(f"Redis matchmaking demo server listening on http://{args.host}:{args.port}")
     print(f"Using Redis at {args.redis_host}:{args.redis_port}")
     print(f"Matcher process: {'pid ' + str(matcher.pid) if matcher else 'not started'}")

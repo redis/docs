@@ -144,10 +144,11 @@ class Matchmaker:
     ) -> None:
         if team_size < 1:
             raise ValueError("team_size must be at least 1")
-        if min(base_range, widen_per_second, max_range) < 0:
-            raise ValueError("ranges must not be negative")
-        if session_ttl < 1 or player_ttl < 1:
-            raise ValueError("TTLs must be at least 1 second")
+        if not all(math.isfinite(v) and v >= 0 for v in (base_range, widen_per_second, max_range)):
+            raise ValueError("ranges must be finite and not negative")
+        # EXPIRE rejects a fractional TTL after the script has already removed the players, so check here.
+        if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 1 for v in (session_ttl, player_ttl)):
+            raise ValueError("TTLs must be whole numbers of at least 1 second")
         self.redis = r
         self.prefix = prefix
         self.team_size = team_size
@@ -158,6 +159,13 @@ class Matchmaker:
         self.player_ttl = player_ttl
         self._match = r.register_script(MATCH_SCRIPT)
         self._leave = r.register_script(LEAVE_SCRIPT)
+
+    @staticmethod
+    def _now(now: Optional[float]) -> float:
+        now = time.time() if now is None else float(now)
+        if not math.isfinite(now):
+            raise ValueError("now must be a finite number")
+        return now
 
     # Key names. Every key starts with the prefix. To use Redis Cluster, give
     # the prefix a hash tag, such as "{mm}", so all keys share one slot.
@@ -187,7 +195,7 @@ class Matchmaker:
         skill = float(skill)
         if not math.isfinite(skill):
             raise ValueError("skill must be a finite number")
-        now = time.time() if now is None else float(now)
+        now = self._now(now)
         record = json.dumps({
             "name": name if name is not None else player_id,
             "skill": skill,
@@ -210,7 +218,7 @@ class Matchmaker:
 
     def try_match(self, mode: str, *, now: Optional[float] = None) -> Optional[dict]:
         """Form one session if the longest-waiting player can be matched."""
-        now = time.time() if now is None else float(now)
+        now = self._now(now)
         session_id = uuid.uuid4().hex
         members = self._match(
             keys=[

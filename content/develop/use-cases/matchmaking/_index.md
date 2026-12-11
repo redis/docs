@@ -49,14 +49,14 @@ Queue and session data is short-lived. After a failover, the worst case is that 
 
 ## How Redis supports the solution
 
-Each game mode has two [sorted sets](/content/develop/data-types/sorted-sets.md) that hold the IDs of waiting players. One is scored by skill, so you can select the players inside a skill range. The other is scored by join time, so the first member is the player who has waited longest. A [hash](/content/develop/data-types/hashes.md) per player holds details such as the display name, and each session is a hash too. Both hashes have a time to live (TTL), so Redis deletes them automatically.
+Each game mode has two [sorted sets](/content/develop/data-types/sorted-sets.md) that hold the IDs of waiting players. One is scored by skill, so you can select the players inside a skill range. The other is scored by join time, so the first member is the player who has waited longest. One [hash](/content/develop/data-types/hashes.md) per mode holds the details of each waiting player, such as the display name, and each session is a hash too. A session has a time to live (TTL), so Redis deletes it automatically. A player expires after waiting longer than a set time, and the claim script removes the expired player the next time it runs.
 
 The step that must be atomic is "check the queue, take a compatible group, and remove it." A [Lua script](/content/develop/programmability/_index.md) runs that whole sequence as one unit on the server:
 
 1.  Take the longest-waiting player, the *anchor*.
 2.  Compute the anchor's acceptable skill range from how long the anchor has waited. The range starts at a base value, grows each second, and stops at a maximum.
 3.  Look for the other players you need whose skill is inside that range.
-4.  If enough players are waiting, remove them from both sorted sets and create the session hash. If not, change nothing.
+4.  If enough players are waiting, remove them from both sorted sets and create the session hash. If not, no session is formed.
 
 Because the script is atomic, a second matcher can't take the same players, and no client-side retries are needed. The alternative is optimistic locking with [`WATCH`](/content/commands/watch.md), [`MULTI`](/content/commands/multi.md), and [`EXEC`](/content/commands/exec.md), which retries when another client changes the watched queue. See [Transactions](/content/develop/using-commands/transactions.md).
 
