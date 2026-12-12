@@ -40,6 +40,11 @@ loss of a site.
 
 ## Understand the topology
 
+For two RDI instances in each region, see
+[Combine high availability and disaster recovery](/content/integrate/redis-data-integration/installation/disaster-recovery/hierarchical-leases.md).
+RDI 2.4.0 hierarchical leases select both a region and one instance within it. The examples
+in this guide use a single lease and one instance per site.
+
 ![Site A has the source primary and the RDI leader, which captures from it. Source changes replicate to a source replica at site B, where RDI pipelines are in standby. After a takeover, site B's RDI captures from the source at site B. Both sites share an external lease. RDI database endpoints and example target endpoints use Active-Active replication.](/images/rdi/disaster-recovery.svg)
 
 Each RDI instance is in one of three states:
