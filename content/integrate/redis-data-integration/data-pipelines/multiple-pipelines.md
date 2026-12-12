@@ -26,7 +26,7 @@ for a description of these components.
 
 > [!NOTE]
 > You must use the `redis-di` CLI or RDI API v2 to manage a pipeline other than `default`.
-> RDI API v1 manages only the `default` pipeline. See the
+> See the
 > [RDI API migration guide](/content/integrate/redis-data-integration/reference/api-migration.md)
 > for more information.
 
