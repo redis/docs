@@ -203,6 +203,14 @@ TLS 1.0 and TLS 1.1 connections are considered deprecated in favor of TLS 1.2 or
 Please verify that all clients, apps, and connections support TLS 1.2. Support for the earlier protocols will be removed in a future release.
 Certain operating systems, such as RHEL 8, have already removed support for the earlier protocols. Redis Enterprise Software cannot support connection protocols that are not supported by the underlying operating system.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [7.2.4-64](/content/operate/rs/release-notes/rs-7-2-4-releases/rs-7-2-4-64.md#rest-api-changes) | [LDAP mapping](/content/operate/rs/references/rest-api/objects/ldap_mapping.md) | `email` | Change | Accepts an empty string. |
+| [7.2.4-64](/content/operate/rs/release-notes/rs-7-2-4-releases/rs-7-2-4-64.md#rest-api-changes) | [Create database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v1), [update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `replica_sources`, `crdt_sources` | Change | Returns `400 Bad Request` if a source has encryption enabled but no `server_cert`. The error code is `replica_src_server_cert_missing` or `crdt_src_server_cert_missing`. |
+| [7.2.4-72](/content/operate/rs/release-notes/rs-7-2-4-releases/rs-7-2-4-72.md#rest-api-changes) | [User](/content/operate/rs/references/rest-api/objects/user.md) | `email` | Change | Accepts an empty string. More than one user can have an empty `email`. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Enterprise Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.
