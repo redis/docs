@@ -122,9 +122,7 @@ site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
 
 1.  Do the upgrade steps for a Kubernetes installation whose **When** is after the upgrade.
 
-Note that you don't need to
-[deploy](/content/integrate/redis-data-integration/data-pipelines/deploy.md)
-the RDI configuration again after this step.
+If you changed a source configuration, deploy the updated pipeline.
 
 ### Verifying the upgrade
 
@@ -222,7 +220,11 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 | Step | From | When | Applies to |
 | :-- | :-- | :-- | :-- |
 | [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
+| [Replace the never snapshot mode of MySQL and MariaDB sources](#replace-the-never-snapshot-mode-of-mysql-and-mariadb-sources) | RDI 2.2.x or earlier, with a MySQL or MariaDB source | Before the upgrade | VM and Helm |
+| [Check the SQL Server jobs that read previous values](#check-the-sql-server-jobs-that-read-previous-values) | RDI 2.2.x or earlier, with a SQL Server source | Before the upgrade | VM and Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
+| [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | Before and after the upgrade | VM and Helm |
+| [Replace the Oracle LogMiner batch properties](#replace-the-oracle-logminer-batch-properties) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Add the processor type to your configurations](#add-the-processor-type-to-your-configurations) | RDI 1.19.x or earlier | After the upgrade | VM and Helm |
@@ -263,6 +265,45 @@ and then restart the operator:
 kubectl rollout restart deployment/rdi-operator -n rdi
 ```
 
+### Replace the never snapshot mode of MySQL and MariaDB sources
+
+- **From**: RDI 2.2.x or earlier, with a MySQL or MariaDB source that sets `snapshot.mode: never`
+- **When**: Before the upgrade
+- **Applies to**: VM and Helm installations
+
+RDI 2.4.0 and later reject `snapshot.mode: never` for MySQL and MariaDB sources when you deploy
+the configuration, and the Debezium collector of a source already deployed with it fails at
+startup. Set
+`snapshot.mode` to another mode, such as `no_data`, which also skips the initial snapshot, and
+deploy the configuration:
+
+```yaml
+sources:
+  <source-name>:
+    advanced:
+      source:
+        snapshot.mode: no_data
+```
+
+See [Choose a snapshot mode](/content/integrate/redis-data-integration/data-pipelines/pipeline-config.md#choose-a-snapshot-mode)
+for more information.
+
+### Check the SQL Server jobs that read previous values
+
+- **From**: RDI 2.2.x or earlier, with a SQL Server source and a job that uses `row_format: full`
+  and reads `before`
+- **When**: Before the upgrade
+- **Applies to**: VM and Helm installations
+
+In RDI 2.4.0 and later, when an update leaves a `VARCHAR(MAX)`, `NVARCHAR(MAX)`, or
+`VARBINARY(MAX)` column unchanged, the Debezium collector sets the `before` field of the column
+to a placeholder, which is `__debezium_unavailable_value` by default. Check each job that reads
+`before` for these columns. Make it handle the placeholder separately from `null`, and deploy the
+configuration.
+
+See [SQL Server](/content/integrate/redis-data-integration/data-pipelines/supported-types.md#sql-server)
+for more information.
+
 ### Delete the operator Deployment
 
 - **From**: A version before 1.18.1, with `operator.leaderElection.enabled` set to `true`
@@ -274,6 +315,59 @@ Delete the operator Deployment, and run `helm upgrade` as soon as the command re
 ```bash
 kubectl delete deployment rdi-operator -n rdi --cascade=foreground
 ```
+
+### Update the database.ssl.mode values of MariaDB sources
+
+- **From**: RDI 2.2.x or earlier, with a MariaDB source
+- **When**: Before and after the upgrade
+- **Applies to**: VM and Helm installations
+
+Before the upgrade, check `database.ssl.mode` in the `advanced.source` section of each MariaDB source.
+In RDI 2.2.x and earlier, `preferred` was the default. It used Transport Layer Security (TLS)
+when the server supported it. RDI 2.4.0 has no equivalent mode. Its default, `disable`,
+turns off encryption.
+
+Prepare the new configuration before the upgrade. If the setting is missing or set to
+`preferred`, choose a mode that meets your encryption needs:
+
+- `verify-full` encrypts the connection and verifies the server certificate and hostname.
+- `verify-ca` encrypts the connection and verifies the server certificate.
+- `trust` encrypts the connection without verifying the server certificate.
+- Use `disable` only if you intend to connect without encryption.
+
+For other explicit values, use these replacements:
+
+| Value in RDI 2.2.x or earlier | Value in RDI 2.4.0 and later |
+| :-- | :-- |
+| `disabled` | `disable` |
+| `required` | `trust` |
+| `verify_ca` | `verify-ca` |
+| `verify_identity` | `verify-full` |
+
+If the setting is missing and the connection must stay encrypted throughout the upgrade,
+make sure MariaDB already requires TLS for the collector account. With this protection,
+MariaDB rejects the collector's unencrypted connection until you deploy the new TLS mode.
+
+As soon as the upgrade finishes, deploy the updated pipeline. A collector that still uses
+an old mode name fails to start.
+
+See
+[Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)
+for more information.
+
+### Replace the Oracle LogMiner batch properties
+
+- **From**: RDI 2.2.x or earlier, with an Oracle source that sets any of the Oracle properties
+  that RDI 2.4.0 ignores
+- **When**: After the upgrade
+- **Applies to**: VM and Helm installations
+
+RDI 2.4.0 and later ignore `log.mining.batch.size.*` and several other Oracle properties.
+Remove them, and set the log count properties in place of `log.mining.batch.size.*`. See
+[Tune LogMiner](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/oracle/_index.md#tune-logminer)
+to learn how to set them, and the
+[RDI 2.4.0 release notes](/content/integrate/redis-data-integration/release-notes/rdi-2-4-0.md)
+for the full list of properties.
 
 ### Validate your configurations before you redeploy them
 
