@@ -32,6 +32,7 @@ checklist as you complete each step.
 - [ ] [Enable query log events](#5-enable-query-log-events)
 - [ ] [Check binlog_row_value_options](#6-check-binlog_row_value_options)
 - [ ] [Connect over TLS or mTLS](#7-connect-over-tls-or-mtls)
+- [ ] [Set a unique collector server ID](#8-set-a-unique-collector-server-id)
 ```
 
 ## 1. Create a CDC user
@@ -261,7 +262,38 @@ source's `CERT` and `KEY` secrets, and configures the collector to use it.
 > manages the keystore, so these properties are not only unnecessary, they are rejected when you
 > deploy the pipeline.
 
-## 8. Configuration is complete
+## 8. Set a unique collector server ID
+
+Give every Debezium collector that reads from the same MySQL or MariaDB server a
+different server ID. This includes sources in the same pipeline, separate pipelines,
+and separate RDI installations. Choose an ID that no database server, replica, or
+other replication client in the source cluster uses.
+
+RDI uses `database.server.id: 1` unless you override it. Collectors that use the same
+ID can disconnect each other and interrupt change capture.
+
+Before starting a new collector, set `database.server.id` under that source's
+`advanced.source` section in your pipeline's `config.yaml`:
+
+```yaml
+sources:
+  <source_name>:
+    advanced:
+      source:
+        database.server.id: 184054
+```
+
+Replace `<source_name>` with your source name and `184054` with an unused integer.
+This collector property is separate from the database server's `server-id` setting
+in [Enable the binlog](#2-enable-the-binlog).
+See the Debezium server ID requirements for
+[MySQL](https://debezium.io/documentation/reference/stable/connectors/mysql.html#mysql-property-database-server-id)
+and [MariaDB](https://debezium.io/documentation/reference/stable/connectors/mariadb.html#mariadb-property-database-server-id).
+
+For Redis Cloud, set this property in the source configuration as described in
+[Run pipelines against the same source](/content/operate/rc/rdi/setup.md#run-pipelines-against-the-same-source).
+
+## 9. Configuration is complete
 
 After following the steps above, your MySQL/MariaDB database is ready
 for Debezium to use.
