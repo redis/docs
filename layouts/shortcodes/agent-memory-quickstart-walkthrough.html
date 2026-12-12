@@ -1,0 +1,37 @@
+{{- /*
+  agent-memory-quickstart-walkthrough
+  -----------------------------------
+  Animated walkthrough of the Redis Agent Memory Python quickstart: each step's
+  command types into a terminal, its output appears, and a caption explains it.
+  Runs entirely in the browser; no service is called.
+
+  Usage (no arguments):
+      {{< agent-memory-quickstart-walkthrough >}}
+
+  The editor pane shows the quickstart's real Python examples. They are read
+  from local_examples/ at build time and passed to the script as JSON, so the
+  walkthrough always matches the page's code tabs. The script splits the
+  files on their STEP_START/STEP_END markers and drops the marker lines.
+
+  The captions and the terminal output live in the script.
+*/ -}}
+
+{{- $dir := "local_examples/iris/agent-memory/quickstart/" -}}
+{{- $src := dict
+      "quickstart" (os.ReadFile (print $dir "quickstart.py"))
+      "delete" (os.ReadFile (print $dir "quickstart_delete.py"))
+      "developerGuide" (relref . "/develop/ai/context-engine/agent-memory/developer-guide")
+-}}
+
+{{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
+{{- $v := dict -}}
+{{- range slice "css/agent-memory-quickstart-walkthrough.css" "js/agent-memory-quickstart-walkthrough.js" -}}
+  {{- $v = merge $v (dict . (substr (md5 (os.ReadFile (print "static/" .))) 0 10)) -}}
+{{- end }}
+<link rel="stylesheet" href="{{ "css/agent-memory-quickstart-walkthrough.css" | relURL }}?v={{ index $v "css/agent-memory-quickstart-walkthrough.css" }}">
+<script defer src="{{ "js/agent-memory-quickstart-walkthrough.js" | relURL }}?v={{ index $v "js/agent-memory-quickstart-walkthrough.js" }}"></script>
+
+<div class="amqw" data-amqw>
+  <script type="application/json" data-amqw-src>{{ $src | jsonify | safeJS }}</script>
+  <noscript><p>This walkthrough needs JavaScript. The steps on this page cover the same commands.</p></noscript>
+</div>
