@@ -66,7 +66,9 @@ Redis Search on Flex doesn't support:
 - Prefix, suffix, infix, and wildcard queries on `TAG` fields.
 - The `SUMMARIZE`, `HIGHLIGHT`, `WITHOUTCOUNT`, `SLOP`, and `INORDER` options of `FT.SEARCH`, `DIALECT 4`, and the `HAMMING` scorer.
 
-Filtered vector queries must set a [filter mode](/content/develop/ai/search-and-query/vectors/_index.md#filter-mode) with `HYBRID_POLICY`. Redis Search on Flex doesn't select one automatically.
+<!-- TODO: Replace VERSION_TBD with the first Redis database version in which Redis Search on Flex selects the filter mode automatically. -->
+
+In Redis database versions earlier than VERSION_TBD, filtered vector queries must set a [filter mode](/content/develop/ai/search-and-query/vectors/_index.md#filter-mode) with `HYBRID_POLICY`, because Redis Search on Flex doesn't select one automatically. Starting with Redis database version VERSION_TBD, `HYBRID_POLICY` is optional. If you don't set it, Redis Search on Flex selects the filter mode automatically. If you set it, your setting overrides the automatic selection.
 
 Hash field expiration isn't reflected in the index or in query results. In `FT.AGGREGATE`, numeric values from fields that aren't in the index schema sort as strings. To sort them numerically, convert them with `APPLY to_number(@<field>)`.
 
