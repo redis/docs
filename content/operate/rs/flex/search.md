@@ -47,7 +47,7 @@ After you create the database, create indexes with [`FT.CREATE`](/content/comman
 
 Redis Search on Flex supports:
 
-- HASH documents, and JSON documents, including multi-value JSON paths on `TEXT`, `TAG`, `NUMERIC`, and `GEO` fields
+- HASH documents, and JSON documents, including multi-value JSON paths on `TEXT`, `TAG`, `NUMERIC`, `GEO`, and `VECTOR` fields
 
 - `TEXT`, `TAG`, `NUMERIC`, `GEO`, and `VECTOR` fields
 
@@ -75,7 +75,7 @@ Redis Search on Flex doesn't support:
 
 - [`FT.ALTER`](/content/commands/ft.alter.md). To change an index schema, drop the index and create it again.
 
-- `FT.DROP` and the `DD` option of [`FT.DROPINDEX`](/content/commands/ft.dropindex.md). Use `FT.DROPINDEX`, which keeps the indexed documents.
+- `FT.DROP` and the `DD` option of [`FT.DROPINDEX`](/content/commands/ft.dropindex.md). Use `FT.DROPINDEX` without `DD`, which keeps the indexed documents.
 
 - Cursors, including [`FT.CURSOR READ`](/content/commands/ft.cursor-read.md), [`FT.CURSOR DEL`](/content/commands/ft.cursor-del.md), and the `WITHCURSOR` option of `FT.AGGREGATE`.
 
@@ -99,7 +99,9 @@ Redis Search on Flex doesn't support:
 
 - The `WITHSUFFIXTRIE` option on `TEXT` and `TAG` fields.
 
-- The `NOINDEX` and `SORTABLE` field options.
+- The `NOINDEX` and `SORTABLE` field options. `SORTBY` still works without `SORTABLE`, because Redis Search loads the sort values from the documents.
+
+- The `COMPRESSION` and `TRAINING_THRESHOLD` attributes of `HNSW` vector fields.
 
 - `FT.CREATE` options other than `ON`, `PREFIX`, `FILTER`, `LANGUAGE`, `LANGUAGE_FIELD`, `SCORE`, `SCORE_FIELD`, `STOPWORDS`, `SKIPINITIALSCAN`, `NOOFFSETS`, and `NOFIELDS`.
 
@@ -107,9 +109,7 @@ Redis Search on Flex doesn't support:
 
 Redis Search on Flex doesn't support:
 
-- The `SUMMARIZE`, `HIGHLIGHT`, and `WITHOUTCOUNT` options of `FT.SEARCH`.
-
-- `DIALECT 4`.
+- The `SUMMARIZE` and `HIGHLIGHT` options of `FT.SEARCH`.
 
 - The `HAMMING` scorer, which requires document payloads.
 
@@ -128,6 +128,8 @@ Redis Search on Flex loads fields from the keyspace in the background, which a t
 ### Behavior differences
 
 - Hash field expiration isn't supported.
+
+- [`FT.INFO`](/content/commands/ft.info.md) reports `0` for `offset_vectors_sz_mb`, `doc_table_size_mb`, `sortable_values_size_mb`, and `key_table_size_mb`. It adds a `column_families` map with storage statistics for each part of the index.
 
 - In `FT.AGGREGATE`, numeric values from fields that aren't in the index schema sort as strings. To sort them numerically, convert them with `APPLY to_number(@<field>)`.
 
