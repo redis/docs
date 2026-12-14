@@ -75,7 +75,7 @@ Redis Search on Flex doesn't support:
 
 - [`FT.ALTER`](/content/commands/ft.alter.md). To change an index schema, drop the index and create it again.
 
-- `FT.DROP` and the `DD` option of [`FT.DROPINDEX`](/content/commands/ft.dropindex.md). Use `FT.DROPINDEX` without `DD`, which keeps the indexed documents.
+- The `DD` option of [`FT.DROPINDEX`](/content/commands/ft.dropindex.md). Use `FT.DROPINDEX` without `DD`, which keeps the indexed documents.
 
 - Cursors, including [`FT.CURSOR READ`](/content/commands/ft.cursor-read.md), [`FT.CURSOR DEL`](/content/commands/ft.cursor-del.md), and the `WITHCURSOR` option of `FT.AGGREGATE`.
 
