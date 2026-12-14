@@ -73,6 +73,11 @@ Sub-agents must:
 - Report stampede-test results (concurrency, primary reads, elapsed ms).
 - NOT assume cross-client coordination — each agent works in isolation.
 
+Two sandbox limits to plan for when sub-agents run as headless `claude -p` processes (seen in the matchmaking pilot, December 2026):
+
+- **A sandboxed agent shell can't connect to a local Redis** ("Operation not permitted"), so the agent can only syntax-check its code and says so. Launch it with `--settings '{"sandbox":{"network":{"allowLocalBinding":true,"allowedDomains":["localhost","127.0.0.1"]}}}'`. Repeat `allowLocalBinding` even when the project settings already set it: the override replaces the project's value, and the localhost-only form failed every time without it.
+- **`pkill` and `pgrep` fail inside the agent sandbox** ("sysmond service not found"), so an agent can't run a kill-recovery test. Run those from the orchestrator, and confirm the target process is running before and after the kill.
+
 Outputs of Phase 2:
 
 - Eight client implementations, each with `_index.md`, helper file, primary file, demo server, and any language-specific config (`go.mod`, `Cargo.toml`, `*.csproj`).
