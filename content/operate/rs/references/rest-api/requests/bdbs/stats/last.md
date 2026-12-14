@@ -117,7 +117,7 @@ Returns [statistics]({{< relref "/operate/rs/references/rest-api/objects/statist
       "stime": "2015-05-28T08:06:37Z"
     },
     "2": {
-      "etime": "2015-05-28T08:06:44ZZ",
+      "etime": "2015-05-28T08:06:44Z",
       "used_memory": 5651440.0,
       "no_of_keys": 0.0,
       "stime": "2015-05-28T08:06:37Z"

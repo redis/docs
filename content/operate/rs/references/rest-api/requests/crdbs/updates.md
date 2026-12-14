@@ -36,14 +36,14 @@ For a list of which settings must be identical across all instances and which to
 
 #### Example HTTP request
 
-    POST /v1/crdbs/1/updates
+    POST /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/updates
 
 #### Request headers
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 
@@ -60,6 +60,21 @@ For a list of which settings must be identical across all instances and which to
 #### Request body
 
 Include a [CRDB modify_request object]({{< relref "/operate/rs/references/rest-api/objects/crdb/modify_request" >}}) with updated fields in the request body.
+
+#### Example JSON body
+
+To remove the instance with ID 3 from the Active-Active database:
+
+```json
+{
+    "remove_instances": {
+        "instances": [3]
+    }
+}
+```
+
+> [!WARNING]
+> Unless you set `force_remove`, removing an instance deletes that instance's database. The request doesn't check how many instances remain, so removing every instance deletes all of the Active-Active database's data. To delete an Active-Active database, use [`DELETE /v1/crdbs/{crdb_guid}`](/content/operate/rs/references/rest-api/requests/crdbs/_index.md#delete-crdb) instead.
 
 ### Response {#post-response} 
 

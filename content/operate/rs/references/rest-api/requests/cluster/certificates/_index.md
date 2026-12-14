@@ -54,7 +54,7 @@ Returns a JSON object that contains the cluster's certificates and keys.
 ```json
 {
     "api_cert": "-----BEGIN CERTIFICATE-----...-----END CERTIFICATE-----",
-    "api_key": "-----BEGIN RSA PRIVATE KEY-----...-----END RSA PRIVATE KEY-----"
+    "api_key": "-----BEGIN RSA PRIVATE KEY-----...-----END RSA PRIVATE KEY-----",
     "// additional certificates..."
 }
 ```

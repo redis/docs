@@ -37,6 +37,22 @@ The certificate rotation will be performed on all nodes within the cluster. If
 | Host | cnm.cluster.fqdn | Domain name |
 | Accept | application/json | Accepted media type |
 
+#### Request body
+
+The request body is optional.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| name | string | The internal certificate to rotate: `ccs_internode_encryption` or `data_internode_encryption`. If omitted, rotates all internal certificates. |
+
+#### Example JSON body
+
+```json
+{
+    "name": "data_internode_encryption"
+}
+```
+
 ### Response {#post-response} 
 
 Responds with a `200 OK` status code if the internal certificates successfully rotate across the entire cluster.
