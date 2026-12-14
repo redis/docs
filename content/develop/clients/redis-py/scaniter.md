@@ -103,7 +103,7 @@ r.hset("details", mapping={
 })
 
 for key in r.hscan_iter("details", no_values=True):
-    print(f"Key: {key}, value: {r.hget("details", key)}")
+    print(f"Key: {key}, value: {r.hget('details', key)}")
 # >>> Key: name, value: Mr Benn
 # >>> Key: address, value: 52 Festive Road
 # >>> Key: hobbies, value: Cosplay
