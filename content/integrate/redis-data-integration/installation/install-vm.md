@@ -173,7 +173,7 @@ Follow the steps below for each of your VMs.
     ```
 
     > [!NOTE]
-    > RDI uses [K3s](https://k3s.io/) as part of its implementation.
+    > RDI uses [K3s](https://k3s.io/) version 1.37.2 as part of its implementation.
     > By default, the installer installs K3s in the `/var/lib` directory,
     > but this might be a problem if you have limited space in `/var`
     > or your company policy forbids you to install there. You can
@@ -263,7 +263,8 @@ When starting the RDI installation on the second VM, the installer will detect t
 database is already in use and ask you to confirm that you intend to install RDI with HA.
 
 After the installation is complete, you must set the source and target database secrets
-on both VMs as described in [Deploy a pipeline](/content/integrate/redis-data-integration/data-pipelines/deploy.md). If you use `redis-di` to deploy your configuration, you only need to do this on one of the VMs, not both.
+on both VMs, as described in [Set secrets](/content/integrate/redis-data-integration/data-pipelines/deploy.md#set-secrets).
+Deploy the pipeline only to the primary instance.
 
 In a High Availability setup, the RDI pipeline is only active on the primary instance (VM).
 The two RDI instances will use the RDI database for leader election. If the primary instance fails 
@@ -271,9 +272,10 @@ to renew the lease in the RDI database, it will lose the leadership and a failov
 will take place. After the failover, the secondary instance will become the primary one, 
 and the RDI pipeline will be active on that VM.
 
-The secondary instance keeps the pipeline and its configuration, and reports it with the
-`standby` status, but runs none of its collectors or its stream processor, and it does not
-touch the pipeline's keys in the RDI database. A standby pipeline is read-only, so
+After a failover, the secondary instance keeps the pipeline and its configuration, and reports it
+with the `standby` status, but runs none of its collectors or its stream processor, and it does not
+touch the pipeline's keys in the RDI database. The VM that you install second gets the pipeline
+only when it first becomes the primary instance. A standby pipeline is read-only, so
 running [`redis-di describe`](/content/integrate/redis-data-integration/reference/cli/redis-di-describe.md)
 against the secondary instance works and shows `Status: standby`. Attempting to change a standby pipeline
 fails with `423 Locked` and a message saying that the pipeline is standing by because this instance is
