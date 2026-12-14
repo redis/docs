@@ -100,23 +100,17 @@ three separate steps. The pipelines keep running during these steps.
         keep: true
     ```
 
-    Then, upgrade the installation with the chart of its current RDI version:
+    Then, upgrade the installation with the chart of its current RDI version, and check that
+    every RDI CRD has the annotation `helm.sh/resource-policy: keep`:
 
     ```bash
     helm upgrade rdi rdi-<current-version>.tgz -f rdi-values.yaml -n team-a --wait
-    ```
-
-1.  Check that every RDI CRD has the annotation `helm.sh/resource-policy: keep`:
-
-    ```bash
     kubectl get crd pipelines.rdi.redis.com pipelinereleases.rdi.redis.com replications.rdi.redis.com componentmanifests.rdi.redis.com -o custom-columns='NAME:.metadata.name,POLICY:.metadata.annotations.helm\.sh/resource-policy'
     ```
 
-    If the `POLICY` column doesn't show `keep` for every CRD, repeat step 1. Do not continue
-    until each RDI CRD has the annotation. The next upgrade deletes a CRD without the
-    annotation, and with it the pipelines of every installation in the cluster.
+    The `POLICY` column must show `keep` for every CRD before you continue.
 
-    Add `operator.crd.enabled: false` to the values:
+1.  Add `operator.crd.enabled: false` to the values:
 
     ```yaml
     operator:
@@ -171,8 +165,7 @@ operator:
     enabled: false
 ```
 
-With this setting, an installation creates resources only in its own namespace, and its operator
-manages only the pipelines of that namespace.
+With this setting, an installation creates resources only in its own namespace.
 
 Add the `--wait` flag to the command, so that Helm reports an operator that doesn't start, as
 described in [CRD version check](#crd-version-check):
@@ -214,24 +207,16 @@ Installations in the same cluster need separate values for the following setting
             - team-a.rdi.example.com
   ```
 
-  The `flinkCollector.ingress` and `flinkProcessor.ingress` ingresses also expose the REST API
-  of the Flink JobManager, which doesn't authenticate requests, as described in
-  [Restrict network traffic](#restrict-network-traffic). To scrape their metrics with Prometheus
-  in the same cluster, enable the JobManager and TaskManager `ServiceMonitor` resources instead,
-  which need no ingress. See
-  [Helm installation](/content/integrate/redis-data-integration/observability.md#helm-installation).
-
   Alternatively, use a separate ingress class or load balancer for each installation.
-- **Leader election lease**: If several installations use leader election with the same
-  DynamoDB table, Google Cloud Storage (GCS) bucket, or Cosmos DB container, give each
-  installation its own `operator.leaderElection.dynamoDBLease.keyName`,
-  `operator.leaderElection.gcsLease.objectName`, or `operator.leaderElection.cosmosLease.itemID`.
+- **Leader election lease**: If several installations use leases in the same DynamoDB table,
+  Google Cloud Storage (GCS) bucket, or Cosmos DB container, follow
+  [Share a lease store between DR setups](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#share-a-lease-store-between-dr-setups).
 
 ### Settings to keep at their default
 
-In every installation of RDI 2.4.0 or later, keep `reloader.reloader.watchGlobally` at its
-default value, `false`. Enabling it creates resources outside the namespace with fixed names, which collide between
-installations.
+Keep `reloader.reloader.watchGlobally` at its default value, `false`, in every installation.
+With `true`, the installation creates resources outside the namespace with fixed names, which
+collide between installations.
 
 ## Give teams access
 
@@ -260,13 +245,14 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
-Only the `rdi-crds` chart creates cluster-scoped resources. The service accounts of an
-installation have permissions only in the namespace of that installation, apart from reading
-the RDI CRDs.
-
 ## Limit resource usage
 
 To limit the CPU and memory of a team, use a ResourceQuota in its namespace.
+
+1.  Choose a quota size that covers the requests and limits of all RDI pods in the namespace.
+    See [Default requests and limits](#default-requests-and-limits). Leave room for the
+    additional pod that Kubernetes starts during an update of the operator, the API, Reloader,
+    the Collector API, or the metrics exporter.
 
 1.  Create a ResourceQuota in the team namespace that limits the CPU requests, the memory
     requests, and the memory limits, for example:
@@ -287,16 +273,9 @@ To limit the CPU and memory of a team, use a ResourceQuota in its namespace.
     Every container of RDI 2.4.0 and later sets CPU and memory requests and a memory limit, so
     the namespace of such an installation needs no LimitRange.
 
-1.  Size the quota so that it covers the requests and limits of all RDI pods in the namespace.
-    See [Default requests and limits](#default-requests-and-limits). Leave room for the
-    additional pod that Kubernetes starts during an update of the operator, the API, Reloader,
-    the Collector API, or the metrics exporter.
-
-Do not limit `limits.cpu`. The CPU request of a container is the CPU it is guaranteed when the
-node is busy, and it is what the quota counts for the team. A CPU limit would throttle a
-container even when CPU is idle. RDI therefore sets no CPU limits, so that its components can
-use the idle CPU of their node. Kubernetes rejects pods without a CPU limit in a namespace
-whose quota limits `limits.cpu`.
+Leave `limits.cpu` out of the quota. RDI sets no CPU limits, so that its components can use
+the idle CPU of their node. Kubernetes rejects pods without a CPU limit in a namespace whose
+quota sets `limits.cpu`.
 
 When a limit is reached:
 
@@ -339,9 +318,8 @@ of its own.
 
 All pods of a team run in its namespace, so standard Kubernetes tooling, such as
 metrics-server, kube-state-metrics, and Prometheus, reports the resource usage of each team per
-namespace. Cost allocation tools that attribute costs by namespace, such as OpenCost, attribute
-the usage of RDI to the team that owns the namespace. For example, these Prometheus queries
-return the CPU and memory usage of each namespace:
+namespace. For example, these Prometheus queries return the CPU and memory usage of each
+namespace:
 
 ```promql
 sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))
@@ -349,10 +327,9 @@ sum by (namespace) (container_memory_working_set_bytes{container!=""})
 ```
 
 All pods of a pipeline have the labels `app.kubernetes.io/name: pipeline` and
-`app.kubernetes.io/instance: <pipeline-name>`. The pods of the operator, the API, and Reloader
-don't belong to any pipeline. Their usage, which is the usage of the namespace without that of
-its pipelines, is the overhead of the installation of the team. To break down the usage per
-pipeline, export these pod labels, for example with this kube-state-metrics flag:
+`app.kubernetes.io/instance: <pipeline-name>`. The other pods, of the operator, the API, and
+Reloader, are the overhead of the installation. To break down the usage per pipeline, export
+these pod labels, for example with this kube-state-metrics flag:
 
 ```bash
 --metric-labels-allowlist=pods=[app.kubernetes.io/name,app.kubernetes.io/instance]
@@ -370,9 +347,6 @@ sum by (namespace, label_app_kubernetes_io_instance) (
 
 ## Restrict network traffic
 
-RDI doesn't create any NetworkPolicy resources. The cluster administrator creates and maintains
-them.
-
 To isolate teams at the network level, add NetworkPolicy resources to each team namespace. These
 should allow:
 
@@ -383,7 +357,11 @@ You can then deny all other traffic from and to other namespaces.
 
 > [!WARNING]
 > The Collector API and the REST API of the Flink JobManagers don't authenticate requests. Do
-> not allow traffic to them from outside the namespace.
+> not allow traffic to them from outside the namespace. The `flinkCollector.ingress` and
+> `flinkProcessor.ingress` ingresses expose this REST API. To scrape the Flink metrics with
+> Prometheus in the same cluster, enable the JobManager and TaskManager `ServiceMonitor`
+> resources instead, which need no ingress. See
+> [Helm installation](/content/integrate/redis-data-integration/observability.md#helm-installation).
 
 | Components | Pod selector | Direction | Port | Notes |
 | :-- | :-- | :-- | :-- | :-- |
@@ -400,15 +378,28 @@ You can then deny all other traffic from and to other namespaces.
 The rows for the pipeline components select all pods of the pipelines with one label, so the
 policies also apply to pipelines that a team creates later.
 
+The operator can authenticate to its lease store, and the Flink collector to Google Cloud
+Spanner, with a workload identity. These pods then also need egress to the token endpoint or
+metadata server of the cloud provider. See the documentation of the cloud provider for the
+addresses and ports:
+
+- **IAM roles for service accounts on Amazon Elastic Kubernetes Service (EKS)**: The
+  [AWS Security Token Service (STS) endpoint](https://docs.aws.amazon.com/eks/latest/userguide/configure-sts-endpoint.html).
+- **EKS Pod Identity**: The
+  [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
+- **Workload Identity Federation for Google Kubernetes Engine (GKE)**: The
+  [GKE metadata server](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/network-policy).
+- **Microsoft Entra Workload ID on Azure Kubernetes Service (AKS)**: The
+  [Microsoft Entra authentication endpoint](https://learn.microsoft.com/en-us/azure/aks/outbound-rules-control-egress).
+
 ## Upgrade
 
-Upgrade the `rdi-crds` chart first if necessary. It must not be older than the newest
-installation in the cluster, as described in
-[Supported version combinations](#supported-version-combinations). This is the only
-requirement, so you can upgrade each installation on its own schedule.
+The `rdi-crds` chart must not be older than the newest installation in the cluster, as
+described in [Supported version combinations](#supported-version-combinations). Apart from
+that, you can upgrade each installation on its own schedule.
 
-1.  Upgrade the `rdi-crds` chart first, if required. If you installed the chart with a values
-    file, pass it again with the `-f` flag.
+1.  If the `rdi-crds` chart is older than the new RDI version, upgrade it first. If you
+    installed the chart with a values file, pass it again with the `-f` flag.
 
     ```bash
     helm upgrade rdi-crds rdi-crds-$RDI_VERSION.tgz -f rdi-crds-values.yaml -n rdi-crds
@@ -454,13 +445,12 @@ Then run the installation or upgrade of the RDI installation again.
 
 Roll back an installation as described in
 [Verifying the upgrade](/content/integrate/redis-data-integration/installation/upgrade.md#verifying-the-upgrade).
-Roll back the installations before the `rdi-crds` chart.
+Keep the `rdi-crds` chart at its version, since its CRDs work with installations of older
+RDI versions.
 
 > [!WARNING]
 > Do not roll back or downgrade the `rdi-crds` chart to a version older than the newest
-> installation in the cluster. The installations of a newer version would lose pipeline data,
-> and the CRD version check doesn't report it, because the operator checks the version only
-> when it starts.
+> installation in the cluster. The installations of a newer version would lose pipeline data.
 
 ## Uninstall
 
