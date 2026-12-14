@@ -712,6 +712,214 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
   .sdiff-bar-rows .sdiff-main { gap: 6px; }
 }
 
+/* ---------------------------------------------- all the pages on one page --
+   "Show all on one page" puts every page that the branch changes on this
+   page, one after the other (see "all the pages on one page" in the
+   script). */
+
+/* The option, at the end of the list of the branch's pages, under a line.
+   It stays at the bottom of the list while a long list scrolls, so it is
+   always in reach. The lower edge that it keeps to is the list's, less the
+   list's padding, and its shadow covers that padding so no row shows below
+   it. */
+.sdiff-list-foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+  background: var(--sdiff-ink);
+  box-shadow: 0 6px 0 var(--sdiff-ink);
+}
+
+/* It looks like a row of the list: its words start where the pages' titles
+   start, and its tick is where their numbers are. */
+.sdiff-all-btn {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sdiff-all-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .1); }
+
+/* The tick shows while all the pages do. Its room is always there. */
+.sdiff-all-tick {
+  display: inline-flex;
+  justify-content: flex-end;
+  min-width: 1.3em;
+  visibility: hidden;
+}
+
+.sdiff-all-btn[aria-pressed="true"] .sdiff-all-tick { visibility: visible; }
+
+.sdiff-all-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+/* The pages that come before this page go above its article, and the ones
+   that come after it go below, in the article's column. */
+.sdiff-all { display: block; }
+.sdiff-all[hidden] { display: none; }
+.sdiff-all:last-child { margin-top: 48px; }
+
+/* A column that lays its content out in a row: the pages still go above and
+   below the article, not beside it. */
+.sdiff-all-row { flex-wrap: wrap; }
+.sdiff-all-row > .sdiff-all { flex: 0 0 100%; }
+
+.sdiff-sec { padding-bottom: 48px; }
+
+/* The strip above each page: its number in the branch, and where it lives. */
+.sdiff-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--sdiff-ink);
+  color: #fff;
+  font: 500 14px/1.3 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+}
+
+.sdiff-sec-n {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sdiff-sec-path {
+  min-width: 0;
+  color: #9FB0B8;
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* "New page". It doesn't make its strip taller than the others. */
+.sdiff-sec-tag {
+  flex: none;
+  margin: -2px 0 -2px auto;
+  padding: 0 8px;
+  border: 1px solid rgb(var(--sdiff-add));
+  border-radius: 999px;
+  background: rgba(var(--sdiff-add), .3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* What a page's place says until the page is there. It is about as tall as
+   a screenful of text is not, so the pages below it are not far off. */
+.sdiff-sec-note {
+  margin: 0;
+  padding: 40px 14px 160px;
+  color: #5C707A;
+  font: 400 14px/1.4 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+}
+
+.sdiff-sec-note a { color: inherit; text-decoration: underline; }
+
+/* A page's frame. The script makes it as tall as its page, so it never
+   scrolls. It shows once its page has been compared. Until then it takes no
+   room at all, so nothing moves when it is put in the page.
+
+   A frame cuts off what is outside it, and the marks draw a little outside
+   their text: the outline of an added block, the flash of the change that
+   the arrows went to. So the frame is wider than the column by 10px on each
+   side, and its page has that much padding (see "a page in a frame"): the
+   text lines up with this page's text, and the marks have their room. */
+.sdiff-frame {
+  display: block;
+  width: calc(100% + 20px);
+  height: 0;
+  margin: 0 -10px;
+  border: 0;
+  visibility: hidden;
+}
+
+.sdiff-frame-on { visibility: visible; }
+
+/* A page whose theme isn't this page's (see "a page in a frame"). It shows
+   as a box, which is as wide as the column. */
+.sdiff-frame-boxed {
+  width: 100%;
+  margin: 0;
+  border-radius: 8px;
+}
+
+.sdiff-frame-boxed.sdiff-frame-on { margin-top: 8px; }
+
+/* "On this page" lists this page's headings. While another page is being
+   read it goes, and keeps its room. */
+html.sdiff-all-away main > section:has(#TableOfContents) { visibility: hidden; }
+
+/* The form at the end of this page that asks whether the page was helpful
+   would sit between two pages. The pages in frames don't show theirs either
+   (see "a page in a frame"). */
+html.sdiff-all-on #page-feedback { display: none; }
+
+/* ------------------------------------------------------ a page in a frame --
+   The script marks a page that it writes into a frame (see prepare() in the
+   script): `sdiff-embed` on the root, and `sdiff-embed-path` on each element
+   from the body down to the one that holds the article. Everything else goes:
+   the header, the menus, the footer. What is left fills the frame. */
+
+html.sdiff-embed,
+html.sdiff-embed body {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  /* The site keeps room for a scrollbar, which a frame never has. */
+  scrollbar-gutter: auto !important;
+}
+
+html.sdiff-embed .sdiff-embed-path {
+  display: block !important;
+  width: auto !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html.sdiff-embed-prose .sdiff-embed-path > :not(.sdiff-embed-path, section.prose, .sdiff-ui, script, style, link, base),
+html.sdiff-embed-main body > :not(main, .sdiff-ui, script, style, link, base) {
+  display: none !important;
+}
+
+/* Room at the sides for what the marks draw outside their text. The frame
+   is wider than its column by as much (see ".sdiff-frame"). */
+html.sdiff-embed section.prose {
+  padding: 20px 10px 8px !important;
+}
+
+/* A dark page among light ones, or a light page among dark ones, shows as a
+   box. Its text keeps off the box's edges. */
+html.sdiff-embed-boxed section.prose {
+  padding: 24px 24px 20px !important;
+}
+
+/* The form that asks whether the page was helpful, and this page's own bar:
+   the page around the frame has the bar. */
+html.sdiff-embed #page-feedback,
+html.sdiff-embed .sdiff-above-footer {
+  display: none !important;
+}
+
 /* ------------------------------------------------------- on dark pages --
    The Iris and Redis Ultra pages have a dark theme (body.iris-dark, see
    layouts/partials/has-dark-theme.html), and their background is the bar's
@@ -796,6 +1004,24 @@ body.iris-dark .sdiff-list-n,
 body.iris-dark .sdiff-list-path {
   color: #5C707A;
 }
+
+body.iris-dark .sdiff-list-foot {
+  border-top-color: rgba(9, 26, 35, .16);
+  background: #fff;
+  box-shadow: 0 6px 0 #fff;
+}
+
+body.iris-dark .sdiff-all-btn { color: var(--sdiff-ink); }
+body.iris-dark .sdiff-all-btn:hover:not(:disabled) { background: rgba(9, 26, 35, .07); }
+
+/* The strips above the pages, like the bar: light on a dark page. */
+body.iris-dark .sdiff-sec-head {
+  background: #fff;
+  color: var(--sdiff-ink);
+}
+
+body.iris-dark .sdiff-sec-path { color: #46585F; }
+body.iris-dark .sdiff-sec-note { color: #9FB0B8; }
 
 /* -------------------------------------------- from a change to its source --
    A click on a change opens its place in the branch's diff on GitHub (see
