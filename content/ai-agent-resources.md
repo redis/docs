@@ -272,7 +272,7 @@ API references are available for the following client libraries:
 
 - [redis-py](https://redis.readthedocs.io/en/stable/commands.html)
 - [jedis](https://javadoc.io/doc/redis.clients/jedis/latest/index.html)
-- [lettuce](https://lettuce.io/core/release/reference/index.html)
+- [lettuce](https://redis.github.io/lettuce/)
 - [go-redis](https://pkg.go.dev/github.com/redis/go-redis/v9)
 - [redis-rs](https://docs.rs/redis/latest/redis/)
 
