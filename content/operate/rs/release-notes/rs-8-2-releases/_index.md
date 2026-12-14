@@ -153,6 +153,16 @@ V1 Prometheus metrics are deprecated but still available. To transition to the n
 
 As part of the transition to the metrics stream engine, some internal cluster manager alerts were deprecated in favor of external monitoring solutions. See the [alerts transition plan](/content/operate/rs/references/alerts/alerts-v1-to-v2.md) for guidance.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `state_machine_smart_client_handoffs_delay_ms` | Change | Minimum changed from 0 to 1. |
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `smtp_use_tls` | Removed | Use `smtp_tls_mode` instead. |
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `maxclients` | Change | Can be set lower than the current value, down to the minimum the database configuration requires. Previously, a value lower than the current value returned an error. |
+| [8.2.6-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-6-25.md#rest-api-changes) | [Create database v2](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v2) | `node_uid` in `recovery_plan.original_bdb_shards` | Change | No longer required for each shard. |
+| [8.2.6-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-6-25.md#rest-api-changes) | [Create database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v1), [update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `bigstore_ram_size` | Change | For Redis Flex databases, returns `406 Not Acceptable` with the error code `insufficient_resources` if the RAM per shard, counting replica shards, would be less than 50 MB. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.

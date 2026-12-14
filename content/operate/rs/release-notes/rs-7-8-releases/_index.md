@@ -261,6 +261,18 @@ This change will only affect you if you use containers outside the official [Red
 
 To use Ubuntu-based images after this change, you can specify the operating system suffix in the image tag. For example, use the image tag `7.4.2-216.focal` instead of `7.4.2-216`.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Database](/content/operate/rs/references/rest-api/objects/bdb/_index.md) | `shards_count` | Change | Maximum increased from 512 to 1024. |
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Database](/content/operate/rs/references/rest-api/objects/bdb/_index.md) | `syncer_mode` | Change | Can be set in [update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) requests. `distributed` enables `replica_sync_dist` and `crdt_sync_dist`, and `centralized` disables them. |
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Update license](/content/operate/rs/references/rest-api/requests/license/_index.md#put-license) | | Change | Rejects an empty license string. Previously, an empty string deleted the installed license. |
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Recover database](/content/operate/rs/references/rest-api/requests/bdbs/actions/recover.md#post-bdbs-actions-recover) | | Change | Returns `406 Not Acceptable` with the error code `missing_recovery_files` if recovery files are missing, unless `recover_without_data` is `true`. |
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Certificate rotation job settings](/content/operate/rs/references/rest-api/objects/job_scheduler/cert_rotation_job_settings.md), [CCS rotation job settings](/content/operate/rs/references/rest-api/objects/job_scheduler/rotate_ccs_job_settings.md) | | Change | Fields are no longer all required. An update can include only the fields you want to change. |
+| [7.8.2-34](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-34.md#rest-api-changes) | [Node action](/content/operate/rs/references/rest-api/requests/nodes/actions.md#post-node-action) `maintenance_off` | `snapshot_name`, `skip_shards_restore` | Change | Can be used together in the same request. |
+| [7.8.2-60](/content/operate/rs/release-notes/rs-7-8-releases/rs-7-8-2-60.md#rest-api-changes) | [Update cluster settings](/content/operate/rs/references/rest-api/requests/cluster/_index.md#put-cluster) | `data_cipher_list`, `control_cipher_suites`, `sentinel_cipher_suites`, `data_cipher_suites_tls_1_3` | Change | Returns `406 Not Acceptable` with the error code `tls_cipher_update_not_allowed` if any node runs in FIPS mode and the request changes a cipher setting. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.
