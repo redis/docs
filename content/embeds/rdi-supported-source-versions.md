@@ -6,7 +6,7 @@
 | MySQL | 5.7, 8.0.x, 8.4.x, 9.0, 9.1 | 8.0.x | 8.0 |
 | PostgreSQL | 10, 11, 12, 13, 14, 15, 16, 17, 18 | 11, 12, 13, 14, 15, 16, 17, 18 | 15 |
 | Supabase (uses PostgreSQL) | 10, 11, 12, 13, 14, 15, 16, 17  | - | - |
-| SQL Server | 2017, 2019, 2022 | 2016, 2017, 2019, 2022 | 2019 |
+| SQL Server | 2017, 2019, 2022, [2025 (RDI 2.4.0 and later)](/content/integrate/redis-data-integration/data-pipelines/supported-types.md#sql-server) | 2016, 2017, 2019, 2022 | 2019 |
 | Spanner | - | - | All versions |
 | AlloyDB for PostgreSQL | 14.2, 15.7 | - | 14.2, 15.7 |
 | AWS Aurora/PostgreSQL | 15 | 15 | - |
