@@ -23,7 +23,8 @@
      8. The list of the branch's pages ends with an option, "Show all on one
         page", that puts every page that the branch changes on this page,
         one after the other, so a reviewer can read the whole branch in one
-        scroll. The same option goes back to one page.
+        scroll. The site's menus beside the pages show the page that is
+        being read. The same option goes back to one page.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -4152,6 +4153,9 @@
     },
     place: placeNow,
     go: goPlace,
+    /* To a heading of this page, for a link of its "On this page" that is
+       pressed in the window (see "the site's menus"). */
+    heading: toHeading,
     /* Counts the changes again. A page that was compared while its frame
        wasn't showing has had no layout to count them by. */
     recount: function () { refreshCount(); }
@@ -4229,6 +4233,15 @@
 
   /* In a frame: what the other scripts of this page and its links do to the
      window, they do to the window of the page around it. */
+  /* Goes to a heading of this page. */
+  function toHeading(id) {
+    var el = null;
+    try { el = document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+    if (!el || !el.getClientRects().length) return false;
+    scrollToY(el.getBoundingClientRect().top + view.base());
+    return true;
+  }
+
   function setUpEmbed() {
     /* The code tabs scroll the window to keep a tab where it was. */
     window.scrollTo = function (a, b) {
@@ -4243,12 +4256,11 @@
       EMBED.away(ev.target);
       /* A link to a heading of this page goes to the heading. Every other
          link opens in the window (see prepare()). */
-      var a = ev.target.closest && ev.target.closest('a[href]'), href = a ? a.getAttribute('href') : '', el = null;
+      var a = ev.target.closest && ev.target.closest('a[href]'), href = a ? a.getAttribute('href') : '';
       if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       if (href.charAt(0) !== '#') return;
       ev.preventDefault();
-      try { el = document.getElementById(decodeURIComponent(href.slice(1))); } catch (e) { el = null; }
-      if (el && el.getClientRects().length) scrollToY(el.getBoundingClientRect().top + view.base());
+      toHeading(href.slice(1));
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') EMBED.escape();
@@ -4711,6 +4723,183 @@
     });
   }
 
+  /* ---- the site's menus ----
+     The menu down the side of the page and the column on the other side
+     ("Edit this page", "On this page") are in the window, beside every page
+     of the view, and each is about one page. They show the page that is
+     being read: this page's own, or copies of what another page has in its
+     document. A frame doesn't show them, but they are there (see "a page in
+     a frame" in the style sheet). */
+
+  var menus = null;
+  /* What a page that has no menu, or no column, puts in that place. */
+  var NO_MENU = { nodes: null, s: null };
+
+  /* Where a document has them: the menu, and the box in the column on the
+     other side. */
+  function menuPlaces(doc) {
+    var col = doc.querySelector('main > section:not(.prose)');
+    return { side: doc.getElementById('sidebar'), box: col ? col.firstElementChild : null };
+  }
+
+  /* The menu's parts that are about the page. The button that opens the
+     download dialog, and the dialog, are the window's: they stay. */
+  function sideParts(side) {
+    return Array.prototype.filter.call(side.children, function (el) {
+      return !/^(dialog|script|style)$/.test(el.localName) && !el.classList.contains('sdiff-ui') &&
+        !el.querySelector('[data-open-download]');
+    });
+  }
+
+  function setUpMenus() {
+    var p = menuPlaces(document);
+    menus = {
+      side: p.side,
+      box: p.box,
+      own: {
+        side: p.side ? { nodes: sideParts(p.side), s: null } : NO_MENU,
+        box: p.box ? { nodes: Array.prototype.slice.call(p.box.children), s: null } : NO_MENU
+      }
+    };
+    menus.sideAt = menus.own.side;
+    menus.boxAt = menus.own.box;
+    if (p.box) p.box.addEventListener('click', menuClick);
+  }
+
+  /* A copy of a part of another page's menus. */
+  function menuCopy(el) {
+    var copy = document.importNode(el, true), from = el.querySelectorAll('a[href]'), to = copy.querySelectorAll('a[href]'), i;
+    /* A link leads where it leads on its own page. */
+    for (i = 0; i < to.length; i++) {
+      if (from[i].getAttribute('href').charAt(0) !== '#') to[i].setAttribute('href', from[i].href);
+    }
+    /* A version that is chosen in the menu is chosen for the window's
+       address, which is this page's. A copy doesn't offer the choice. */
+    Array.prototype.forEach.call(copy.querySelectorAll('.menu__version-selector'), function (v) {
+      v.style.display = 'none';
+    });
+    return copy;
+  }
+
+  /* The copies of a page's menus, made when the page is first read. */
+  function menusOf(s) {
+    if (s.menus) return s.menus;
+    var p = menuPlaces(s.frame.contentDocument), set = { side: NO_MENU, box: NO_MENU };
+    if (menus.side && p.side) set.side = { nodes: sideParts(p.side).map(menuCopy), s: s };
+    if (menus.box && p.box) {
+      set.box = { nodes: Array.prototype.map.call(p.box.children, menuCopy), s: s };
+      followList(s, p.box, set.box.nodes);
+    }
+    s.menus = set;
+    return set;
+  }
+
+  /* The site's script marks the heading that is in the window in a page's
+     "On this page", and in a frame it does so on the list that doesn't
+     show. The copy is kept the same as that list, so it marks what the
+     page's own list marks. */
+  function followList(s, box, copies) {
+    var from = box.querySelectorAll('#TableOfContents a'), to = [], Watch = s.frame.contentWindow.MutationObserver;
+    copies.forEach(function (c) {
+      to = to.concat(Array.prototype.slice.call(c.querySelectorAll('#TableOfContents a')));
+    });
+    if (!from.length || from.length !== to.length) return;
+    function follow() {
+      for (var i = 0; i < to.length; i++) {
+        if (to[i].className !== from[i].className) to[i].className = from[i].className;
+      }
+    }
+    if (Watch) new Watch(follow).observe(box, { attributes: true, attributeFilter: ['class'], subtree: true });
+    follow();
+  }
+
+  /* The lists of a menu that scroll, as the site's own script finds them. */
+  function scrollLists(nodes) {
+    var out = [];
+    (nodes || []).forEach(function (n) {
+      if (n.classList.contains('overflow-y-auto')) out.push(n);
+      out = out.concat(Array.prototype.slice.call(n.querySelectorAll('.overflow-y-auto')));
+    });
+    return out;
+  }
+
+  /* Puts a page's menu in the menu's place. Each page's lists keep how far
+     the reader scrolled them. A menu that shows for the first time is
+     scrolled to its own page's entry, as the site does when a page opens.
+     In a narrow window the menu is part of the page and not beside it: it
+     is left alone there, because another page's would move the text. */
+  function putSide(half, always) {
+    var was = menus.sideAt, side = menus.side, end;
+    if (!side || half === was) return;
+    if (!always && getComputedStyle(side).position !== 'fixed') return;
+    menus.sideAt = half;
+    was.tops = scrollLists(was.nodes).map(function (l) { return l.scrollTop; });
+    (was.nodes || []).forEach(function (n) { n.remove(); });
+    end = side.firstChild;
+    (half.nodes || []).forEach(function (n) { side.insertBefore(n, end); });
+    side.classList.toggle('sdiff-menu-none', !half.nodes);
+    scrollLists(half.nodes).forEach(function (l, i) {
+      var a;
+      if (half.tops) {
+        l.scrollTop = half.tops[i] || 0;
+        return;
+      }
+      a = l.querySelector('a.active');
+      if (a) l.scrollTop = Math.max(0, a.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop - 20);
+    });
+  }
+
+  /* The same for the column on the other side. Its box is what scrolls. */
+  function putBox(half) {
+    var was = menus.boxAt, box = menus.box;
+    if (!box || half === was) return;
+    menus.boxAt = half;
+    was.top = box.scrollTop;
+    (was.nodes || []).forEach(function (n) { n.remove(); });
+    (half.nodes || []).forEach(function (n) { box.appendChild(n); });
+    box.classList.toggle('sdiff-menu-none', !half.nodes);
+    box.scrollTop = half.top || 0;
+  }
+
+  /* The menus of the page that is being read. A page that didn't load has
+     none. For a page that is still on its way, what shows stays until the
+     page is there. */
+  function paintMenus() {
+    var s = all.secs && all.secs[all.cur], set;
+    if (!menus) {
+      if (!all.on) return;
+      setUpMenus();
+    }
+    if (!all.on || !s || s.host) set = menus.own;
+    else if (s.state === 'ready' && s.frame) set = menusOf(s);
+    else if (s.state === 'failed') set = { side: NO_MENU, box: NO_MENU };
+    else return;
+    putSide(set.side, !all.on);
+    putBox(set.box);
+  }
+
+  /* A press in the copy of another page's column. A link of its "On this
+     page" goes to the heading in that page. The button for the download
+     dialog has this page's button open it: the dialog is the window's, and
+     the copy of a button opens nothing. */
+  function menuClick(ev) {
+    var half = menus.boxAt, t = ev.target, a, href, own;
+    if (!half.s || !t.closest) return;
+    if (t.closest('[data-open-download]')) {
+      own = (menus.own.box.nodes || []).concat(menus.side ? [menus.side] : []).map(function (n) {
+        return n.matches('[data-open-download]') ? n : n.querySelector('[data-open-download]');
+      }).filter(Boolean)[0];
+      if (own) own.click();
+      return;
+    }
+    a = t.closest('a[href]');
+    href = a ? a.getAttribute('href') : '';
+    if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    if (href.charAt(0) !== '#') return;
+    ev.preventDefault();
+    if (half.s.remote && half.s.remote.heading) half.s.remote.heading(href.slice(1));
+  }
+
   /* The changes of the whole branch: how many all the pages have together,
      how many the pages before the one that is being read have, and how many
      marks make them up. A page's changes are counted from where its marks
@@ -4751,8 +4940,7 @@
     pagesLabel.textContent = 'All pages';
     aimPageLink(pageLinks[0], -1, all.cur);
     aimPageLink(pageLinks[1], 1, all.cur);
-    /* "On this page" is about this page. */
-    document.documentElement.classList.toggle('sdiff-all-away', !s.host);
+    paintMenus();
 
     if (state === 'new') {
       text = short = 'New';
@@ -5051,9 +5239,10 @@
     anchor(false);
     was = liveRoot.getBoundingClientRect().top;
     all.before.hidden = all.after.hidden = true;
-    root.classList.remove('sdiff-all-on', 'sdiff-all-away');
+    root.classList.remove('sdiff-all-on');
     all.on = false;
     picked = -1;
+    paintMenus();
     if (fitBox) fitBox();
     moveBy(liveRoot.getBoundingClientRect().top - was);
     anchor(true);
