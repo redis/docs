@@ -863,9 +863,10 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
 
 .sdiff-frame-boxed.sdiff-frame-on { margin-top: 8px; }
 
-/* "On this page" lists this page's headings. While another page is being
-   read it goes, and keeps its room. */
-html.sdiff-all-away main > section:has(#TableOfContents) { visibility: hidden; }
+/* The site's menus beside the pages show the page that is being read (see
+   "the site's menus" in the script). A page that has no menu, or nothing
+   for the other column, leaves that room empty. */
+.sdiff-menu-none { visibility: hidden; }
 
 /* The form at the end of this page that asks whether the page was helpful
    would sit between two pages. The pages in frames don't show theirs either
