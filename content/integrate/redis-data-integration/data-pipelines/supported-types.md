@@ -384,10 +384,8 @@ RDI captures SQL Server changes via the
 CDC must be enabled at both the database and table level. See
 [Prepare SQL Server for RDI](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/sql-server.md).
 
-SQL Server 2025 support starts with RDI 2.4.0.
-
 > [!WARNING]
-> RDI 2.4.0 does not replicate SQL Server 2025's native `json` and `vector` columns. These columns are omitted from rows sent to Redis and from source schema discovery without a warning. Other columns in the same row are replicated. To ingest JSON values, store them in `NVARCHAR(MAX)` columns.
+> RDI does not replicate SQL Server 2025's native `json` and `vector` columns. These columns are omitted from rows sent to Redis and from source schema discovery without a warning. Other columns in the same row are replicated. To ingest JSON values, store them in `NVARCHAR(MAX)` columns.
 
 ### Supported types
 
