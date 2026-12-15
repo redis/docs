@@ -25,6 +25,9 @@
         one after the other, so a reviewer can read the whole branch in one
         scroll. The site's menus beside the pages show the page that is
         being read. The same option goes back to one page.
+     9. "Side by side", the fourth of the bar's modes, shows the page twice,
+        next to each other: as it is on the live site, and as the branch
+        builds it. Each is the whole page, so a change of look shows too.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -74,15 +77,26 @@
     }
   }
 
+  /* "Side by side" has two frames of its own (see "side by side"), and each
+     holds a whole page that scrolls in its frame. SIDE is 'new' in the frame
+     with this branch's page and 'old' in the frame with the live page. In
+     the live page the script works the other way round (MIRROR): the page it
+     is on is the live one, and the page it compares with is the branch's.
+     What it marks as added there is what the branch removes. The live page
+     has no settings for this script, and takes none from its own tag. */
+  var SIDE = (EMBED && EMBED.side) || '';
+  var MIRROR = SIDE === 'old';
+  if (MIRROR) opts = {};
+
   /* The staging root comes from Hugo's baseURL, because a branch name can hold
      slashes and so can't be read back out of the address. */
-  var NEW_ROOT = dirPath(opts.stagingRoot || window.HUGO_BASEURL);
-  var OLD_ROOT = dirPath(opts.liveRoot || '/docs/latest/');
+  var NEW_ROOT = MIRROR ? EMBED.roots.live : dirPath(opts.stagingRoot || window.HUGO_BASEURL);
+  var OLD_ROOT = MIRROR ? EMBED.roots.staging : dirPath(opts.liveRoot || '/docs/latest/');
   /* In a frame the page's address is given, in case the frame couldn't take
      it (see writeFrame()). */
   var here = EMBED ? EMBED.path : location.pathname;
   if (here + '/' === NEW_ROOT) here = NEW_ROOT;
-  if (NEW_ROOT.indexOf('/docs/staging/') < 0 || here.indexOf(NEW_ROOT) !== 0) return;
+  if ((!MIRROR && NEW_ROOT.indexOf('/docs/staging/') < 0) || here.indexOf(NEW_ROOT) !== 0) return;
   if (window.__sdiff) return;
 
   var OLD_URL = OLD_ROOT + here.slice(NEW_ROOT.length);
@@ -1300,6 +1314,18 @@
      page of the branch is on this one now, a record for each of those pages
      once the view has been opened, and which of them is being read. */
   var all = { on: false, secs: null, cur: -1 };
+  /* "Side by side" (see "side by side"): whether it is on, its two frames
+     once it has been opened, which of them the reader scrolls, and the
+     change that the arrows last went to with where that left the branch's
+     frame. */
+  var side = { on: false, el: null, panes: null, lead: 'new', at: -1, y: -1, rec: null, landed: false, pairs: null, spots: null };
+  var sideBtn = null;
+  /* The live page as the site sent it, once it has arrived: what "Side by
+     side" puts beside this page. */
+  var liveHtml = null;
+  /* Holds the bar where it is in the window, or lets it go (see
+     keepOffFooter()). Null when the bar never moves. */
+  var pinBar = null;
 
   /* The choice lasts for the tab, so moving between staging pages keeps it,
      and a link opened from a pull request always starts on "Changes". */
@@ -1307,6 +1333,9 @@
     var saved = sessionStorage.getItem(MODE_KEY);
     if (MODES.indexOf(saved) >= 0) mode = saved;
   } catch (e) { /* storage is blocked: keep the default */ }
+  /* A frame of "Side by side" has a mode of its own, which the page around
+     it names: only what its side of the comparison has, with its marks. */
+  if (EMBED && EMBED.mode) mode = EMBED.mode;
 
   /* ----------------------------------------------------- keeping the place --
      A mode adds and removes content above the reader, so on its own the page
@@ -1318,7 +1347,8 @@
   var HIDES = {
     changes: '',
     before: '.sdiff-ins,.sdiff-added,.sdiff-note',
-    after: '.sdiff-ghost,.sdiff-del,.sdiff-note'
+    after: '.sdiff-ghost,.sdiff-del,.sdiff-note',
+    side: '.sdiff-ghost,.sdiff-del'
   };
   /* A block with less than this much of it in view doesn't count as in view. */
   var SLIVER = 4;
@@ -1418,7 +1448,8 @@
     listen: onScroll
   };
 
-  var view = EMBED ? EMBED.view : pageView;
+  /* A frame of "Side by side" scrolls itself, so its window is its own. */
+  var view = EMBED && EMBED.view ? EMBED.view : pageView;
 
   /* A block that its row centers or pushes down, such as the icon of a note.
      It moves when its neighbors change height, so it can't be held. */
@@ -1581,9 +1612,7 @@
     var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
     mode = next;
     show(next);
-    MODES.forEach(function (m) {
-      if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === next ? 'true' : 'false');
-    });
+    paintModes();
     if (remember) {
       try { sessionStorage.setItem(MODE_KEY, next); } catch (e) { /* nothing to do */ }
     }
@@ -1598,6 +1627,15 @@
   function icon(d) {
     return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="' + d +
       '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  /* Which of the modes is on. "Side by side" is one of them (see "side by
+     side"), and the page keeps its own mode under it. */
+  function paintModes() {
+    MODES.forEach(function (m) {
+      if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === mode && !side.on ? 'true' : 'false');
+    });
+    if (sideBtn) sideBtn.setAttribute('aria-pressed', side.on ? 'true' : 'false');
   }
 
   function button(cls, label, html) {
@@ -1659,7 +1697,7 @@
     }
     /* heldAt is where the page was when the bar was held, or after the last
        press since. */
-    var held = false, heldAt = 0;
+    var held = false, heldAt = 0, pinned = false;
     function size() {
       if (!held) barBox.style.height = foot.offsetTop + 'px';
     }
@@ -1676,13 +1714,20 @@
       barBox.style.bottom = lift + 'px';
     }
     function release() {
-      if (!held) return;
+      if (!held || pinned) return;
       held = false;
       barBox.style.position = barBox.style.bottom = '';
       size();
     }
     size();
     fitBox = size;
+    /* "Side by side" covers the page, which can then no longer say where the
+       bar goes: the bar stays where it is. When the page is back, the bar is
+       held like one that was pressed, and goes to its place as that does. */
+    pinBar = function (on) {
+      pinned = on;
+      if (on && !held) hold();
+    };
     /* Whatever makes the page above the footer taller or shorter changes the
        size of body or of one of the elements before the footer. The observer
        is told a moment later, before the next frame. A change of mode fits
@@ -1740,6 +1785,8 @@
   function showMessage(text, withLink) {
     countEl.textContent = text;
     if (withLink) barMain.appendChild(liveLink());
+    /* A page with nothing marked can still look different. */
+    if (withLink && canSide()) barMain.appendChild(sideButton());
     addCommentsPart();
     fit();
   }
@@ -1817,8 +1864,8 @@
     var next = button('sdiff-btn', 'Next change', icon('M4 6l4 4 4-4'));
     /* With all the pages on this one, the arrows go on from one page to the
        next (see allStep()). */
-    prev.addEventListener('click', function () { if (all.on) allStep(-1); else step(-1); });
-    next.addEventListener('click', function () { if (all.on) allStep(1); else step(1); });
+    prev.addEventListener('click', function () { if (side.on) sideStep(-1); else if (all.on) allStep(-1); else step(-1); });
+    next.addEventListener('click', function () { if (side.on) sideStep(1); else if (all.on) allStep(1); else step(1); });
     navButtons = [prev, next];
     nav.appendChild(prev);
     nav.appendChild(next);
@@ -1846,10 +1893,17 @@
     MODES.forEach(function (m) {
       var b = button('sdiff-mode', m.charAt(0).toUpperCase() + m.slice(1));
       b.title = titles[m];
-      b.addEventListener('click', function () { if (all.on) allMode(m); else setMode(m, true); });
+      b.addEventListener('click', function () {
+        /* Out of "Side by side", on the block that the reader was on. */
+        if (side.on) closeSide();
+        if (all.on) allMode(m);
+        else setMode(m, true);
+      });
       modeButtons[m] = b;
       group.appendChild(b);
     });
+    /* The fourth mode, when there is a live page to put beside this one. */
+    if (canSide()) group.appendChild(sideButton());
     barMain.appendChild(group);
     addCommentsPart();
     fit();
@@ -1949,7 +2003,7 @@
     if (current !== undefined) shown = current;
     shown = Math.max(0, Math.min(shown, n - 1));
     /* A mode can show nothing of any change: "Before", when a branch only adds. */
-    anyShows = list.some(function (c) { return c.shows; });
+    anyShows = side.on || list.some(function (c) { return c.shows; });
     api.count = n;
     /* With all the pages on one, the bar speaks for the page that is being
        read, which may be another one (see paintAll()). */
@@ -3436,8 +3490,8 @@
     var next = button('sdiff-btn', 'Next comment', icon('M4 6l4 4 4-4'));
     /* With all the pages on this one, the arrows go on to the next page that
        has comments (see allStepComment()). */
-    prev.addEventListener('click', function () { if (all.on) allStepComment(-1); else stepComment(-1); });
-    next.addEventListener('click', function () { if (all.on) allStepComment(1); else stepComment(1); });
+    prev.addEventListener('click', function () { if (side.on) sideComment(-1); else if (all.on) allStepComment(-1); else stepComment(-1); });
+    next.addEventListener('click', function () { if (side.on) sideComment(1); else if (all.on) allStepComment(1); else stepComment(1); });
     cmtNav = [prev, next];
     nav.appendChild(prev);
     nav.appendChild(next);
@@ -3469,6 +3523,7 @@
        read, which may be another one (see paintAll()). */
     if (EMBED) EMBED.changed();
     else if (all.on) paintAll();
+    else if (side.on && side.panes['new'].remote) paintSide();
     else paintComments(commentsNow(), false);
   }
 
@@ -3504,7 +3559,7 @@
     cmtPart.classList.toggle('sdiff-cmts-none', !n);
     /* "Before" is the page without the branch's work, which is what the
        comments are about. */
-    var can = (n > 0 || far) && mode !== 'before';
+    var can = (n > 0 || far) && (mode !== 'before' || side.on);
     cmtNav.forEach(function (b) {
       b.disabled = !can;
       b.title = can ? b.getAttribute('aria-label') : n || far ? 'The comments don\u2019t show in \u201cBefore\u201d' : say;
@@ -3674,6 +3729,7 @@
         var b = button('sdiff-note-btn', h.kind === 'details' ? 'Show' : h.label);
         b.addEventListener('click', function () {
           h.open();
+          if (SIDE && EMBED.picked) EMBED.picked(h.box, h.key);
           var first = h.panel.querySelector('.sdiff-m');
           var at = first && extent(first);
           if (!at) return;
@@ -4243,22 +4299,31 @@
   }
 
   function setUpEmbed() {
-    /* The code tabs scroll the window to keep a tab where it was. */
-    window.scrollTo = function (a, b) {
-      var y = a && typeof a === 'object' ? a.top : b;
-      if (typeof y === 'number' && isFinite(y)) view.by(y - window.pageYOffset);
-    };
-    window.scrollBy = function (a, b) {
-      var d = a && typeof a === 'object' ? a.top : b;
-      if (typeof d === 'number' && isFinite(d)) view.by(d);
-    };
+    /* The code tabs scroll the window to keep a tab where it was. A frame of
+       "Side by side" scrolls itself, and they scroll that. */
+    if (!SIDE) {
+      window.scrollTo = function (a, b) {
+        var y = a && typeof a === 'object' ? a.top : b;
+        if (typeof y === 'number' && isFinite(y)) view.by(y - window.pageYOffset);
+      };
+      window.scrollBy = function (a, b) {
+        var d = a && typeof a === 'object' ? a.top : b;
+        if (typeof d === 'number' && isFinite(d)) view.by(d);
+      };
+    }
     document.addEventListener('click', function (ev) {
       EMBED.away(ev.target);
       /* A link to a heading of this page goes to the heading. Every other
-         link opens in the window (see prepare()). */
+         link opens in the window (see prepare()). In a frame of "Side by
+         side" the page around it opens the link (see openFromPane()). */
       var a = ev.target.closest && ev.target.closest('a[href]'), href = a ? a.getAttribute('href') : '';
       if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-      if (href.charAt(0) !== '#') return;
+      if (href.charAt(0) !== '#') {
+        if (!SIDE) return;
+        ev.preventDefault();
+        EMBED.open(a.href);
+        return;
+      }
       ev.preventDefault();
       toHeading(href.slice(1));
     });
@@ -4387,7 +4452,11 @@
       join: function (frame) {
         var found = null;
         (all.secs || []).forEach(function (s) { if (s.frame === frame) found = s; });
-        return found ? forFrame(found) : null;
+        if (found) return forFrame(found);
+        ['old', 'new'].forEach(function (k) {
+          if (side.panes && side.panes[k].frame === frame) found = side.panes[k];
+        });
+        return found ? forPane(found) : null;
       }
     };
   }
@@ -4463,6 +4532,24 @@
   function prepare(doc, url) {
     var root = pickRoot(doc);
     if (!root) return false;
+    strip(doc, url);
+    /* The style sheet hides everything but the article (see "a page in a
+       frame" there). The article itself is left as it is: it is what gets
+       compared. */
+    var html = doc.documentElement;
+    html.classList.add('sdiff-embed', root.localName === 'section' ? 'sdiff-embed-prose' : 'sdiff-embed-main');
+    for (var el = root.parentElement; el && el !== html; el = el.parentElement) el.classList.add('sdiff-embed-path');
+    /* A page of the other theme, dark among light or light among dark. */
+    if (isDark(doc) !== isDark(document)) html.classList.add('sdiff-embed-boxed');
+    /* A link in the page leads the window there, not the frame. */
+    var base = doc.createElement('base');
+    base.setAttribute('target', '_top');
+    doc.head.insertBefore(base, doc.head.firstChild);
+    return true;
+  }
+
+  /* Takes out of a fetched page the scripts that a frame must not run. */
+  function strip(doc, url) {
     var scripts = doc.querySelectorAll('script'), i, s, src, own, keep;
     for (i = 0; i < scripts.length; i++) {
       s = scripts[i];
@@ -4485,19 +4572,6 @@
     /* Nothing is fetched ahead for a script that won't run. */
     var links = doc.querySelectorAll('link[rel~="preload"][as="script"],link[rel~="modulepreload"],link[rel~="prefetch"],link[rel~="preconnect"],link[rel~="dns-prefetch"]');
     for (i = 0; i < links.length; i++) links[i].remove();
-    /* The style sheet hides everything but the article (see "a page in a
-       frame" there). The article itself is left as it is: it is what gets
-       compared. */
-    var html = doc.documentElement;
-    html.classList.add('sdiff-embed', root.localName === 'section' ? 'sdiff-embed-prose' : 'sdiff-embed-main');
-    for (var el = root.parentElement; el && el !== html; el = el.parentElement) el.classList.add('sdiff-embed-path');
-    /* A page of the other theme, dark among light or light among dark. */
-    if (isDark(doc) !== isDark(document)) html.classList.add('sdiff-embed-boxed');
-    /* A link in the page leads the window there, not the frame. */
-    var base = doc.createElement('base');
-    base.setAttribute('target', '_top');
-    doc.head.insertBefore(base, doc.head.firstChild);
-    return true;
   }
 
   function isDark(doc) {
@@ -5113,15 +5187,15 @@
     showControls();
     /* The comments' part stays last. */
     if (cmtPart) barMain.appendChild(cmtPart);
-    MODES.forEach(function (m) {
-      modeButtons[m].setAttribute('aria-pressed', m === mode ? 'true' : 'false');
-    });
+    paintModes();
     fit();
   }
 
   function dropControls() {
     if (!plain) return;
     var parts = barMain.querySelectorAll(':scope > .sdiff-nav, :scope > .sdiff-key, :scope > .sdiff-modes'), i;
+    /* "Side by side" goes back to where it is on a bar with no modes. */
+    if (sideBtn && plain.link) barMain.insertBefore(sideBtn, cmtPart);
     for (i = 0; i < parts.length; i++) parts[i].remove();
     countSlot = countLong = countShort = null;
     navButtons = [];
@@ -5130,7 +5204,7 @@
     bar.classList.add('sdiff-bar-quiet');
     countEl.textContent = plain.text;
     if (plain.title) countEl.title = plain.title;
-    if (plain.link) barMain.insertBefore(plain.link, cmtPart);
+    if (plain.link) barMain.insertBefore(plain.link, sideBtn && sideBtn.parentNode === barMain ? sideBtn : cmtPart);
     plain = null;
     fit();
   }
@@ -5181,6 +5255,8 @@
      in the window. */
   function openAll() {
     if (all.on || !canAll()) return;
+    /* "Side by side" is one page at a time. */
+    if (side.on) closeSide();
     var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
     var onComment = cmtShown >= 0 && Math.abs(view.y() - cmtY) < 3;
     var root = document.documentElement, was;
@@ -5327,6 +5403,681 @@
     if (all.on) paintAll();
   }
 
+  /* ------------------------------------------------------- side by side --
+     "Side by side", the fourth of the bar's modes, shows the page twice,
+     next to each other: as it is on the live site, and as this branch builds
+     it. Each is the whole page in a frame of its own, with its header and
+     its menus, so a change of look shows too, which no mark can show. On a
+     page with nothing marked, the bar has the button on its own.
+
+     A frame is laid out as wide as a desktop window and drawn smaller, to
+     fit half of this window. It holds the page as its site serves it: this
+     script fetches the page, takes out the scripts that a frame must not run
+     (see strip()), and writes it into the frame. Each frame runs this
+     script, which marks what its side has and the other hasn't: in the
+     branch's page what the branch adds, and in the live page what the
+     branch removes. For that the script works the other way round in the
+     live page (see MIRROR).
+
+     The two frames scroll together, and a text that both pages have is at
+     the same height in both. For that, the blocks that are the same on both
+     sides are paired, and between two pairs each side moves in proportion
+     (see follow()). The side that the reader scrolls leads the other.
+
+     The bar's arrows go through the changes that this page counts, so the
+     label reads as it does on the page. Going in and out keeps the reader on
+     the block they were on. The choice lasts for the tab, as the mode does.
+
+     One page at a time: with all the pages on one, the button goes to the
+     page that is being read. */
+
+  var SIDE_KEY = 'sdiff-side';
+  /* How wide a frame's page is laid out: a window in which the site shows
+     its menus on both sides of the article. */
+  var SIDE_WIDE = 1300;
+  var wantSide = false;
+  if (!EMBED) {
+    try { wantSide = sessionStorage.getItem(SIDE_KEY) === 'on'; } catch (e) { wantSide = false; }
+  }
+
+  /* There is a live page to put beside this one. */
+  function canSide() {
+    return !EMBED && typeof liveHtml === 'string';
+  }
+
+  /* One button, in the group of the modes or, on a bar with no modes, after
+     the link to the live page. Among the modes it is one of them, and
+     another mode leaves it. On its own it goes on and off. */
+  function sideButton() {
+    if (sideBtn) return sideBtn;
+    sideBtn = button('sdiff-mode sdiff-side-btn', 'Side by side');
+    sideBtn.title = 'Show the live page and this branch’s page next to each other';
+    sideBtn.setAttribute('aria-pressed', 'false');
+    sideBtn.addEventListener('click', function () {
+      if (!side.on) openSide();
+      else if (!sideBtn.closest('.sdiff-modes')) closeSide();
+    });
+    return sideBtn;
+  }
+
+  function buildSide() {
+    side.el = make('div', 'sdiff-ui sdiff-side');
+    side.el.hidden = true;
+    side.panes = {};
+    [['old', 'Before', 'Live site'], ['new', 'After', 'This branch']].forEach(function (d) {
+      var p = { which: d[0], state: 'idle', remote: null, frame: null, loaded: false, scale: 1 };
+      p.el = make('section', 'sdiff-side-pane sdiff-side-' + d[0]);
+      p.el.setAttribute('aria-label', d[1] + ': ' + d[2].toLowerCase());
+      var head = make('div', 'sdiff-side-head'), name = make('strong'), what = make('span');
+      name.textContent = d[1];
+      what.textContent = d[2];
+      head.appendChild(name);
+      head.appendChild(what);
+      p.box = make('div', 'sdiff-side-box');
+      p.el.appendChild(head);
+      p.el.appendChild(p.box);
+      side.el.appendChild(p.el);
+      side.panes[d[0]] = p;
+    });
+    side.panes.old.path = dirPath(OLD_URL);
+    side.panes['new'].path = dirPath(here);
+    document.body.appendChild(side.el);
+    window.addEventListener('resize', function () {
+      if (!side.on) return;
+      sizeSide();
+      followSoon();
+    });
+  }
+
+  /* A frame is as wide as the page is laid out, and as tall as its half of
+     the window is when it is drawn that much smaller. */
+  function sizeSide() {
+    ['old', 'new'].forEach(function (k) {
+      var p = side.panes[k];
+      if (!p.frame) return;
+      var w = p.box.clientWidth, h = p.box.clientHeight, wide = Math.max(SIDE_WIDE, w);
+      p.scale = w / wide;
+      p.frame.style.width = wide + 'px';
+      p.frame.style.height = Math.ceil(h / p.scale) + 'px';
+      p.frame.style.transform = p.scale === 1 ? '' : 'scale(' + p.scale + ')';
+    });
+    side.spots = null;
+  }
+
+  /* Makes a fetched page ready for its frame. The live page has no staging
+     diff, so it gets this page's: the style sheet, and the script at the
+     place where a staging page has it, right after <main>, where it copies
+     the article before another script has touched it. */
+  function prepareSide(doc, url, which) {
+    strip(doc, url);
+    var html = doc.documentElement;
+    html.classList.add('sdiff-side-frame');
+    if (which !== 'old') return;
+    html.classList.add('sdiff-mirror');
+    var main = doc.querySelector('main'), sheet = document.querySelector('link[rel~="stylesheet"][href*="staging-diff.css"]');
+    if (!main || !script || !script.src) return;
+    if (sheet) {
+      var link = doc.createElement('link');
+      link.setAttribute('rel', 'stylesheet');
+      link.setAttribute('href', sheet.href);
+      doc.head.appendChild(link);
+    }
+    var tag = doc.createElement('script');
+    tag.setAttribute('src', script.src);
+    main.parentNode.insertBefore(tag, main.nextSibling);
+  }
+
+  function writePane(p, doc, url) {
+    var f = make('iframe', 'sdiff-side-view');
+    f.title = p.which === 'old' ? 'This page on the live site' : 'This page as this branch builds it';
+    p.frame = f;
+    p.box.appendChild(f);
+    sizeSide();
+    var win = f.contentWindow, d = win.document;
+    d.open();
+    /* The frame's page gets its own address, for its scripts that read it. */
+    try { win.history.replaceState(null, '', url); } catch (e) { /* it has this page's, then */ }
+    watchPane(p);
+    d.write('<!doctype html>' + doc.documentElement.outerHTML);
+    d.close();
+  }
+
+  /* The frame that the reader's hand is on leads: the other one follows it
+     (see follow()). */
+  function watchPane(p) {
+    var win = p.frame.contentWindow, d = win.document;
+    function lead() { side.lead = p.which; }
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (type) {
+      d.addEventListener(type, lead, { capture: true, passive: true });
+    });
+    p.frame.addEventListener('mouseenter', lead);
+    ['change', 'toggle'].forEach(function (type) {
+      d.addEventListener(type, function (ev) { pickedIn(p, ev.target); }, true);
+    });
+    win.addEventListener('scroll', function () {
+      if (side.on && side.lead === p.which) follow(p);
+    }, { passive: true });
+    d.addEventListener('DOMContentLoaded', function () {
+      p.loaded = true;
+      side.pairs = side.spots = null;
+      /* A picture that arrives, a tab, a diagram that is drawn: the page is
+         taller or shorter, and its blocks are somewhere else. */
+      if (win.ResizeObserver) {
+        new win.ResizeObserver(function () {
+          side.spots = null;
+          followSoon();
+        }).observe(d.documentElement);
+      }
+      landSide();
+      followSoon();
+      showSide();
+    });
+  }
+
+  function loadPanes() {
+    var N = side.panes['new'], O = side.panes.old, url = location.pathname + location.search, doc;
+    if (N.state === 'idle') {
+      N.state = 'loading';
+      fetch(url, { credentials: 'same-origin' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      }).then(function (html) {
+        var d = new DOMParser().parseFromString(html, 'text/html');
+        prepareSide(d, new URL(url, location.href).href, 'new');
+        writePane(N, d, url);
+      }).catch(function () {
+        paneFailed(N);
+      });
+    }
+    if (O.state === 'idle') {
+      O.state = 'loading';
+      try {
+        doc = new DOMParser().parseFromString(liveHtml, 'text/html');
+        prepareSide(doc, new URL(OLD_URL, location.href).href, 'old');
+        writePane(O, doc, OLD_URL);
+      } catch (e) {
+        paneFailed(O);
+      }
+    }
+  }
+
+  function paneFailed(p) {
+    p.state = 'failed';
+    if (p.frame) p.frame.remove();
+    p.frame = null;
+    var note = make('p', 'sdiff-side-note');
+    note.textContent = 'This page didn’t load.';
+    p.box.appendChild(note);
+    showSide();
+  }
+
+  /* What this page gives the script of a frame of "Side by side" (see
+     EMBED). The frame scrolls itself, so it has no `view` from here. */
+  function forPane(p) {
+    return {
+      path: p.path,
+      side: p.which,
+      mode: 'side',
+      view: null,
+      roots: { live: OLD_ROOT, staging: NEW_ROOT },
+      fit: function () {},
+      part: function () { return cmtPart; },
+      /* What the frame's page says about its changes or comments is
+         different now, and so may be what it marks. */
+      changed: function () {
+        side.pairs = side.spots = null;
+        if (!side.on) return;
+        followSoon();
+        paintSide();
+      },
+      /* The page has been compared, and `r` is its `remote`. */
+      ready: function (r) {
+        p.remote = r;
+        p.state = 'ready';
+        side.pairs = side.spots = null;
+        landSide();
+        followSoon();
+        showSide();
+        paintSide();
+      },
+      /* A press in a frame doesn't reach this document: the list of pages
+         closes as it does for a press on the page. */
+      away: function () {
+        if (listEl && !listEl.hidden) toggleList(false);
+      },
+      escape: function () {},
+      open: openFromPane,
+      picked: function (box, key) { samePick(p, box, key); }
+    };
+  }
+
+  /* A tab that the reader picks on one side, or a section that they open or
+     close there: the other side does the same, so the two still show the
+     same part of the page. The set of tabs is found by its number among the
+     sets that both sides have. */
+  var PICK_SEL = { details: 'details', code: '.codetabs', tabs: '.generic-tabs' };
+  function pickable(p, kind) {
+    var root = pickRoot(p.frame.contentDocument);
+    if (!root) return [];
+    return Array.prototype.filter.call(root.querySelectorAll(PICK_SEL[kind]), function (el) {
+      return !el.closest('.sdiff-added,.sdiff-ghost');
+    });
+  }
+
+  function pickedIn(p, el) {
+    var box, key;
+    if (!el || !el.closest) return;
+    if (el.localName === 'details') {
+      box = el;
+    } else if (el.matches('select.lang-selector') && (box = el.closest('.codetabs'))) {
+      key = el.value;
+    } else if ((box = el.closest('.generic-tabs'))) {
+      if (el.classList.contains('tab-radio') && el.checked) key = Array.prototype.indexOf.call(box.querySelectorAll('.tab-radio'), el);
+      else if (el.classList.contains('content-selector')) key = el.selectedIndex;
+      else return;
+    } else {
+      return;
+    }
+    samePick(p, box, key);
+  }
+
+  function samePick(p, box, key) {
+    var o = side.panes[p.which === 'old' ? 'new' : 'old'];
+    if (!side.on || !o.frame || !o.loaded) return;
+    var kind = box.localName === 'details' ? 'details' : box.classList.contains('codetabs') ? 'code' : 'tabs';
+    var a = pickable(p, kind), b = pickable(o, kind), t = b[a.indexOf(box)], el;
+    if (!t || a.length !== b.length) return;
+    if (kind === 'details') {
+      if (t.open !== box.open) t.open = box.open;
+    } else if (kind === 'code') {
+      el = t.querySelector('select.lang-selector');
+      if (el && el.value !== key && Array.prototype.some.call(el.options, function (x) { return x.value === key; })) {
+        el.value = key;
+        el.dispatchEvent(new o.frame.contentWindow.Event('change', { bubbles: true }));
+      }
+    } else {
+      el = t.querySelectorAll('.tab-radio')[key];
+      if (el && !el.checked) {
+        if (t.genericTabs) t.genericTabs.switchToTab(Number(key));
+        else el.click();
+      }
+    }
+    side.spots = null;
+    followSoon();
+  }
+
+  /* A link that was pressed in a frame opens in the window. A link of the
+     live page leads to the same page of this branch's site, so the reader
+     stays on the branch, side by side. A link to another site opens in a
+     tab of its own. */
+  function openFromPane(href) {
+    var u;
+    try { u = new URL(href, location.href); } catch (e) { return; }
+    if (u.origin !== location.origin) {
+      window.open(u.href, '_blank', 'noopener');
+      return;
+    }
+    if (u.pathname.indexOf(OLD_ROOT) === 0) u.pathname = NEW_ROOT + u.pathname.slice(OLD_ROOT.length);
+    if (!u.search) u.search = location.search;
+    location.assign(u.href);
+  }
+
+  /* Where the arrows put a change in a frame's window, as they do in this
+     one (see ownLead()). */
+  function leadIn(win) {
+    var header = win.document.querySelector('body > header'), under = 0;
+    if (header && win.getComputedStyle(header).position !== 'static') under = Math.max(0, header.getBoundingClientRect().bottom);
+    return Math.max(under + 32, win.innerHeight * 0.22);
+  }
+
+  /* The blocks of a frame's article that hold text and no other block, each
+     with the text that both sides have: its own text, less what the frame's
+     script has marked in it as this side's alone. A paragraph in which the
+     branch changed a few words is then the same on both sides. A block that
+     only one side has is left out, and so is a text that the article has
+     more than once, which can't tell where it is. */
+  var PAIR_SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,td,th,dt,dd,summary,figcaption';
+  var ONE_SIDE = '.sdiff-ins,.sdiff-del,.sdiff-ghost,.sdiff-ghost-inline,.sdiff-ui';
+  function sharedText(el) {
+    if (!el.querySelector('.sdiff-m,.sdiff-ui')) return collapse(el.textContent);
+    var walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT), text = '', n;
+    while ((n = walker.nextNode())) {
+      if (!n.parentElement.closest(ONE_SIDE)) text += n.nodeValue;
+    }
+    text = collapse(text);
+    /* What is left of a paragraph that was mostly rewritten says too little. */
+    return text.length < 12 ? '' : text;
+  }
+
+  function leaves(p) {
+    var root = pickRoot(p.frame.contentDocument), out = [], seen = Object.create(null), els, i, el, key;
+    if (!root) return out;
+    els = root.querySelectorAll(PAIR_SEL);
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el.querySelector(PAIR_SEL) || el.closest('.sdiff-added,.sdiff-changed,' + ONE_SIDE)) continue;
+      key = sharedText(el);
+      if (key.length < 2) continue;
+      out.push({ el: el, key: key });
+      seen[key] = (seen[key] || 0) + 1;
+    }
+    return out.filter(function (x) { return seen[x.key] === 1; });
+  }
+
+  /* The longest run of `list` whose `j` goes up: text that the branch moved
+     is on both sides, and is no guide to where the rest is. */
+  function rising(list) {
+    var tails = [], prev = [], i, lo, hi, mid, k, out = [];
+    for (i = 0; i < list.length; i++) {
+      lo = 0;
+      hi = tails.length;
+      while (lo < hi) {
+        mid = (lo + hi) >> 1;
+        if (list[tails[mid]].j < list[i].j) lo = mid + 1;
+        else hi = mid;
+      }
+      prev[i] = lo ? tails[lo - 1] : -1;
+      tails[lo] = i;
+    }
+    for (k = tails.length ? tails[tails.length - 1] : -1; k >= 0; k = prev[k]) out.push(list[k]);
+    return out.reverse();
+  }
+
+  /* The blocks that are the same on both sides, in the order of the page. */
+  function pairs() {
+    if (side.pairs) return side.pairs;
+    var a = leaves(side.panes['new']), b = leaves(side.panes.old), at = Object.create(null), list = [];
+    b.forEach(function (x, j) { at[x.key] = j; });
+    a.forEach(function (x) {
+      var j = at[x.key];
+      if (j !== undefined) list.push({ n: x.el, o: b[j].el, j: j });
+    });
+    side.pairs = rising(list);
+    side.spots = null;
+    return side.pairs;
+  }
+
+  /* How far down its page each pair is on each side, with the two pages'
+     tops and ends: the places where the two sides are known to match. Both
+     lists go up. `line` is the place in a frame's window that is matched. */
+  function spots() {
+    if (side.spots) return side.spots;
+    var N = side.panes['new'], O = side.panes.old;
+    if (!N.frame || !O.frame || !N.loaded || !O.loaded) return null;
+    var nw = N.frame.contentWindow, ow = O.frame.contentWindow, ny = nw.pageYOffset, oy = ow.pageYOffset;
+    var out = { 'new': [0], old: [0], line: leadIn(nw) }, a = 0, b = 0;
+    function add(x, y) {
+      if (x <= a || y <= b) return;
+      out['new'].push(x);
+      out.old.push(y);
+      a = x;
+      b = y;
+    }
+    pairs().forEach(function (pr) {
+      var r = pr.n.getClientRects()[0], s = pr.o.getClientRects()[0];
+      if (r && s) add(r.top + ny, s.top + oy);
+    });
+    add(Math.max(a + 1, nw.document.documentElement.scrollHeight), Math.max(b + 1, ow.document.documentElement.scrollHeight));
+    side.spots = out;
+    return out;
+  }
+
+  /* The place on the page of `to` that matches the place `y` on the page of
+     `from` ('old' or 'new'): at a pair, the pair. Between two pairs, as far
+     between them. */
+  function across(from, to, y) {
+    var m = spots(), F = m[from], T = m[to], lo = 0, hi = F.length - 1, mid;
+    while (hi - lo > 1) {
+      mid = (lo + hi) >> 1;
+      if (F[mid] <= y) lo = mid;
+      else hi = mid;
+    }
+    if (hi === lo) return T[lo];
+    return T[lo] + (y - F[lo]) / (F[hi] - F[lo]) * (T[hi] - T[lo]);
+  }
+
+  /* Scrolls the other frame to where `p` is. */
+  function follow(p) {
+    var o = side.panes[p.which === 'old' ? 'new' : 'old'], m = spots();
+    if (!m || !p.frame || !o.frame) return;
+    var y = across(p.which, o.which, p.frame.contentWindow.pageYOffset + m.line) - m.line;
+    o.frame.contentWindow.scrollTo({ top: Math.max(0, Math.round(y)), behavior: 'instant' });
+  }
+
+  var followTimer = 0;
+  function followSoon() {
+    if (followTimer || !side.on) return;
+    followTimer = requestAnimationFrame(function () {
+      followTimer = 0;
+      if (side.on && side.panes[side.lead].frame) follow(side.panes[side.lead]);
+    });
+  }
+
+  /* Scrolls a frame, and the other one with it. The frame leads from then
+     on, until the reader scrolls the other. */
+  function paneTo(p, y) {
+    var win = p.frame.contentWindow, max = win.document.documentElement.scrollHeight - win.innerHeight;
+    side.lead = p.which;
+    win.scrollTo({ top: Math.max(0, Math.min(max, Math.round(y))), behavior: 'instant' });
+    follow(p);
+  }
+
+  /* Puts the branch's frame on the block that the reader was on in the page,
+     as far under the top of its window, once. */
+  function landSide() {
+    var N = side.panes['new'];
+    if (!side.on || side.landed || !N.remote || !N.loaded) return;
+    side.landed = true;
+    side.lead = 'new';
+    if (side.rec) N.remote.go(side.rec);
+    side.y = N.frame.contentWindow.pageYOffset;
+    follow(N);
+  }
+
+  /* The frames show once they are where the reader was, so the reader
+     doesn't see them arrive at the top and jump. Not later than a few
+     seconds. */
+  var showTimer = 0;
+  function showSide() {
+    if (!side.on) return;
+    var N = side.panes['new'], O = side.panes.old;
+    var there = (side.landed || N.state === 'failed') && (O.loaded || O.state === 'failed');
+    if (there) {
+      clearTimeout(showTimer);
+      showTimer = 0;
+      side.el.classList.add('sdiff-side-shown');
+    } else if (!showTimer) {
+      showTimer = setTimeout(function () {
+        showTimer = 0;
+        if (side.on) side.el.classList.add('sdiff-side-shown');
+      }, 6000);
+    }
+  }
+
+  /* The comments are those of the branch's frame, which shows them where
+     the page does. */
+  function paintSide() {
+    var r = side.on && side.panes['new'].remote;
+    if (r && cmtPart) paintComments(r.comments(), false);
+  }
+
+  function openSide() {
+    if (side.on || !canSide()) return;
+    if (all.on) {
+      /* One page at a time: the page that is being read. Another page than
+         this one opens, side by side (see leaveTo()). */
+      var s = all.secs[sectionAt()];
+      remember(SIDE_KEY, 'on');
+      closeAll();
+      if (!s.host) return;
+    }
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
+    side.rec = placeNow();
+    side.at = there ? jump.index : -1;
+    side.y = -1;
+    side.landed = false;
+    if (!side.el) buildSide();
+    closeCard();
+    if (tip) tip.hidden = true;
+    if (pinBar) pinBar(true);
+    document.documentElement.classList.add('sdiff-side-on');
+    side.el.classList.remove('sdiff-side-shown');
+    side.el.hidden = false;
+    side.on = true;
+    remember(SIDE_KEY, 'on');
+    paintModes();
+    sizeSide();
+    loadPanes();
+    landSide();
+    showSide();
+    paintSide();
+    if (api.state === 'changed') refreshCount();
+  }
+
+  /* Back to the page, on the block that the reader was on in the branch's
+     frame, as far under the top of the window. */
+  function closeSide() {
+    if (!side.on) return;
+    var N = side.panes['new'], rec = N.remote && N.state === 'ready' && N.loaded ? N.remote.place() : null;
+    var there = side.at >= 0 && N.frame && Math.abs(N.frame.contentWindow.pageYOffset - side.y) < 3;
+    if (N.remote) N.remote.close();
+    side.on = false;
+    side.el.hidden = true;
+    document.documentElement.classList.remove('sdiff-side-on');
+    if (pinBar) pinBar(false);
+    remember(SIDE_KEY, 'off');
+    paintModes();
+    if (rec) {
+      rec.stop = there ? side.at : -1;
+      rec.shown = shown;
+      anchor(false);
+      goPlace(rec);
+      anchor(true);
+    }
+    if (fitBox) fitBox();
+    if (api.state === 'changed') refreshCount();
+    refreshComments();
+  }
+
+  /* Where something that doesn't show would be: a change that only the
+     other side has. The place right after what comes before it. */
+  function gapAt(el) {
+    var s, box;
+    for (s = el.nextElementSibling; s; s = s.nextElementSibling) {
+      box = extent(s);
+      if (box) return box.top;
+    }
+    for (s = el.previousElementSibling; s; s = s.previousElementSibling) {
+      box = extent(s);
+      if (box) return box.bottom;
+    }
+    box = el.parentElement && extent(el.parentElement);
+    return box ? box.top : null;
+  }
+
+  /* The arrows, side by side. They go through the changes that this page
+     counts (see changes()), so the label reads as it does on the page. A
+     change is found in the branch's frame by its marks: the frame's script
+     has made the same marks, in the same order. A change that the branch's
+     page shows nothing of, because the branch only removed something, is
+     where it would be, and the live page beside it shows what went. */
+  function sideStep(dir) {
+    var N = side.panes['new'];
+    if (api.state !== 'changed' || !N.remote || !N.loaded) return;
+    var win = N.frame.contentWindow, root = pickRoot(win.document);
+    var list = changes(), n = list.length, k = -1, i;
+    if (!n || !root) return;
+    var mine = liveRoot.querySelectorAll('.sdiff-m'), theirs = root.querySelectorAll('.sdiff-m');
+    var number = new Map(), y = win.pageYOffset, line = leadIn(win);
+    for (i = 0; i < mine.length; i++) number.set(mine[i], i);
+    /* The same mark in the frame. With another number of marks there (a
+       picture that only one of the two has checked yet), the nearest. */
+    function inFrame(el) {
+      var j = number.get(el);
+      if (j === undefined) return null;
+      if (theirs.length !== mine.length) j = Math.round(j * (theirs.length - 1) / Math.max(1, mine.length - 1));
+      return theirs[j] || null;
+    }
+    var tops = list.map(function (c) {
+      var top = Infinity, bottom = -Infinity, gap = null;
+      c.seen = [];
+      c.els.forEach(function (el) {
+        var f = inFrame(el), box = f && extent(f);
+        if (box) {
+          c.seen.push(f);
+          top = Math.min(top, box.top);
+          bottom = Math.max(bottom, box.bottom);
+        } else if (f && gap === null) {
+          gap = gapAt(f);
+        }
+      });
+      if (top === Infinity) top = bottom = gap === null ? Infinity : gap;
+      c.span = [top + y, bottom + y];
+      return top + y;
+    });
+    if (side.at >= 0 && side.at < n && Math.abs(y - side.y) < 3) {
+      k = ((side.at + dir) % n + n) % n;
+    } else if (dir > 0) {
+      for (i = 0; i < n && k < 0; i++) if (tops[i] > y + line + 4) k = i;
+      if (k < 0) k = 0;
+    } else {
+      for (i = n - 1; i >= 0 && k < 0; i--) if (tops[i] < y + line - 4) k = i;
+      if (k < 0) k = n - 1;
+    }
+    if (tops[k] === Infinity) return;
+    paneTo(N, tops[k] - line);
+    side.at = k;
+    side.y = win.pageYOffset;
+    refreshCount(k, list);
+    flashIn(win.document, list[k].seen);
+    flashOld(list[k].span);
+  }
+
+  function flashIn(doc, els) {
+    var old = doc.querySelectorAll('.sdiff-focus'), i;
+    for (i = 0; i < old.length; i++) old[i].classList.remove('sdiff-focus');
+    els.forEach(function (el) {
+      el.classList.add('sdiff-focus');
+      setTimeout(function () { el.classList.remove('sdiff-focus'); }, 1400);
+    });
+  }
+
+  /* The same change in the live page: what that page marks at the place
+     that matches `span`, a stretch of the branch's page. */
+  function flashOld(span) {
+    var O = side.panes.old, m = spots();
+    if (!m || !O.frame || !O.loaded) return;
+    var win = O.frame.contentWindow, root = pickRoot(win.document), y = win.pageYOffset;
+    if (!root) return;
+    var from = across('new', 'old', span[0]) - 24, to = across('new', 'old', span[1]) + 24;
+    var marks = root.querySelectorAll('.sdiff-m'), hit = [], i, box;
+    for (i = 0; i < marks.length; i++) {
+      box = extent(marks[i]);
+      if (box && box.bottom + y >= from && box.top + y <= to) hit.push(marks[i]);
+    }
+    flashIn(win.document, hit);
+  }
+
+  /* The comments' arrows, side by side: through the comments of the
+     branch's frame, and round. */
+  function sideComment(dir) {
+    var N = side.panes['new'], r = N.remote;
+    if (!r || !N.loaded) return;
+    side.lead = 'new';
+    if (!r.stepComment(dir)) r.enterComment(dir);
+    side.at = -1;
+    follow(N);
+    paintSide();
+  }
+  if (DEBUG) {
+    api.side = function () {
+      return {
+        on: side.on, at: side.at, lead: side.lead, landed: side.landed,
+        pairs: side.pairs ? side.pairs.length : -1, spots: side.spots ? side.spots['new'].length : -1
+      };
+    };
+  }
+
   /* --------------------------------------------------------------- start */
 
   var ready = new Promise(function (resolve) {
@@ -5390,8 +6141,11 @@
     if (first) {
       api.state = 'changed';
       showControls();
-      setUpTip();
-      setUpSource();
+      /* What they say is about the branch's side of the comparison. */
+      if (!MIRROR) {
+        setUpTip();
+        setUpSource();
+      }
       watchWidth();
     }
     addNotes();
@@ -5414,6 +6168,7 @@
       showMessage('New page. It isn\u2019t on the live site yet.', false);
       return;
     }
+    liveHtml = html;
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var oldRoot = pickRoot(doc);
     if (!oldRoot || (oldRoot.localName === 'section') !== usesProse) {
@@ -5492,6 +6247,7 @@
     if (allBtn) allBtn.disabled = false;
     if (EMBED) EMBED.ready(remote);
     else if (opens) startAll();
+    else if (wantSide && canSide()) openSide();
     if (api.state !== 'error') setUpComments();
   });
 })();
