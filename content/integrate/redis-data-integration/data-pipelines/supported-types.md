@@ -384,6 +384,9 @@ RDI captures SQL Server changes via the
 CDC must be enabled at both the database and table level. See
 [Prepare SQL Server for RDI](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/sql-server.md).
 
+> [!WARNING]
+> RDI does not replicate SQL Server 2025's native `json` and `vector` columns. These columns are omitted from rows sent to Redis and from source schema discovery without a warning. Other columns in the same row are replicated. To ingest JSON values, store them in `NVARCHAR(MAX)` columns.
+
 ### Supported types
 
 | SQL Server type | Collector representation (default settings) | Notes |
