@@ -35,6 +35,25 @@ See [Prepare source databases](/content/integrate/redis-data-integration/data-pi
 
 See the [RDI architecture overview](/content/integrate/redis-data-integration/architecture/_index.md#overview) for more information about CDC.
 
+### Run pipelines against the same source
+
+Before deploying another pipeline that reads from the same source database, give its
+collector a separate replication ID or slot. This also applies when old and new
+pipelines run side by side during a migration.
+
+In **Configure source**, under **Collector properties**, open **Edit advanced properties**
+and set the property for your source type:
+
+| Source type | Property | Value |
+|:--|:--|:--|
+| [MySQL or MariaDB](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#8-set-a-unique-collector-server-id) | `database.server.id` | An integer not used by the source server, its replicas, or another collector |
+| [PostgreSQL, including Supabase](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/postgresql.md#use-a-separate-replication-slot-for-each-source) | `slot.name` | A slot name unique in the source PostgreSQL cluster, such as `rdi_pipeline_b` |
+
+The default MySQL/MariaDB collector ID is `1`. The default PostgreSQL slot name is
+`debezium`. Reusing these defaults can interrupt an existing pipeline. For PostgreSQL,
+only one collector can use a slot at a time. Keep the existing pipeline's slot and
+configure a different slot for the new pipeline before deploying it.
+
 ### PostgreSQL publications {#postgresql-publications}
 
 For PostgreSQL sources, including databases hosted on EC2, Aurora/RDS, and Supabase,

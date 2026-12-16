@@ -38,6 +38,7 @@ checklist as you complete each step.
 ```checklist {id="postgreslist"}
 - [ ] [Install the logical decoding output plug-in](#install-the-logical-decoding-output-plug-in)
 - [ ] [Configure the PostgreSQL server](#configure-the-postgresql-server)
+- [ ] [Use a separate replication slot for each source](#use-a-separate-replication-slot-for-each-source)
 - [ ] [Set up permissions](#set-up-permissions)
 - [ ] [Check replica identity and choose a publication mode](#check-replica-identity-and-choose-a-publication-mode)
 - [ ] [Set privileges for Debezium to create PostgreSQL publications with pgoutput](#set-privileges-for-debezium-to-create-postgresql-publications-with-pgoutput)
@@ -218,6 +219,47 @@ PostgreSQL starts logical streaming at the requested position or
 does not rewind the slot, even if older WAL remains on disk. Keeping unread history
 for normal resume is different from replaying already acknowledged changes.
 See the [PostgreSQL replication protocol](https://www.postgresql.org/docs/17/protocol-replication.html).
+
+## Use a separate replication slot for each source
+
+Give each independent PostgreSQL source its own replication slot. The slot name must
+be unique across all databases in the source PostgreSQL cluster. This applies when
+sources in the same pipeline, separate pipelines, or separate RDI installations read
+from the same cluster.
+
+The default slot name is `debezium`. Only one collector can stream changes from a
+slot at a time. If two collectors use the same slot, one can fail to start or keep
+restarting while the other uses it. Separate RDI databases or target databases do not
+prevent this conflict.
+
+Before deploying a new pipeline, set `slot.name` under the PostgreSQL source's
+`advanced.source` section in `config.yaml`:
+
+```yaml
+sources:
+  <source_name>:
+    advanced:
+      source:
+        slot.name: rdi_pipeline_b
+```
+
+Replace `<source_name>` with your source name and `rdi_pipeline_b` with an unused slot
+name. Slot names can contain lowercase letters, numbers, and underscores.
+See the [Debezium slot name requirements](https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-property-slot-name).
+
+When old and new pipelines run side by side during a migration, set a new slot name
+on the new pipeline before starting it. Keep the old pipeline's slot and saved
+offsets. Changing `slot.name` does not transfer an existing slot's replication
+position or the pipeline's saved offsets. Do not drop a slot that another pipeline
+still needs.
+
+Each slot retains write-ahead log independently. Check that the source has capacity
+for the additional slot and monitor [WAL retention](#manage-wal-retention).
+If the sources use different table filters, also use
+[separate publications](#choose-a-publication-mode).
+
+For Redis Cloud, set this property in the source configuration as described in
+[Run pipelines against the same source](/content/operate/rc/rdi/setup.md#run-pipelines-against-the-same-source).
 
 ## Set up permissions
 
