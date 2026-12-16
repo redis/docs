@@ -17,8 +17,8 @@ Most major Linux distributions provide packages for Redis.
 
 ## Install on Ubuntu/Debian
 
-See [here](https://redis.io/docs/latest/content/operate/oss_and_stack/install/install-stack/apt.md) for installing Redis on Ubuntu and Debian.
+See [here](https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack/apt/) for installing Redis on Ubuntu and Debian.
 
 ## Install on Rocky/AlmaLinux
 
-See [here](https://redis.io/docs/latest/content/operate/oss_and_stack/install/install-stack/rpm.md) for installing Redis on Rocky Linux and AlmaLinux.
+See [here](https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack/rpm/) for installing Redis on Rocky Linux and AlmaLinux.
