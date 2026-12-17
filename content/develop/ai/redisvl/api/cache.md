@@ -490,6 +490,12 @@ Bases: `BaseLLMCache`
 
 LLM Cache implementation using the LangCache managed service.
 
+> [!WARNING]
+> `LangCacheSemanticCache` is deprecated. The Redis LangCache service
+> is approaching end of life, and this class will be removed in a future
+> release. For a managed replacement, use [Redis Iris Playbooks](https://redis.io/agent-playbooks/) through the [redis-iris](https://pypi.org/project/redis-iris/) SDK. To run the cache
+> yourself, use [SemanticCache](#semanticcache) with a Redis 8 database.
+
 This cache uses the LangCache API service for semantic caching of LLM
 responses. It requires a LangCache account and API key.
 

@@ -8,6 +8,8 @@ weight: 13
 ---
 
 
+**Deprecated:** `LangCacheSemanticCache` is deprecated because the Redis LangCache service is approaching end of life, and it will be removed in a future release. For a managed replacement, use [Redis Iris Playbooks](https://redis.io/agent-playbooks/) through the [`redis-iris`](https://pypi.org/project/redis-iris/) SDK. To run the cache yourself, use `SemanticCache` with a Redis 8 database.
+
 This guide shows how to use RedisVL's `LangCacheSemanticCache`, a thin wrapper around the [LangCache](https://redis.io/langcache/) managed semantic cache service. You get the same high-level `check` / `store` workflow as `SemanticCache`, backed by LangCache's HTTP API instead of a Redis index you manage yourself.
 
 For more on semantic caching, see [Extensions]({{< relref "../../concepts/extensions" >}}), and to use RedisVL's semantic caching class see our [llm cache notebook]({{< relref "llmcache" >}}). API entries for both classes live in the [LLM cache API]({{< relref "../../api/cache" >}}).
