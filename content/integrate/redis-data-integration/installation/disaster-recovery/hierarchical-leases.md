@@ -204,15 +204,18 @@ standby. It assumes that `a1` leads.
 
 1. Check that both region B instances are ready to take over, as described in
    [Move leadership manually](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#move-leadership-manually).
-1. Put the reachable region A instances in standby, the follower first, so that leadership
-   leaves region A rather than moving to the follower. Put `a2` in standby, wait until its
-   operator log shows `Entering standby mode`:
+   Apply the destination checks to both `b1` and `b2`. If region A is unreachable, use the
+   deployment records and replication status described there.
+1. If `a2` is reachable, put it in standby first so that leadership leaves region A rather
+   than moving to the follower:
 
    ```bash
    redis-di --context a2 set-setting standby_mode true
    ```
 
-1. Put `a1` in standby:
+   Wait until its operator log shows `Entering standby mode`.
+
+1. If `a1` is reachable, put it in standby:
 
    ```bash
    redis-di --context a1 set-setting standby_mode true

@@ -468,6 +468,8 @@ site B is the destination.
      redis-di --context site-b list-secrets --pipeline "<pipeline>"
      ```
 
+     If site A is unreachable, compare site B's keys with your deployment records.
+
    - Site B's instances of the RDI database and the target are in sync. On Redis Software,
      check the replication lag of each database with the
      [database availability API](/content/operate/rs/monitoring/db-availability.md#lag-aware):
@@ -478,6 +480,10 @@ site B is the destination.
      ```
 
      A `200 OK` response means that the lag is within the tolerance, 100 milliseconds by default.
+
+     If site A is unreachable, use the latest replication status from your monitoring to
+     assess possible lag. See [Source databases and data after a failover](#source-databases-and-data-after-a-failover)
+     for more information.
 
    To check that site B can reach the source and target, move leadership to site B and back
    during a maintenance window.
