@@ -22,9 +22,10 @@ match that pattern rather than inventing a structure for it:
 - **Installation.** `install.md` is self-managed. Hosted Radar has no install — the reader
   signs in — so the Cloud page carries that path and `install.md` links to it. Do not add
   hosted setup steps to `install.md`.
-- **Custody of the credential encryption key.** On a self-managed install the reader
-  supplies the key and has to back it up. That obligation is theirs alone, so it is stated
-  as self-managed.
+- **Custody of the credential encryption keys.** On a self-managed install the reader
+  has to back up the KEK, and on an RPM install also `/etc/mcm/mcm.env`, which holds
+  `CREDENTIAL_ENCRYPTION_KEY`. Radar creates the KEK on an RPM install; for Helm the
+  reader creates it. That obligation is theirs alone, so it is stated as self-managed.
 - **How connector credentials are entered**, for providers where the procedure differs.
   Follow the existing sentence shape: *"On a self-managed install, Radar authenticates
   with…"*

@@ -665,12 +665,13 @@ Bases: `BaseVectorizer`
 The BedrockVectorizer class utilizes Amazon Bedrock’s API to generate
 embeddings for text or image data.
 
-This vectorizer is designed to interact with Amazon Bedrock API,
-requiring AWS credentials for authentication. The credentials can be provided
-directly in the api_config dictionary or through environment variables:
-- AWS_ACCESS_KEY_ID
-- AWS_SECRET_ACCESS_KEY
-- AWS_REGION (defaults to us-east-1)
+Supply explicit AWS credentials in api_config or as constructor keyword
+arguments. When explicit credentials are omitted, each vectorizer uses a
+fresh boto3 session and its default credential chain. The chain can resolve
+credentials from environment variables, shared profiles, AWS IAM Identity
+Center (SSO), assumed IAM roles, containers, or instance metadata, with
+refresh handled by the SDK where supported. The region defaults to
+us-east-1 when neither aws_region nor AWS_REGION is set.
 
 The vectorizer supports synchronous operations with batch processing and
 preprocessing capabilities.
@@ -679,12 +680,13 @@ You can optionally enable caching to improve performance when generating
 embeddings for repeated inputs.
 
 ```python
-# Basic usage with explicit credentials
+# Explicit temporary credentials
 vectorizer = BedrockVectorizer(
     model="amazon.titan-embed-text-v2:0",
     api_config={
         "aws_access_key_id": "your_access_key",
         "aws_secret_access_key": "your_secret_key",
+        "aws_session_token": "your_session_token",
         "aws_region": "us-east-1"
     }
 )
@@ -731,8 +733,9 @@ Initialize the AWS Bedrock Vectorizer.
 * **Parameters:**
   * **model** (*str*) – The Bedrock model ID to use. Defaults to amazon.titan-embed-text-v2:0
   * **api_config** (*Optional* *[* *Dict* *[* *str* *,* *str* *]* *]*) – AWS credentials and config.
-    Can include: aws_access_key_id, aws_secret_access_key, aws_region
-    If not provided, will use environment variables.
+    Can include: aws_access_key_id, aws_secret_access_key,
+    aws_session_token, aws_region. If explicit credentials are omitted,
+    boto3 uses its default credential chain.
   * **dtype** (*str*) – the default datatype to use when embedding text as byte arrays.
     Used when setting as_buffer=True in calls to embed() and embed_many().
     Defaults to ‘float32’.
@@ -740,9 +743,14 @@ Initialize the AWS Bedrock Vectorizer.
     better performance with repeated texts. Defaults to None.
   * **dims** (*Annotated* *[* *int* *|* *None* *,* *FieldInfo* *(* *annotation=NoneType* *,* *required=True* *,* *metadata=* *[* *Strict* *(* *strict=True* *)* *,* *Gt* *(* *gt=0* *)* *]* *)* *]*)
 * **Raises:**
-  * **ValueError** – If credentials are not provided in config or environment.
+  * **ValueError** – If the explicit key pair is incomplete or empty, a session
+        token is supplied without both keys, credential values conflict
+        between api_config and keyword arguments, or the dtype is invalid.
   * **ImportError** – If boto3 is not installed.
-  * **ValueError** – If an invalid dtype is provided.
+  * **botocore.exceptions.NoCredentialsError** – If the SDK cannot find credentials.
+  * **botocore.exceptions.CredentialRetrievalError** – If a provider fails to
+        retrieve credentials. Other SDK credential and login errors also
+        propagate directly.
 
 #### `embed_image(image_path, **kwargs)`
 

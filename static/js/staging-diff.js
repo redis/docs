@@ -18,6 +18,13 @@
      6. When the build has listed the lines that the branch changes, a click
         on a change opens the branch's diff on GitHub at the line that made
         it.
+     7. The comments that reviewers leave on lines of the branch's pull
+        request are shown on the page, at the text that the line makes.
+     8. The list of the branch's pages ends with an option, "Show all on one
+        page", that puts every page that the branch changes on this page,
+        one after the other, so a reviewer can read the whole branch in one
+        scroll. The site's menus beside the pages show the page that is
+        being read. The same option goes back to one page.
 
    How the comparison stays honest
    - Both sides are compared as inert copies: the live page parsed with
@@ -41,6 +48,22 @@
   var script = document.currentScript;
   var opts = (script && script.dataset) || {};
 
+  /* A staging page can be shown inside another one: "Show all on one page"
+     puts each of the branch's other pages in a frame (see "all the pages on
+     one page").
+     In a frame this script does the same work, and shows no bar. The page
+     that holds the frame has the bar, and it tells this script where the
+     window is (see `view`). EMBED is what that page gives this one, or null
+     on a page that was opened the usual way. */
+  var EMBED = null;
+  try {
+    if (window.frameElement && window.parent !== window && window.parent.__sdiffAll) {
+      EMBED = window.parent.__sdiffAll.join(window.frameElement) || null;
+    }
+  } catch (e) {
+    EMBED = null;
+  }
+
   function dirPath(u) {
     if (!u) return '';
     try {
@@ -55,7 +78,9 @@
      slashes and so can't be read back out of the address. */
   var NEW_ROOT = dirPath(opts.stagingRoot || window.HUGO_BASEURL);
   var OLD_ROOT = dirPath(opts.liveRoot || '/docs/latest/');
-  var here = location.pathname;
+  /* In a frame the page's address is given, in case the frame couldn't take
+     it (see writeFrame()). */
+  var here = EMBED ? EMBED.path : location.pathname;
   if (here + '/' === NEW_ROOT) here = NEW_ROOT;
   if (NEW_ROOT.indexOf('/docs/staging/') < 0 || here.indexOf(NEW_ROOT) !== 0) return;
   if (window.__sdiff) return;
@@ -220,26 +245,33 @@
   var back = null, revisit = false;
   try {
     var entry = performance.getEntriesByType('navigation')[0];
-    revisit = !!entry && (entry.type === 'reload' || entry.type === 'back_forward');
+    /* A page in a frame has no place of its own: the page around it does. */
+    revisit = !EMBED && !!entry && (entry.type === 'reload' || entry.type === 'back_forward');
     var places = JSON.parse(sessionStorage.getItem(PLACE_KEY)) || {};
     if (revisit && location.hash.length < 2) back = places[location.pathname] || null;
-    /* Only once it is known that the place can be kept. */
-    sessionStorage.setItem(PLACE_KEY, JSON.stringify(places));
-    history.scrollRestoration = 'manual';
+    if (!EMBED) {
+      /* Only once it is known that the place can be kept. */
+      sessionStorage.setItem(PLACE_KEY, JSON.stringify(places));
+      history.scrollRestoration = 'manual';
+    }
   } catch (e) {
     back = null;
   }
   window.addEventListener('pagehide', function () {
+    if (EMBED) return;
+    /* With all the pages on this one, the place is kept another way (see
+       keepAllPlace()), and this page's own place stays as it was. */
+    if (all.on) { keepAllPlace(); return; }
     try {
-      var all = JSON.parse(sessionStorage.getItem(PLACE_KEY)) || {};
+      var kept = JSON.parse(sessionStorage.getItem(PLACE_KEY)) || {};
       var y = window.pageYOffset, onIt = jump.index >= 0 && Math.abs(y - jump.y) < 3;
-      all[location.pathname] = { y: y, mode: mode, shown: shown, stop: onIt ? jump.index : -1, at: Date.now() };
-      var paths = Object.keys(all);
+      kept[location.pathname] = { y: y, mode: mode, shown: shown, stop: onIt ? jump.index : -1, at: Date.now() };
+      var paths = Object.keys(kept);
       if (paths.length > 40) {
-        paths.sort(function (x, y) { return all[x].at - all[y].at; });
-        delete all[paths[0]];
+        paths.sort(function (x, y) { return kept[x].at - kept[y].at; });
+        delete kept[paths[0]];
       }
-      sessionStorage.setItem(PLACE_KEY, JSON.stringify(all));
+      sessionStorage.setItem(PLACE_KEY, JSON.stringify(kept));
     } catch (e) { /* storage is blocked, so the browser still does it its own way */ }
   });
 
@@ -1264,6 +1296,10 @@
   var modeButtons = {}, navButtons = [], tip;
   var mode = 'changes';
   var jump = { index: -1, y: -1 };
+  /* "Show all on one page" (see "all the pages on one page"): whether every
+     page of the branch is on this one now, a record for each of those pages
+     once the view has been opened, and which of them is being read. */
+  var all = { on: false, secs: null, cur: -1 };
 
   /* The choice lasts for the tab, so moving between staging pages keeps it,
      and a link opened from a pull request always starts on "Changes". */
@@ -1307,6 +1343,83 @@
     return Math.max(0, header.getBoundingClientRect().bottom);
   }
 
+  /* --------------------------------------------------------- the window --
+     Where the reader is, and how to move them. On a page of its own that is
+     the window: how far it is scrolled, and what of it the site's header
+     leaves. The script asks `view` and not the window, because the same
+     script also runs in two other places (see "all the pages on one page"):
+     - in a frame that never scrolls, inside a page that does. The page that
+       holds the frame says where the window is over the frame;
+     - on a page that shows all the branch's pages. The other pages are
+       above and below this one and change height as they load, so this
+       page's places are counted from the top of its own article.
+
+     y()       how far the reader is down this page
+     base()    what a place in the window is short of a place on this page
+     to(y)     puts the reader at y
+     by(d)     moves the reader by d
+     top()     where the window starts to show this page, under the header
+     bottom()  where it stops
+     line()    where the arrows put a change, as a place in the window
+     lead()    the same, as a distance from the top of the window
+     off()     how far this document's window starts below the real one
+     clamp(y)  the nearest y that to() may go to
+     height()  how tall this page is, to tell one layout of it from another
+     listen(f) calls f when the reader scrolls
+
+     The places that top(), bottom() and line() give are in the coordinates
+     that getBoundingClientRect() gives in this document. */
+
+  /* Where the arrows put a change: clear of the header, a little way down. */
+  function ownLead() {
+    return Math.max(headerBottom() + 32, window.innerHeight * 0.22);
+  }
+
+  /* Not so far that the site's footer comes into view: the bar would leave
+     the bottom of the window to stay above the footer (see keepOffFooter()),
+     from under the pointer that pressed the arrow. A change near the end of
+     the page is then lower in the window than the others, and still in
+     view. */
+  function ownClamp(y) {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var foot = document.querySelector('body > footer');
+    if (foot) max = Math.min(max, Math.floor(foot.getBoundingClientRect().top + window.pageYOffset - window.innerHeight));
+    return Math.max(0, Math.min(max, y));
+  }
+
+  function onScroll(fn) {
+    window.addEventListener('scroll', fn, { passive: true });
+  }
+
+  /* When the script last moved the window itself. A scroll that comes some
+     time after that is the reader's (see watchAll()). */
+  var movedAt = 0;
+  function moveTo(y) {
+    movedAt = performance.now();
+    window.scrollTo({ top: y, behavior: 'instant' });
+  }
+  function moveBy(d) {
+    movedAt = performance.now();
+    window.scrollBy({ top: d, behavior: 'instant' });
+  }
+
+  var pageView = {
+    y: function () { return window.pageYOffset; },
+    base: function () { return window.pageYOffset; },
+    to: moveTo,
+    by: moveBy,
+    top: headerBottom,
+    bottom: function () { return window.innerHeight; },
+    line: ownLead,
+    lead: ownLead,
+    off: function () { return 0; },
+    clamp: ownClamp,
+    height: function () { return document.documentElement.scrollHeight; },
+    listen: onScroll
+  };
+
+  var view = EMBED ? EMBED.view : pageView;
+
   /* A block that its row centers or pushes down, such as the icon of a note.
      It moves when its neighbors change height, so it can't be held. */
   function floats(el) {
@@ -1345,7 +1458,7 @@
      Returns which edge of which element goes at which height. */
   function findPlace(from, next) {
     var hides = HIDES[next], hidden = HIDES[from];
-    var top = headerBottom(), bottom = window.innerHeight;
+    var top = view.top(), bottom = view.bottom();
     var first = null, cross = null, after = null, before = null, comes = null;
     var inView = false, between = false;
 
@@ -1385,7 +1498,7 @@
     var el = first && !between ? first : cross ? refine(cross, hides, top, bottom) : first;
     if (el) return { el: el, edge: 'top', at: el.getClientRects()[0].top };
 
-    var at = topOffset(), place = null;
+    var at = view.line(), place = null;
     if (before) place = { el: before, edge: 'bottom', at: at };
     if (after) place = { el: after, edge: 'top', at: at, or: place };
     if (comes) place = { el: comes, edge: 'top', at: at, or: place };
@@ -1398,7 +1511,7 @@
       var r = place.el.getClientRects()[0];
       if (!r) continue;
       if (place.edge === 'bottom') r = place.el.getBoundingClientRect();
-      window.scrollBy({ top: r[place.edge] - place.at, behavior: 'instant' });
+      view.by(r[place.edge] - place.at);
       return place;
     }
     return null;
@@ -1413,6 +1526,8 @@
 
   function show(next) {
     var root = document.documentElement, from = root.getAttribute(MODE_ATTR);
+    /* A card of review comments is placed for the mode it was opened in. */
+    closeCard();
     /* The first mode is set while the page is loading, and it must not scroll:
        the browser puts a reloaded page back where it was only if nothing else
        has moved it. */
@@ -1429,8 +1544,10 @@
     function turnTo(m) {
       root.setAttribute(MODE_ATTR, m);
       if (fitBox) fitBox();
+      /* A frame is as tall as its page, which has just changed. */
+      if (EMBED) EMBED.fit();
     }
-    var y = window.pageYOffset, h = root.scrollHeight;
+    var y = view.y(), h = view.height();
     if (!trail || trail.h[from] !== h || !(Math.abs(trail.y[from] - y) <= 1)) {
       trail = { start: from, y: {}, h: {} };
       trail.h[from] = h;
@@ -1441,27 +1558,27 @@
     var known = trail.y[next] !== undefined;
     if (known) {
       turnTo(next);
-      known = root.scrollHeight === trail.h[next];
-      if (known) window.scrollTo({ top: trail.y[next], behavior: 'instant' });
+      known = view.height() === trail.h[next];
+      if (known) view.to(trail.y[next]);
     }
     if (!known) {
       if (root.getAttribute(MODE_ATTR) !== trail.start) {
         turnTo(trail.start);
-        window.scrollTo({ top: trail.y[trail.start], behavior: 'instant' });
+        view.to(trail.y[trail.start]);
       }
       var place = findPlace(trail.start, next);
       turnTo(next);
       place = settle(place);
       if (DEBUG) api.place = place;
-      trail.y[next] = window.pageYOffset;
-      trail.h[next] = root.scrollHeight;
+      trail.y[next] = view.y();
+      trail.h[next] = view.height();
     }
     anchor(true);
   }
 
   function setMode(next, remember) {
     /* On a change, and not scrolled away from it since. */
-    var there = jump.index >= 0 && Math.abs(window.pageYOffset - jump.y) < 3;
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
     mode = next;
     show(next);
     MODES.forEach(function (m) {
@@ -1472,9 +1589,10 @@
     }
     if (tip) tip.hidden = true;
     /* The reader is still on the same change, so the arrows go on from it. */
-    if (there) jump.y = window.pageYOffset;
+    if (there) jump.y = view.y();
     else jump.index = -1;
     refreshCount();
+    refreshComments();
   }
 
   function icon(d) {
@@ -1622,6 +1740,7 @@
   function showMessage(text, withLink) {
     countEl.textContent = text;
     if (withLink) barMain.appendChild(liveLink());
+    addCommentsPart();
     fit();
   }
 
@@ -1696,14 +1815,21 @@
     var nav = make('span', 'sdiff-nav');
     var prev = button('sdiff-btn', 'Previous change', icon('M4 10l4-4 4 4'));
     var next = button('sdiff-btn', 'Next change', icon('M4 6l4 4 4-4'));
-    prev.addEventListener('click', function () { step(-1); });
-    next.addEventListener('click', function () { step(1); });
+    /* With all the pages on this one, the arrows go on from one page to the
+       next (see allStep()). */
+    prev.addEventListener('click', function () { if (all.on) allStep(-1); else step(-1); });
+    next.addEventListener('click', function () { if (all.on) allStep(1); else step(1); });
     navButtons = [prev, next];
     nav.appendChild(prev);
     nav.appendChild(next);
     barMain.appendChild(nav);
 
-    if (api.behind) barMain.appendChild(behindWarning(api.behind));
+    if (api.behind) {
+      barMain.appendChild(behindWarning(api.behind));
+      /* A bar with the warning is wider, and gives things up sooner in a
+         narrow window (see the style sheet). */
+      bar.classList.add('sdiff-bar-behind');
+    }
 
     var key = make('span', 'sdiff-key');
     key.innerHTML = '<span class="sdiff-key-add">Added</span><span class="sdiff-key-del">Removed</span>';
@@ -1720,11 +1846,12 @@
     MODES.forEach(function (m) {
       var b = button('sdiff-mode', m.charAt(0).toUpperCase() + m.slice(1));
       b.title = titles[m];
-      b.addEventListener('click', function () { setMode(m, true); });
+      b.addEventListener('click', function () { if (all.on) allMode(m); else setMode(m, true); });
       modeButtons[m] = b;
       group.appendChild(b);
     });
     barMain.appendChild(group);
+    addCommentsPart();
     fit();
   }
 
@@ -1752,7 +1879,7 @@
      screen, which also keeps hidden tabs out of it. */
   function clusters() {
     var marks = liveRoot.querySelectorAll('.sdiff-m'), items = [], i;
-    var top = window.pageYOffset;
+    var top = view.base();
     for (i = 0; i < marks.length; i++) {
       var box = extent(marks[i]);
       if (box) items.push({ el: marks[i], top: box.top + top, bottom: box.bottom + top });
@@ -1778,7 +1905,7 @@
      change is then placed where that mode shows it, and `shows` says whether
      the mode shows anything of it at all. */
   function changes() {
-    var list, y = window.pageYOffset;
+    var list, y = window.pageYOffset, base = view.base();
     if (mode === 'changes') {
       list = clusters();
       list.forEach(function (c) { c.shows = true; });
@@ -1798,8 +1925,8 @@
       c.els.forEach(function (el) {
         var box = extent(el);
         if (!box) return;
-        c.top = Math.min(c.top, box.top + y);
-        c.bottom = Math.max(c.bottom, box.bottom + y);
+        c.top = Math.min(c.top, box.top + base);
+        c.bottom = Math.max(c.bottom, box.bottom + base);
       });
       c.shows = c.top < Infinity;
     });
@@ -1810,47 +1937,54 @@
   /* The change the label names: "1 of 16". It starts on the first one, and
      it stays through a change of mode: the reader is still on that change. */
   var shown = 0;
+  /* Whether the mode shows anything of any change. */
+  var anyShows = true;
 
   /* Call it with a number to name that change, and with nothing to keep what
      the label says. */
   function refreshCount(current, list) {
-    if (!countSlot || api.state !== 'changed') return;
+    if (api.state !== 'changed' || (!countSlot && !EMBED)) return;
     list = list || changes();
     var n = list.length;
     if (current !== undefined) shown = current;
     shown = Math.max(0, Math.min(shown, n - 1));
-    var at = n ? shown + 1 : 0, text = at + ' of ' + n, short = at + '/' + n;
-    reserve(liveRoot.querySelectorAll('.sdiff-m').length);
+    /* A mode can show nothing of any change: "Before", when a branch only adds. */
+    anyShows = list.some(function (c) { return c.shows; });
+    api.count = n;
+    /* With all the pages on one, the bar speaks for the page that is being
+       read, which may be another one (see paintAll()). */
+    if (EMBED) EMBED.changed();
+    else if (all.on) paintAll();
+    else paintCount((n ? shown + 1 : 0) + ' of ' + n, (n ? shown + 1 : 0) + '/' + n, liveRoot.querySelectorAll('.sdiff-m').length, anyShows);
+    return list;
+  }
+
+  /* What the bar says about the changes: the label in its long and its short
+     form, how many marks to make room for, and whether the arrows have
+     anywhere to go. */
+  function paintCount(text, short, marks, any) {
+    if (!countSlot) return;
+    reserve(marks);
     /* Only when it differs, so a screen reader isn't told the same thing twice. */
     if (countLong.textContent !== text) countLong.textContent = text;
     if (countShort.textContent !== short) countShort.textContent = short;
-    /* A mode can show nothing of any change: "Before", when a branch only adds. */
-    var any = list.some(function (c) { return c.shows; });
     navButtons.forEach(function (b) {
       b.disabled = !any;
       b.title = any ? b.getAttribute('aria-label') :
         'None of the changes show in “' + mode.charAt(0).toUpperCase() + mode.slice(1) + '”';
     });
-    api.count = n;
-    return list;
   }
 
   /* Where the arrows put a change: clear of the header, a little way down. */
   function topOffset() {
-    return Math.max(headerBottom() + 32, window.innerHeight * 0.22);
+    return view.lead();
   }
 
-  /* Not smooth: the next press needs to know where the page stopped. And not
-     so far that the site's footer comes into view: the bar would leave the
-     bottom of the window to stay above the footer (see keepOffFooter()), from
-     under the pointer that pressed the arrow. A change near the end of the
-     page is then lower in the window than the others, and still in view. */
+  /* Not smooth: the next press needs to know where the page stopped. And no
+     further than the window may go (see ownClamp()). */
   function scrollToY(y) {
-    var max = document.documentElement.scrollHeight - window.innerHeight;
-    var foot = document.querySelector('body > footer');
-    if (foot) max = Math.min(max, Math.floor(foot.getBoundingClientRect().top + window.pageYOffset - window.innerHeight));
-    var target = Math.max(0, Math.min(max, Math.round(y - topOffset())));
-    window.scrollTo({ top: target, behavior: 'instant' });
+    var target = view.clamp(Math.round(y - topOffset()));
+    view.to(target);
     return target;
   }
 
@@ -1871,23 +2005,41 @@
     });
   }
 
-  /* The arrows pass over a change that the mode shows nothing of. */
-  function step(dir) {
+  /* The arrows pass over a change that the mode shows nothing of. At the
+     last change they go round to the first, and the other way about. Not
+     when `bounded`: with all the pages on one, the arrows go on to the next
+     page from there, so this says whether there was a change to go to. */
+  function step(dir, bounded) {
     var list = changes(), n = list.length, index = -1, i, k;
-    var offset = topOffset(), y = window.pageYOffset;
+    var offset = topOffset(), y = view.y();
     if (jump.index >= 0 && Math.abs(y - jump.y) < 3 && jump.index < n) {
       for (i = 1; i <= n && index < 0; i++) {
-        k = ((jump.index + dir * i) % n + n) % n;
+        k = jump.index + dir * i;
+        if (bounded && (k < 0 || k >= n)) break;
+        k = (k % n + n) % n;
         if (list[k].shows) index = k;
       }
     } else if (dir > 0) {
       for (i = 0; i < n && index < 0; i++) if (list[i].shows && list[i].top > y + offset + 4) index = i;
-      for (i = 0; i < n && index < 0; i++) if (list[i].shows) index = i;
+      for (i = 0; !bounded && i < n && index < 0; i++) if (list[i].shows) index = i;
     } else {
       for (i = n - 1; i >= 0 && index < 0; i--) if (list[i].shows && list[i].top < y + offset - 4) index = i;
-      for (i = n - 1; i >= 0 && index < 0; i--) if (list[i].shows) index = i;
+      for (i = n - 1; !bounded && i >= 0 && index < 0; i--) if (list[i].shows) index = i;
     }
     if (index >= 0) goTo(index, list);
+    return index >= 0;
+  }
+
+  /* Goes to the first change that the mode shows, or to the last one. */
+  function enter(dir) {
+    var list = changes(), i;
+    for (i = dir > 0 ? 0 : list.length - 1; i >= 0 && i < list.length; i += dir) {
+      if (list[i].shows) {
+        goTo(i, list);
+        return true;
+      }
+    }
+    return false;
   }
 
   function goTo(index, list) {
@@ -1946,11 +2098,14 @@
     var place = back && back.mode === mode ? back.y : -1, went = -1;
     /* The browser is about to move the page. */
     var moves = location.hash.length > 1 || (revisit && !back);
+    /* What follows is for the page as it opened. A reader who has put all
+       the pages on this one in the meantime is where they chose to be. */
+    var opened = view;
 
     function arrive() {
       if (place < 0) { land(); return; }
-      window.scrollTo({ top: place, behavior: 'instant' });
-      went = window.pageYOffset;
+      view.to(place);
+      went = view.y();
       var list = changes(), line = went + topOffset(), stop = back.stop;
       refreshCount(back.shown, list);
       if (stop >= 0 && stop < list.length && list[stop].shows) {
@@ -1964,7 +2119,8 @@
     }
     /* Once more, now that more of the page is there. */
     function again() {
-      if (place >= 0 && went < place - 1 && Math.abs(window.pageYOffset - went) < 3) {
+      if (view !== opened) return;
+      if (place >= 0 && went < place - 1 && Math.abs(view.y() - went) < 3) {
         /* The page was too short to go all the way. */
         jump.index = -1;
         arrive();
@@ -1974,7 +2130,7 @@
     }
     function settled() {
       if (moves) {
-        land();
+        if (view === opened) land();
         return;
       }
       again();
@@ -1997,7 +2153,7 @@
   function land() {
     if (jump.index >= 0) return;
     var list = changes(), i;
-    if (window.pageYOffset > 2 && (locate(list) || location.hash.length > 1)) return;
+    if (view.y() > 2 && (locate(list) || location.hash.length > 1)) return;
     for (i = 0; i < list.length; i++) {
       if (list[i].shows) { goTo(i, list); return; }
     }
@@ -2006,13 +2162,13 @@
   /* Names the change the reader is on, or the last one above. Returns false
      when the page is above all of them. */
   function locate(list, quiet) {
-    var line = window.pageYOffset + topOffset(), k = -1, i;
+    var line = view.y() + topOffset(), k = -1, i;
     for (i = 0; i < list.length; i++) if (list[i].shows && list[i].top <= line + 4) k = i;
     if (k < 0) return false;
     if (list[k].top >= line - 4) {
       /* Right where the arrows leave a change. */
       jump.index = k;
-      jump.y = window.pageYOffset;
+      jump.y = view.y();
       if (!quiet) flash(list[k].els);
     }
     refreshCount(k, list);
@@ -2042,7 +2198,7 @@
   /* Images that arrive late push the text down. If the reader is still where
      opening the page put them, the change goes back in its place. */
   function hold() {
-    if (jump.index < 0 || Math.abs(window.pageYOffset - jump.y) >= 3) return;
+    if (jump.index < 0 || Math.abs(view.y() - jump.y) >= 3) return;
     var c = changes()[jump.index];
     if (c && c.shows) jump.y = scrollToY(c.top);
   }
@@ -2064,7 +2220,9 @@
     var w = tip.offsetWidth, h = tip.offsetHeight;
     var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left));
     var topPx = r.top - h - 8;
-    if (topPx < 78) topPx = r.bottom + 8;
+    /* Under the site's header there is no room. In a frame the header is the
+       one of the page around it. */
+    if (topPx < (EMBED ? view.top() + 8 : 78)) topPx = r.bottom + 8;
     tip.style.left = left + 'px';
     tip.style.top = topPx + 'px';
   }
@@ -2075,7 +2233,7 @@
     tip.hidden = true;
     document.body.appendChild(tip);
     liveRoot.addEventListener('mouseover', function (ev) {
-      var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
+      var el = ev.target.closest && !ev.target.closest('.sdiff-ui') && ev.target.closest('[data-sdiff-note]');
       var mark = el && mode === 'changes' && leadsToSource(ev.target);
       if (el && mode === 'changes') showTip(el, el.getAttribute('data-sdiff-note') + (mark ? '\n' + sourceHint(mark) : ''));
     });
@@ -2083,7 +2241,7 @@
       var el = ev.target.closest && ev.target.closest('[data-sdiff-note]');
       if (el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) tip.hidden = true;
     });
-    window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+    view.listen(function () { tip.hidden = true; });
   }
 
   /* ------------------------------------------- from a change to its source --
@@ -2114,14 +2272,18 @@
   var REPO = (opts.repo || '').replace(/\/+$/, '');
   var BRANCH = opts.branch || '';
   var MAIN = opts.main || 'main';
+  /* Where GitHub is asked. Another address is for a test, which answers
+     from saved replies. */
+  var API = (opts.api || 'https://api.github.com').replace(/\/+$/, '');
   var PULL_KEY = 'sdiff-pull';
   var SOURCE_HINT = 'Click to see this change on GitHub';
   var sourceOn = !!(LINES_URL && REPO && BRANCH);
   /* The build's list, once it is here: for each file, its anchor on GitHub
      and its removed (old) and added (new) lines. */
-  var sourceFiles = null;
-  /* The number of the branch's pull request, or 0. */
-  var pull = Number(opts.pr) || 0;
+  var sourceFiles = null, linesRequest = null;
+  /* The number of the branch's pull request, or 0, and the question that
+     finds it (see findPull()). */
+  var pull = Number(opts.pr) || 0, pullAsked = null, pullFailed = false;
   /* Where each change was found, and what the page was like then (see
      whereOf()). */
   var places = new WeakMap(), placed = null;
@@ -2511,7 +2673,7 @@
   /* The mark that a click or a pointer on `target` is about, when that leads
      to the source. */
   function leadsToSource(target) {
-    if (!sourceOn || mode !== 'changes' || !target.closest) return null;
+    if (!sourceOn || mode !== 'changes' || !target.closest || target.closest('.sdiff-ui')) return null;
     var mark = target.closest('.sdiff-m');
     if (!mark || mark.closest('.sdiff-ui')) return null;
     var busy = target.closest('a[href],button,summary,label,input,select,textarea,video,audio,[role="tab"],[role="button"],[onclick],[contenteditable]');
@@ -2519,37 +2681,46 @@
     return mark;
   }
 
-  function setUpSource() {
-    if (!sourceOn) return;
-    document.documentElement.setAttribute('data-sdiff-source', '');
-    fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
-      return res.ok ? res.json() : null;
-    }).then(function (data) {
-      sourceFiles = indexSource(data);
-    }).catch(function () { /* a click then opens the top of the diff */ });
-
-    /* The branch's pull request, asked for once in a tab. GitHub answers
-       anyone for a public repository, some sixty times an hour. Without an
-       answer the links go to the comparison with main, which shows the same
-       diff. */
+  /* The number of the branch's pull request, asked for once in a tab, or 0.
+     GitHub answers anyone for a public repository, some sixty times an hour
+     from one address. Without an answer the links go to the comparison with
+     main, which shows the same diff. */
+  function findPull() {
+    if (pullAsked) return pullAsked;
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
     if (!pull) {
-      var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO);
       try {
         /* "None" is believed for ten minutes: a pull request may be opened
            while the reviewer has the page open. */
         var kept = JSON.parse(sessionStorage.getItem(PULL_KEY));
         if (kept && kept.branch === BRANCH && (kept.pull || Date.now() - kept.at < 600000)) { pull = kept.pull; repo = null; }
       } catch (e) { /* ask */ }
-      if (repo) {
-        fetch('https://api.github.com/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
-              encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
-          return res.ok ? res.json() : Promise.reject(res.status);
-        }).then(function (list) {
-          pull = (list && list[0] && list[0].number) || 0;
-          try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
-        }).catch(function () { /* the comparison with main, then */ });
-      }
     }
+    if (pull || !repo) return (pullAsked = Promise.resolve(pull));
+    pullAsked = fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls?state=open&per_page=1&head=' +
+          encodeURIComponent(repo[1] + ':' + BRANCH), { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+      return res.ok ? res.json() : Promise.reject(res.status);
+    }).then(function (list) {
+      pull = (list && list[0] && list[0].number) || 0;
+      try { sessionStorage.setItem(PULL_KEY, JSON.stringify({ branch: BRANCH, pull: pull, at: Date.now() })); } catch (e) { /* ask again next time */ }
+      return pull;
+    }).catch(function () {
+      /* The comparison with main, then. */
+      pullFailed = true;
+      return 0;
+    });
+    return pullAsked;
+  }
+
+  function setUpSource() {
+    if (!sourceOn) return;
+    document.documentElement.setAttribute('data-sdiff-source', '');
+    linesRequest = fetch(LINES_URL, { credentials: 'same-origin' }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      sourceFiles = indexSource(data);
+    }).catch(function () { /* a click then opens the top of the diff */ });
+    findPull();
 
     /* A click opens the source a moment later, not at once: a double click
        must still select a word, and its first click is a click like any
@@ -2650,7 +2821,7 @@
       }
     });
     /* A hint that was on its way doesn't show while the page scrolls. */
-    window.addEventListener('scroll', noHint, { passive: true });
+    view.listen(noHint);
   }
   if (DEBUG) {
     api.source = function (mark) {
@@ -2671,6 +2842,761 @@
     };
     api.sourceReady = function () { return !!sourceFiles; };
     api.sourceFile = ownFile;
+  }
+
+  /* ------------------------------------------------------ review comments --
+     The comments that reviewers leave on lines of the branch's pull request
+     are shown on the staging page, at the text that the line makes. A
+     comment here is a reviewer's comment with its replies, which GitHub
+     calls a conversation. Each one has a small numbered marker at the end of
+     its paragraph, list item, table row or line of code, and a card shows it
+     when the pointer is on the marker or the marker is selected. The bar has
+     a part for the comments: their number, and two arrows that go from one
+     comment to the next, as the arrows for the changes do. An author then
+     sees on the rendered page where the feedback is, and a reviewer sees
+     what the others have said.
+
+     GitHub gives the comments of a public repository to anyone (see
+     findPull() for how often). Each one names a file, a side of the diff and
+     a line, and carries the text of that line. A comment on this page's file
+     is placed in one of two ways: at the change that leads to that very line
+     (see "from a change to its source"), or else at the block of the page
+     that has the line's words. The second way also works on a new page,
+     where nothing is marked. A comment on a line that the page doesn't show,
+     such as front matter, has no place. It has a number like the others,
+     after theirs, and its card opens at the bar.
+
+     GitHub keeps a comment whose line has changed since, but no longer says
+     which line it is on. Those are counted and not shown: most of them are
+     suggestions that the author has taken.
+
+     Nothing moves when the comments arrive, which is after the page has
+     settled. A marker takes no room: it hangs from an empty inline element.
+     The bar's part is in the bar from the start, as wide as it will ever be
+     (see addCommentsPart()). A comment's text is put on the page as text,
+     never as HTML. */
+
+  var CMT_KEY = 'sdiff-comments';
+  var CMT_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
+    '<path d="M2.5 3h11v8h-6.2L4 13.6V11H2.5z" fill="currentColor"/></svg>';
+  /* The comments on this page's file whose line is still in the diff: the
+     ones with a place first, in the order of the page, and then the ones
+     with none. Each is a first comment with its replies, and `n` is its
+     number, from 1. */
+  var threads = [];
+  /* How many more are on lines that have changed since. */
+  var staleThreads = 0;
+  /* The places that have comments: { el, threads, set }. `set` holds their
+     markers. */
+  var stops = [];
+  var cmtBlocks = {};
+  /* How many comments each file has, for the list of the branch's pages. */
+  var cmtByFile = null;
+  var card = null, cardAt = null, cardPinned = false, cardTimer = 0, fitTimer = 0;
+  /* The bar's part for the comments: the part, its label, the label's text,
+     the cell that the text shares with copies of the longest texts it can
+     be, and the two arrows. */
+  var cmtPart = null, cmtLabel = null, cmtText = null, cmtSlot = null, cmtNav = [];
+  /* What the part has to say: 'wait' until GitHub has answered, then 'some'
+     (which can be none), or 'off' when GitHub didn't answer. */
+  var cmtState = 'wait';
+  /* The comment that the label names ("3 of 12"), or -1 before the reader
+     has been to one, and where the page was when the arrows went to it. */
+  var cmtShown = -1, cmtY = -1;
+
+  /* The comments of a pull request, as GitHub lists them. A tab keeps the
+     answer for two minutes: GitHub answers a visitor who isn't signed in
+     sixty times an hour from one address, and a reviewer who goes from page
+     to page would otherwise ask on every page. Only what the script uses is
+     kept. */
+  function fetchComments(number) {
+    var repo = /github\.com\/([^/]+)\/([^/]+)$/.exec(REPO), all = [];
+    if (!repo) return Promise.resolve(all);
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(CMT_KEY));
+      if (kept && kept.pull === number && Date.now() - kept.at < 120000) return Promise.resolve(kept.list);
+    } catch (e) { /* ask */ }
+    function slim(c) {
+      return {
+        id: c.id, in_reply_to_id: c.in_reply_to_id || 0, path: c.path, side: c.side, line: c.line || 0, start_line: c.start_line || 0,
+        /* The first line of a hunk is its header. The last lines are the ones a comment is on. */
+        diff_hunk: [''].concat(String(c.diff_hunk || '').split('\n').slice(1).slice(-14)).join('\n'),
+        html_url: c.html_url, body: c.body, created_at: c.created_at, user: { login: c.user && c.user.login }
+      };
+    }
+    function page(k) {
+      return fetch(API + '/repos/' + repo[1] + '/' + repo[2] + '/pulls/' + number + '/comments?per_page=100&page=' + k,
+        { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
+        return res.ok ? res.json() : Promise.reject(res.status);
+      }).then(function (list) {
+        all = all.concat(list.map(slim));
+        return list.length === 100 && k < 5 ? page(k + 1) : all;
+      });
+    }
+    return page(1).then(function (list) {
+      try { sessionStorage.setItem(CMT_KEY, JSON.stringify({ pull: number, at: Date.now(), list: list })); } catch (e) { /* ask again on the next page */ }
+      return list;
+    });
+  }
+
+  /* GitHub lists every comment on its own. A reply names the comment that it
+     answers, and a thread is a first comment with its replies. */
+  function threadsOf(list) {
+    var byId = Object.create(null), made = Object.create(null), out = [];
+    list.forEach(function (c) { byId[c.id] = c; });
+    list.forEach(function (c) {
+      var first = c, hops = 0;
+      while (first.in_reply_to_id && byId[first.in_reply_to_id] && hops++ < 100) first = byId[first.in_reply_to_id];
+      var t = made[first.id];
+      if (!t) {
+        t = made[first.id] = {
+          path: first.path || '', side: first.side === 'LEFT' ? 'old' : 'new',
+          line: first.line || 0, start: first.start_line || first.line || 0,
+          hunk: first.diff_hunk || '', url: first.html_url || '', comments: [], el: null, how: ''
+        };
+        out.push(t);
+      }
+      t.comments.push({ who: (c.user && c.user.login) || 'Someone', at: c.created_at || '', body: c.body || '' });
+    });
+    out.forEach(function (t) {
+      t.comments.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    });
+    return out;
+  }
+
+  /* The text of the last `count` lines of a thread's hunk, on the thread's
+     side. GitHub sends the hunk of the diff down to the commented line. */
+  function hunkLines(t, count) {
+    var rows = t.hunk.split('\n'), out = [], i, sign;
+    for (i = rows.length - 1; i > 0 && out.length < count; i--) {
+      sign = rows[i].charAt(0);
+      if (sign === '\\' || (t.side === 'new' ? sign === '-' : sign === '+')) continue;
+      out.unshift(rows[i].slice(1));
+    }
+    return out;
+  }
+
+  /* The text of the lines that a thread is on. */
+  function threadLines(t) {
+    return hunkLines(t, Math.max(1, t.line - t.start + 1));
+  }
+
+  /* The blocks of the page with their words on one side of the diff. A table
+     row is one line of the source, so its cells are not looked at one by
+     one. A block that only holds other blocks has no words of its own. */
+  function pageBlocks(side) {
+    if (cmtBlocks[side]) return cmtBlocks[side];
+    var out = [], els = liveRoot.querySelectorAll(BLOCK_SEL), i, el, w;
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el.localName === 'td' || el.localName === 'th' || el.closest('.sdiff-ui')) continue;
+      if (side === 'new' && el.closest('.sdiff-ghost')) continue;
+      if (CONTAINER[el.localName] && el.querySelector(BLOCK_SEL)) continue;
+      w = wordsOf(sideText(el, side, []).join(' '));
+      if (w.length && w.length <= 1500) out.push({ el: el, w: w, set: new Set(w) });
+    }
+    return (cmtBlocks[side] = out);
+  }
+
+  /* How much of `q` the words `w` have, in order. */
+  function share(q, w) {
+    return inOrder(q, w) / q.length;
+  }
+
+  /* The block that has a line's words: the smallest one, and of a list item
+     and the paragraph inside it, the paragraph. In a block of code, the line
+     of code. Two or three words are too few to go by unless a small block
+     has them all. */
+  function blockFor(text, side, line) {
+    var q = lineWords(text).slice(0, 16), best = null, need = Math.ceil(q.length * 0.6);
+    /* What a line of code is known by: the commented line itself, when the
+       lines before it were needed to find the block. */
+    var own = line === undefined ? q : lineWords(line).slice(0, 16);
+    if (q.length < 2) return null;
+    pageBlocks(side).forEach(function (b) {
+      var had = 0, i, got;
+      for (i = 0; i < q.length; i++) if (b.set.has(q[i])) had++;
+      if (had < need) return;
+      got = share(q, b.w);
+      if (!best || got > best.got || (got === best.got && b.w.length <= best.b.w.length)) best = { b: b, got: got };
+    });
+    if (!best || (q.length >= 4 ? best.got < 0.75 : best.got < 1 || best.b.w.length > 40)) return null;
+    var el = best.b.el, rows, top = null, i, got;
+    if (el.localName === 'pre' && own.length) {
+      rows = el.querySelectorAll('span.line');
+      for (i = 0; i < rows.length; i++) {
+        got = share(own, wordsOf(sideText(rows[i], side, []).join(' ')));
+        if (got >= 0.75 && (!top || got > top.got)) top = { el: rows[i], got: got };
+      }
+      if (top) el = top.el;
+    }
+    return el;
+  }
+
+  /* The change that leads to a thread's lines, when there is one. */
+  function markAt(t) {
+    if (!sourceFiles) return null;
+    var S = t.side === 'old' ? 'L' : 'R', marks = liveRoot.querySelectorAll('.sdiff-m:not(.sdiff-ui)'), i, p;
+    for (i = 0; i < marks.length; i++) {
+      p = whereOf(marks[i]);
+      if (p && p.path === t.path && p.side === S && p.line >= t.start && p.line <= t.line) return marks[i];
+    }
+    return null;
+  }
+
+  /* The block that a change is in: the row of a cell, and the change itself
+     when what it is in only holds other blocks. */
+  function blockOf(mark) {
+    var box = mark.closest('td,th') ? mark.closest('tr') : mark.closest(BLOCK_SEL);
+    return !box || (box !== mark && CONTAINER[box.localName] && box.querySelector(BLOCK_SEL)) ? mark : box;
+  }
+
+  function placeThreads(all) {
+    var file = ownFile();
+    cmtBlocks = {};
+    staleThreads = 0;
+    threads = all.filter(function (t) {
+      if (t.path !== file) return false;
+      if (!t.line) staleThreads++;
+      return !!t.line;
+    });
+    threads.forEach(function (t) {
+      var mark = markAt(t), rows = threadLines(t), found = null, box, i, around;
+      for (i = 0; i < rows.length && !found; i++) found = blockFor(rows[i], t.side);
+      /* A line with a word or two on it, such as a line of YAML: the lines
+         before it say where it is. The lines that open and close a block
+         of code are not on the page. */
+      for (i = rows.length + 1; i <= rows.length + 4 && !found; i++) {
+        around = hunkLines(t, i).filter(function (row) { return !/^\s*(```|~~~)/.test(row); });
+        if (around.length > 1) found = blockFor(around.join(' '), t.side, rows[rows.length - 1]);
+      }
+      if (mark) {
+        /* A change of several lines, such as a new list: the item of it
+           that has the line's words. */
+        box = blockOf(mark);
+        t.el = found && box.contains(found) ? found : box;
+        t.how = 'line';
+      } else if (found) {
+        t.el = found;
+        t.how = 'words';
+      }
+    });
+    threads.sort(function (a, b) {
+      if (!a.el || !b.el) return a.el ? -1 : b.el ? 1 : a.line - b.line;
+      if (a.el === b.el) return a.line - b.line;
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+    stops = [];
+    threads.forEach(function (t, i) {
+      var last = stops[stops.length - 1];
+      t.n = i + 1;
+      if (!t.el) return;
+      if (last && last.el === t.el) last.threads.push(t);
+      else stops.push({ el: t.el, threads: [t], set: null });
+    });
+  }
+
+  /* The last piece of a block's own text: not the text of a list inside a
+     list item, and nothing of the script's own. A block whose text is all
+     in the blocks inside it (a list item that holds a paragraph) is asked
+     for the first of those. */
+  function ownEnd(box) {
+    var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null), n, own = null, any = null, inner = null, near;
+    while ((n = walker.nextNode())) {
+      if (!/\S/.test(n.nodeValue) || n.parentElement.closest('.sdiff-ui')) continue;
+      near = n.parentElement.closest(BLOCK_SEL);
+      if (near === box || !box.contains(near)) own = n;
+      else if (!inner) inner = near;
+      any = n;
+    }
+    if (own) return own;
+    return inner && inner !== box ? ownEnd(inner) || any : any;
+  }
+
+  /* Puts a marker's holder at the end of a block's text. A table row has it
+     at the end of its last cell. It doesn't go inside a link or a button,
+     where a press would be theirs. A drawing has no text to end, and its
+     holder goes after it: a picture, and a diagram, whose element Mermaid
+     fills with what it draws and reads the diagram's source from. */
+  function putAtEnd(el, hold) {
+    var box = el.localName === 'tr' ? el.cells[el.cells.length - 1] || el : el;
+    var drawing = box.localName === 'img' ? box : box.closest('.mermaid');
+    if (drawing) {
+      drawing.parentNode.insertBefore(hold, drawing.nextSibling);
+      return;
+    }
+    var last = ownEnd(box), at, busy;
+    if (!last) {
+      box.appendChild(hold);
+      return;
+    }
+    at = last.nodeValue.search(/\s*$/);
+    if (at < last.nodeValue.length) last.splitText(at);
+    busy = last.parentElement.closest('a[href],button,summary,label');
+    if (busy && box.contains(busy) && busy !== box) busy.parentNode.insertBefore(hold, busy.nextSibling);
+    else last.parentNode.insertBefore(hold, last.nextSibling);
+  }
+
+  /* A place's markers hang to the right of the end of the text. Where the
+     last line is full they would reach out of their block, and out of a
+     table or a block of code that scrolls sideways, which would then show a
+     scrollbar. Such markers are moved back over the end of the line, and up,
+     clear of the words. */
+  function fitBadges() {
+    stops.forEach(function (s) {
+      var b = s.set;
+      if (!b) return;
+      b.style.left = '';
+      b.classList.remove('sdiff-cmt-up');
+      if (!b.getClientRects().length) return;
+      var box = s.el.closest('pre') || (s.el.localName === 'tr' ? s.el.cells[s.el.cells.length - 1] : s.el.closest(BLOCK_SEL)) || s.el;
+      var over = b.getBoundingClientRect().right - (box.getBoundingClientRect().right - 2);
+      if (over > 0) {
+        b.classList.add('sdiff-cmt-up');
+        b.style.left = Math.round(3 - over) + 'px';
+      }
+    });
+  }
+
+  function fitSoon() {
+    cancelAnimationFrame(fitTimer);
+    fitTimer = requestAnimationFrame(fitBadges);
+  }
+
+  function addMarkers() {
+    var n = threads.length;
+    stops.forEach(function (s) {
+      var hold = make('span', 'sdiff-ui sdiff-cmt-at');
+      s.set = make('span', 'sdiff-cmt-set');
+      s.threads.forEach(function (t) {
+        var b = button('sdiff-cmt', 'Comment ' + t.n + ' of ' + n, CMT_ICON);
+        b.removeAttribute('title');
+        b.setAttribute('data-n', t.n);
+        b.setAttribute('aria-expanded', 'false');
+        t.badge = b;
+        b.addEventListener('mouseenter', function () {
+          clearTimeout(cardTimer);
+          if (!cardPinned) cardTimer = setTimeout(function () { openCard(t, false); }, 120);
+        });
+        b.addEventListener('mouseleave', closeSoon);
+        b.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (card && cardAt === t && cardPinned) {
+            closeCard();
+            return;
+          }
+          openCard(t, true);
+          /* The reader is on this comment now, and the arrows go on from it. */
+          cmtShown = t.n - 1;
+          cmtY = view.y();
+          refreshComments();
+        });
+        s.set.appendChild(b);
+      });
+      hold.appendChild(s.set);
+      putAtEnd(s.el, hold);
+    });
+    fitBadges();
+  }
+
+  function closeSoon() {
+    clearTimeout(cardTimer);
+    if (!cardPinned) cardTimer = setTimeout(closeCard, 280);
+  }
+
+  function closeCard() {
+    clearTimeout(cardTimer);
+    if (!card) return;
+    card.remove();
+    card = null;
+    if (cardAt.el) cardAt.el.classList.remove('sdiff-cmt-on');
+    if (cardAt.badge) cardAt.badge.setAttribute('aria-expanded', 'false');
+    cardAt = null;
+    cardPinned = false;
+    if (EMBED) EMBED.fit();
+  }
+
+  function dayOf(at) {
+    var d = new Date(at);
+    return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  /* A comment's text, as text. A suggested change is the one piece of
+     Markdown that is told apart, because it is most of what many comments
+     are. */
+  function bodyOf(text) {
+    var out = make('div', 'sdiff-cmt-text'), re = /```([\w-]*)[^\n]*\n([\s\S]*?)\n?```/g, at = 0, m, label, pre;
+    function plain(s) {
+      s = s.replace(/^\s+|\s+$/g, '');
+      if (!s) return;
+      var p = make('div', 'sdiff-cmt-plain'), bits = s.split(/`([^`\n]+)`/), i, code;
+      /* The odd pieces are what stood between backticks. */
+      for (i = 0; i < bits.length; i++) {
+        if (i % 2) {
+          code = make('code');
+          code.textContent = bits[i];
+          p.appendChild(code);
+        } else if (bits[i]) {
+          p.appendChild(document.createTextNode(bits[i]));
+        }
+      }
+      out.appendChild(p);
+    }
+    while ((m = re.exec(text))) {
+      plain(text.slice(at, m.index));
+      if (m[1] === 'suggestion') {
+        label = make('div', 'sdiff-cmt-label');
+        label.textContent = 'Suggested change';
+        out.appendChild(label);
+      }
+      pre = make('pre', 'sdiff-cmt-code');
+      pre.textContent = m[2];
+      out.appendChild(pre);
+      at = re.lastIndex;
+    }
+    plain(text.slice(at));
+    return out;
+  }
+
+  /* The card is part of the page and not of the window, so it stays with
+     its marker when the page scrolls. The card of a comment that has no
+     place on the page belongs to the bar's part for the comments, and stays
+     with that. */
+  function openCard(t, pinned) {
+    clearTimeout(cardTimer);
+    if (card && cardAt === t) {
+      cardPinned = cardPinned || pinned;
+      return;
+    }
+    closeCard();
+    cardAt = t;
+    cardPinned = !!pinned;
+    card = make('div', 'sdiff-ui sdiff-cmt-card');
+    card.setAttribute('role', 'dialog');
+    var name = 'Comment ' + t.n + ' of ' + threads.length;
+    card.setAttribute('aria-label', name);
+
+    var head = make('div', 'sdiff-cmt-head'), title = make('span', 'sdiff-cmt-title'), b;
+    title.textContent = name;
+    head.appendChild(title);
+    b = button('sdiff-cmt-nav', 'Close', icon('M4 4l8 8M12 4l-8 8'));
+    b.addEventListener('click', closeCard);
+    head.appendChild(b);
+    card.appendChild(head);
+
+    var box = make('div', 'sdiff-cmt-thread'), where, link;
+    if (!t.el) {
+      where = make('div', 'sdiff-cmt-where');
+      where.textContent = 'On a line that this page doesn\u2019t show. Line ' + t.line + ': ' + collapse(threadLines(t).join(' ')).slice(0, 140);
+      box.appendChild(where);
+    }
+    t.comments.forEach(function (c) {
+      var one = make('div', 'sdiff-cmt-one'), who = make('div', 'sdiff-cmt-who'), by = make('b'), when = make('span');
+      by.textContent = c.who;
+      when.textContent = dayOf(c.at);
+      who.appendChild(by);
+      who.appendChild(when);
+      one.appendChild(who);
+      one.appendChild(bodyOf(c.body));
+      box.appendChild(one);
+    });
+    if (/^https:\/\/github\.com\//.test(t.url)) {
+      link = make('a', 'sdiff-cmt-link');
+      link.href = t.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Reply on GitHub';
+      link.insertAdjacentHTML('beforeend', icon('M6 3h7v7M13 3 4 12'));
+      box.appendChild(link);
+    }
+    card.appendChild(box);
+    card.addEventListener('mouseenter', function () { clearTimeout(cardTimer); });
+    card.addEventListener('mouseleave', closeSoon);
+
+    var r, w, h, left, top, room;
+    if (t.badge) {
+      document.body.appendChild(card);
+      r = t.badge.getBoundingClientRect();
+      w = card.offsetWidth;
+      h = card.offsetHeight;
+      left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left - 14));
+      /* Under the marker, or over it when the bar or the window's end is in the way. */
+      room = view.bottom() - 76 - r.bottom;
+      top = h + 8 <= room || r.top - h - 8 < view.top() ? r.bottom + 8 : r.top - h - 8;
+      card.style.left = Math.round(left + window.pageXOffset) + 'px';
+      card.style.top = Math.round(top + window.pageYOffset) + 'px';
+      t.el.classList.add('sdiff-cmt-on');
+      t.badge.setAttribute('aria-expanded', 'true');
+      /* A card under the last lines of a page in a frame needs the frame to
+         be that much taller. */
+      if (EMBED) EMBED.fit();
+    } else {
+      /* Over the bar's part, ending where the part ends, and no further
+         left than the window goes. The part is narrower than a card, so the
+         card can't take its width from it. In a frame, the bar is the one
+         of the page around it. */
+      var part = EMBED ? EMBED.part() : cmtPart;
+      if (!part) { closeCard(); return; }
+      card.classList.add('sdiff-cmt-card-bar');
+      card.style.width = Math.min(360, part.ownerDocument.documentElement.clientWidth - 16) + 'px';
+      part.appendChild(card);
+      r = card.getBoundingClientRect();
+      if (r.left < 8) card.style.right = Math.round(r.left - 8) + 'px';
+    }
+  }
+
+  /* Goes to a comment: opens what hides its place (a collapsed section,
+     another tab), brings the place into view, and shows the comment's card.
+     A comment that the mode doesn't show is passed over, the way the arrow
+     points. */
+  function goToComment(i, dir, bounded) {
+    var n = threads.length, tries, t = null, up, opens;
+    for (tries = 0; tries < n; tries++, i += dir) {
+      /* No further than this page's own comments (see stepComment()). */
+      if (bounded && (i < 0 || i >= n)) break;
+      t = threads[(i % n + n) % n];
+      if (!t.el) break;
+      for (up = t.el; up && up !== liveRoot; up = up.parentElement) {
+        opens = hiderOf(up);
+        if (opens) opens.open();
+      }
+      if (t.badge.getClientRects().length) break;
+      t = null;
+    }
+    if (!t) return false;
+    closeCard();
+    if (t.el) {
+      fitBadges();
+      cmtY = scrollToY(t.badge.getBoundingClientRect().top + view.base());
+    } else {
+      cmtY = view.y();
+    }
+    openCard(t, true);
+    cmtShown = t.n - 1;
+    refreshComments();
+    return true;
+  }
+
+  /* The arrows of the bar's part. From the comment that the reader is on,
+     they go to the one after it or before it, and round again at the end.
+     From anywhere else they go to the first comment below the place where
+     the arrows put things, or to the last one above it, as the arrows for
+     the changes do. Not round when `bounded`: with all the pages on one, the
+     arrows go on to the next page that has comments, so this says whether
+     this page had one more to go to. */
+  function stepComment(dir, bounded) {
+    var n = threads.length, at = view.line(), to = -1, i, r;
+    if (!n) return false;
+    var onIt = cmtShown >= 0 && cmtShown < n &&
+      ((cardPinned && cardAt === threads[cmtShown]) || Math.abs(view.y() - cmtY) < 3);
+    if (onIt) {
+      to = cmtShown + dir;
+    } else {
+      for (i = dir > 0 ? 0 : n - 1; i >= 0 && i < n && to < 0; i += dir) {
+        r = threads[i].badge && threads[i].badge.getClientRects()[0];
+        if (r && (dir > 0 ? r.top > at + 4 : r.top < at - 4)) to = i;
+      }
+      /* Below every comment that has a place, the next ones are those with
+         none, which come last. */
+      for (i = 0; bounded && dir > 0 && i < n && to < 0; i++) if (!threads[i].badge) to = i;
+      if (to < 0 && bounded) return false;
+      if (to < 0) to = dir > 0 ? 0 : n - 1;
+    }
+    return goToComment(to, dir, bounded);
+  }
+
+  /* The bar's part for the comments: a small copy of the marker, a label,
+     and two arrows. It is the last thing in the bar, at its right end, so it
+     is in the same place on a page with changes and on a new page: a
+     reviewer who looks at the comments on one page after another finds the
+     arrows where they were. It goes into the bar when the bar gets its
+     controls or its message, which is before GitHub has answered. The bar
+     must not grow when the answer comes, so the part is there from the
+     start, and its label shares one grid cell with hidden copies of the
+     longest texts it can show, as the count of changes does (see reserve()).
+     With no comments the part stays, dimmed, for the same reason. */
+  function addCommentsPart() {
+    if (cmtPart || !REPO || !BRANCH || api.state === 'error') return;
+    cmtPart = make('span', 'sdiff-cmts');
+    cmtPart.setAttribute('role', 'group');
+    cmtPart.setAttribute('aria-label', 'Review comments');
+    cmtLabel = make('span', 'sdiff-cmts-label');
+    cmtLabel.innerHTML = '<span class="sdiff-cmts-icon">' + CMT_ICON + '</span>';
+    cmtSlot = make('span', 'sdiff-cmts-slot');
+    cmtText = make('span', 'sdiff-cmts-text');
+    cmtText.setAttribute('aria-live', 'polite');
+    cmtSlot.appendChild(cmtText);
+    reserveComments(2);
+    cmtLabel.appendChild(cmtSlot);
+    cmtPart.appendChild(cmtLabel);
+
+    var nav = make('span', 'sdiff-nav');
+    var prev = button('sdiff-btn', 'Previous comment', icon('M4 10l4-4 4 4'));
+    var next = button('sdiff-btn', 'Next comment', icon('M4 6l4 4 4-4'));
+    /* With all the pages on this one, the arrows go on to the next page that
+       has comments (see allStepComment()). */
+    prev.addEventListener('click', function () { if (all.on) allStepComment(-1); else stepComment(-1); });
+    next.addEventListener('click', function () { if (all.on) allStepComment(1); else stepComment(1); });
+    cmtNav = [prev, next];
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    cmtPart.appendChild(nav);
+    barMain.appendChild(cmtPart);
+    bar.classList.add('sdiff-bar-cmts');
+    refreshComments();
+  }
+
+  /* The hidden copies of the label's longest texts. Two digits are enough
+     for nearly every page. A page with a hundred comments gets more room
+     when they arrive, and its bar grows then. */
+  function reserveComments(digits) {
+    if (cmtSlot.getAttribute('data-digits') === String(digits)) return;
+    cmtSlot.setAttribute('data-digits', digits);
+    var old = cmtSlot.querySelectorAll('.sdiff-cmts-size'), zeros = '0'.repeat(digits), i;
+    for (i = 0; i < old.length; i++) old[i].remove();
+    ['Comments\u2026', 'No comments', 'Unavailable', zeros + ' comments', zeros + ' of ' + zeros].forEach(function (text) {
+      var el = make('span', 'sdiff-cmts-size');
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = text;
+      cmtSlot.appendChild(el);
+    });
+  }
+
+  /* What the bar's part says, and whether its arrows have anywhere to go. */
+  function refreshComments() {
+    /* With all the pages on one, the bar speaks for the page that is being
+       read, which may be another one (see paintAll()). */
+    if (EMBED) EMBED.changed();
+    else if (all.on) paintAll();
+    else paintComments(commentsNow(), false);
+  }
+
+  /* What this page has to say about its comments. */
+  function commentsNow() {
+    return { state: cmtState, n: threads.length, shown: cmtShown, stale: staleThreads, pull: !!pull };
+  }
+
+  /* `c` is what a page says about its comments (see commentsNow()), and
+     `far` is whether the arrows have another page to go to. */
+  function paintComments(c, far) {
+    if (!cmtPart) return;
+    var n = c.n, text, say;
+    var stale = c.stale ? ' Not shown: ' + c.stale + ' on lines that have changed since.' : '';
+    if (c.state === 'wait') {
+      text = 'Comments\u2026';
+      say = 'Asking GitHub for the review comments';
+    } else if (c.state === 'off') {
+      text = 'Unavailable';
+      say = 'GitHub didn\u2019t answer, so the review comments can\u2019t be shown. ' +
+        'It answers 60 requests an hour from one network address.';
+    } else if (!n) {
+      text = 'No comments';
+      say = c.pull ? 'No review comments on the lines of this page.' + stale : 'This branch has no pull request yet';
+    } else {
+      text = c.shown >= 0 ? (Math.min(c.shown, n - 1) + 1) + ' of ' + n : n === 1 ? '1 comment' : n + ' comments';
+      say = (n === 1 ? '1 review comment' : n + ' review comments') + ' on the lines of this page. A reply isn\u2019t counted.' + stale;
+    }
+    if (n > 99) reserveComments(String(n).length);
+    /* Only when it differs, so a screen reader isn't told the same thing twice. */
+    if (cmtText.textContent !== text) cmtText.textContent = text;
+    cmtLabel.title = say;
+    cmtPart.classList.toggle('sdiff-cmts-none', !n);
+    /* "Before" is the page without the branch's work, which is what the
+       comments are about. */
+    var can = (n > 0 || far) && mode !== 'before';
+    cmtNav.forEach(function (b) {
+      b.disabled = !can;
+      b.title = can ? b.getAttribute('aria-label') : n || far ? 'The comments don\u2019t show in \u201cBefore\u201d' : say;
+    });
+  }
+
+  /* The list of the branch's pages says which of them have comments, so a
+     reviewer can go straight to those. */
+  function markList() {
+    if (!cmtByFile || !listEl || !pages) return;
+    var links = listEl.querySelectorAll('.sdiff-list-link'), open = !listEl.hidden;
+    pages.forEach(function (p, i) {
+      var n = cmtByFile[p.file], a = links[i], tag, tall;
+      if (!n || !a || a.querySelector('.sdiff-list-cmt')) return;
+      tag = make('span', 'sdiff-list-cmt');
+      tag.innerHTML = CMT_ICON;
+      tag.appendChild(document.createTextNode(n));
+      tag.title = n === 1 ? '1 review comment' : n + ' review comments';
+      tall = open ? a.getBoundingClientRect().height : 0;
+      a.classList.add('sdiff-list-has-cmt');
+      a.insertBefore(tag, a.querySelector('.sdiff-list-path'));
+      /* The number takes room from a long title, which can then need one
+         more line. In a list that is open, that would move the rows under
+         the reader's pointer, so such a number waits until the list is
+         opened again. */
+      if (open && Math.abs(a.getBoundingClientRect().height - tall) > 0.5) {
+        a.removeChild(tag);
+        a.classList.remove('sdiff-list-has-cmt');
+      }
+    });
+  }
+
+  function setUpComments() {
+    if (!REPO || !BRANCH) {
+      api.commentsDone = true;
+      return;
+    }
+    Promise.all([pagesRequest, linesRequest]).then(findPull).then(function (number) {
+      if (!number && pullFailed) throw new Error('no answer about the pull request');
+      return number ? fetchComments(number) : [];
+    }).then(function (list) {
+      var all = threadsOf(list);
+      cmtByFile = Object.create(null);
+      all.forEach(function (t) {
+        if (t.line) cmtByFile[t.path] = (cmtByFile[t.path] || 0) + 1;
+      });
+      markList();
+      placeThreads(all);
+      addMarkers();
+      cmtState = 'some';
+      if (!threads.length) return;
+      document.addEventListener('click', function (ev) {
+        if (card && cardPinned && !(ev.target.closest && ev.target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmts'))) closeCard();
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') closeCard();
+      });
+      var wide = document.documentElement.clientWidth;
+      window.addEventListener('resize', function () {
+        /* A frame is made taller for a card that hangs below its page (see
+           setHeight()), which is a resize too, and not one that moves the
+           card's marker. */
+        if (EMBED && document.documentElement.clientWidth === wide) return;
+        wide = document.documentElement.clientWidth;
+        closeCard();
+        fitSoon();
+      });
+      /* Text that wraps another way (a change of mode, a tab, a font that
+         arrives) can make a last line full, or free one. */
+      if (window.ResizeObserver) new ResizeObserver(fitSoon).observe(liveRoot);
+    }).catch(function (err) {
+      /* The page is then as it is without comments, and the bar says so. */
+      cmtState = 'off';
+      if (DEBUG && window.console) console.warn('[staging-diff] comments', err);
+    }).then(function () {
+      refreshComments();
+      api.commentsDone = true;
+    });
+  }
+  if (DEBUG) {
+    api.comments = function () {
+      return {
+        pull: pull, stale: staleThreads, stops: stops.length, state: cmtState, shown: cmtShown,
+        threads: threads.map(function (t) {
+          return {
+            number: t.n, path: t.path, side: t.side, line: t.line, start: t.start, how: t.how, n: t.comments.length,
+            text: collapse(threadLines(t).join(' / ')).slice(0, 200),
+            at: t.el ? collapse(sideText(t.el, t.side, []).join(' ')).slice(0, 4000) : null, tag: t.el ? t.el.localName : null
+          };
+        })
+      };
+    };
   }
 
   /* ----------------------------------------------- changes you can't see */
@@ -2756,7 +3682,7 @@
           var all = changes(), k = -1;
           all.forEach(function (c, i) { if (c.els.indexOf(first) >= 0) k = i; });
           jump.index = k;
-          jump.y = scrollToY(at.top + window.pageYOffset);
+          jump.y = scrollToY(at.top + view.base());
           flash([first]);
           refreshCount(k < 0 ? undefined : k, all);
         });
@@ -2868,6 +3794,10 @@
      sheet), and why they take the bottom row when the bar needs two. */
 
   var pagesEl = null, pagesBtn = null, listEl = null;
+  /* The label's text, and the buttons for the page before and the page
+     after: with all the pages on this one they follow the page that is
+     being read (see paintAll()). */
+  var pagesLabel = null, pageLinks = [null, null];
 
   /* Only addresses of this staging site are taken from the list. */
   function usable(list) {
@@ -2895,20 +3825,35 @@
   }
 
   function pageLink(dir) {
-    var to = pages[pageAt + dir], name = dir < 0 ? 'Previous page' : 'Next page';
     var a = make('a', 'sdiff-btn sdiff-page-link');
     a.innerHTML = icon(dir < 0 ? 'M10 4 6 8l4 4' : 'M6 4l4 4-4 4');
+    aimPageLink(a, dir, pageAt);
+    /* With all the pages on this one, the button scrolls to the page (see
+       goToSection()). Its address still leads there, for a new tab. */
+    a.addEventListener('click', function (ev) {
+      if (!all.on || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      if (a.getAttribute('aria-disabled') !== 'true') goToSection(all.cur + dir);
+    });
+    return a;
+  }
+
+  /* Points a page button at the page before or after the one at `from`. */
+  function aimPageLink(a, dir, from) {
+    var to = pages[from + dir], name = dir < 0 ? 'Previous page' : 'Next page';
     if (to) {
       a.href = addressOf(to);
       a.title = name + ': ' + to.title;
       a.setAttribute('aria-label', name + ': ' + to.title);
+      a.removeAttribute('role');
+      a.removeAttribute('aria-disabled');
     } else {
+      a.removeAttribute('href');
       a.setAttribute('role', 'link');
       a.setAttribute('aria-disabled', 'true');
       a.setAttribute('aria-label', name);
       a.title = dir < 0 ? 'This is the first of the changed pages' : 'This is the last of the changed pages';
     }
-    return a;
   }
 
   /* Whether the list gives this page any page buttons: there is nowhere to
@@ -2947,10 +3892,11 @@
     pagesBtn.appendChild(slot);
     pagesBtn.insertAdjacentHTML('beforeend', icon('M4.5 9.5 8 6l3.5 3.5'));
     pagesBtn.addEventListener('click', function () { toggleList(); });
+    pagesLabel = label;
 
-    if (pageAt >= 0) pagesEl.appendChild(pageLink(-1));
+    if (pageAt >= 0) pagesEl.appendChild((pageLinks[0] = pageLink(-1)));
     pagesEl.appendChild(pagesBtn);
-    if (pageAt >= 0) pagesEl.appendChild(pageLink(1));
+    if (pageAt >= 0) pagesEl.appendChild((pageLinks[1] = pageLink(1)));
     bar.insertBefore(pagesEl, bar.firstChild);
     bar.classList.add('sdiff-paged');
 
@@ -2986,8 +3932,11 @@
     if (open) listEl.hidden = true;
     bar.classList.remove('sdiff-bar-rows');
     /* Too long by less than the bar's padding, the last part reaches into the
-       padding and nothing overflows, so its edge is looked at as well. */
+       padding and nothing overflows, so its edge is looked at as well. The
+       last part that shows: the one for the comments is hidden in a narrow
+       window. */
     var last = barMain.lastElementChild;
+    while (last && !last.getClientRects().length) last = last.previousElementSibling;
     var edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
     if (bar.scrollWidth > bar.clientWidth + 1 || (last && last.getBoundingClientRect().right > edge + 0.5)) {
       bar.classList.add('sdiff-bar-rows');
@@ -3017,6 +3966,13 @@
       var path = p.url.slice(NEW_ROOT.length).replace(/\/$/, '') || '/';
       a.href = addressOf(p);
       if (i === pageAt) a.setAttribute('aria-current', 'page');
+      /* With all the pages on this one, the list scrolls to the page. */
+      a.addEventListener('click', function (ev) {
+        if (!all.on || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        ev.preventDefault();
+        toggleList(false);
+        goToSection(i);
+      });
       var num = make('span', 'sdiff-list-n'), title = make('span', 'sdiff-list-title'), where = make('span', 'sdiff-list-path');
       num.textContent = i + 1;
       num.setAttribute('aria-hidden', 'true');
@@ -3034,19 +3990,36 @@
       ol.appendChild(li);
     });
     listEl.appendChild(ol);
+    /* After the pages, under a line: the option that puts all of them on
+       this page (see "all the pages on one page"). */
+    if (canAll()) {
+      var foot = make('div', 'sdiff-list-foot');
+      foot.appendChild(allButton());
+      listEl.appendChild(foot);
+    }
     pagesEl.appendChild(listEl);
     pagesBtn.setAttribute('aria-controls', listEl.id);
+    markList();
   }
 
   function toggleList(open) {
     if (!listEl) buildList();
     if (open === undefined) open = listEl.hidden;
     if (open === !listEl.hidden) return;
+    /* The numbers of comments that waited for the list to be closed. */
+    if (open) markList();
     listEl.hidden = !open;
     pagesBtn.setAttribute('aria-expanded', String(open));
     if (open) {
       sizeList();
-      /* Bring this page's row into view, inside the list only. */
+      /* The row of the page that is being read, which is this page unless
+         all the pages are on it. */
+      var rows = listEl.querySelectorAll('.sdiff-list-link'), at = all.on ? all.cur : pageAt, k;
+      for (k = 0; k < rows.length; k++) {
+        if (k === at) rows[k].setAttribute('aria-current', 'page');
+        else rows[k].removeAttribute('aria-current');
+      }
+      /* Bring that row into view, inside the list only. */
       var cur = listEl.querySelector('[aria-current]');
       if (cur) listEl.scrollTop = cur.offsetTop - (listEl.clientHeight - cur.offsetHeight) / 2;
       document.addEventListener('click', listAway, true);
@@ -3065,6 +4038,1293 @@
     if (ev.key !== 'Escape') return;
     toggleList(false);
     pagesBtn.focus();
+  }
+
+  /* ------------------------------------------ all the pages on one page --
+     "Show all on one page", the last thing in the list of the branch's
+     pages, shows every page that the branch changes on this page, one after the
+     other in the order of the list, so a reviewer can read the whole branch
+     in one scroll. Pressing it again goes back to one page. The choice lasts
+     for the tab, as the mode does.
+
+     This page stays what it is, at its place in the order. Each of the other
+     pages is in a frame. The frame holds the page as the staging site serves
+     it: this script fetches it, takes out the scripts that must not run once
+     more for every page (see prepare()), and writes it into the frame. So
+     the frame has the page's own address, styles and scripts, with nothing
+     that could clash between two pages, and it runs this script again, which
+     marks that page's changes and comments there as it does here. A frame is
+     as tall as its page and never scrolls. The style sheet hides a page's
+     header, menus and footer in a frame.
+
+     There is one bar, this page's. Its page label says "All pages". Its
+     count is for the whole branch: the changes of every page added up, and
+     the number of the change that the reader is on among all of them (see
+     tally()). The arrows go through the changes of the page that is being
+     read, which is the one at the place in the window where the arrows put
+     a change, and then on to the next page that has any. A change of mode
+     changes every page, and keeps the reader's paragraph where it is. For
+     that, each page's script gives this one a few functions (see `remote`),
+     and asks this one where the window is (see frameView()).
+
+     A frame is loaded when the reader comes near it. After that the others
+     load one by one, so a branch with many pages doesn't ask for them all at
+     once. */
+
+  var VIEW_KEY = 'sdiff-view', ARRIVE_KEY = 'sdiff-arrive', ALL_KEY = 'sdiff-all-place';
+  /* How many frames load at a time, and how many load without the reader
+     coming near them. The bar's count has its total once every page has
+     loaded, so a branch with more pages than that shows "…" for it until
+     the reader has been through them. */
+  var LOADS = 2, EAGER = 40;
+  var allBtn = null;
+  /* What the bar said before it got controls for the other pages (see
+     needControls()). */
+  var plain = null;
+  /* A page that the arrows are going to and that is still loading, and what
+     to do when it is there (see waitFor()). */
+  var pending = null;
+  /* A page that the reader has just been taken to with a page button or the
+     list, or -1. It is the page that is being read until the reader
+     scrolls. */
+  var picked = -1;
+  /* What the window still owes the page that is being read, in fractions
+     of a pixel (see resize()). */
+  var owed = { to: null, by: 0 };
+  var busy = 0, mostMarks = 0, watching = false, paintTimer = 0;
+
+  /* Whether the view was on when this tab last showed a page of the branch,
+     and where to land when the reader has just pressed it off while reading
+     this page in another page's view (see leaveTo()). */
+  var wantAll = false, arrive = null;
+  if (!EMBED) {
+    try {
+      wantAll = sessionStorage.getItem(VIEW_KEY) === 'all';
+      arrive = JSON.parse(sessionStorage.getItem(ARRIVE_KEY));
+      sessionStorage.removeItem(ARRIVE_KEY);
+      if (!arrive || arrive.path !== dirPath(here) || revisit || !(Date.now() - arrive.at < 60000)) arrive = null;
+    } catch (e) {
+      arrive = null;
+    }
+  }
+
+  /* What this page's script does for the bar that works for it: its own
+     bar, or the bar of the page that shows it in a frame. */
+  var remote = {
+    state: function () { return api.state; },
+    count: function () {
+      return { at: shown, n: api.count || 0, marks: liveRoot.querySelectorAll('.sdiff-m').length };
+    },
+    /* To the next change that way. False when this page has no more. */
+    step: function (dir) { return step(dir, true); },
+    /* To the first change, or to the last. */
+    enter: enter,
+    /* `lead` is whether this is the page that is being read, which keeps
+       its place. Another page only changes. */
+    mode: function (next, lead) {
+      if (lead) {
+        setMode(next, false);
+        return;
+      }
+      mode = next;
+      closeCard();
+      if (tip) tip.hidden = true;
+      document.documentElement.setAttribute(MODE_ATTR, next);
+      if (fitBox) fitBox();
+      MODES.forEach(function (m) {
+        if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === next ? 'true' : 'false');
+      });
+      trail = null;
+      jump.index = -1;
+    },
+    comments: commentsNow,
+    stepComment: function (dir) { return stepComment(dir, true); },
+    enterComment: function (dir) {
+      return threads.length ? goToComment(dir > 0 ? 0 : threads.length - 1, dir, true) : false;
+    },
+    close: function () {
+      closeCard();
+      if (tip) tip.hidden = true;
+    },
+    /* A press somewhere else, in another document: a card that was opened
+       with a press goes. */
+    away: function (target) {
+      if (card && cardPinned && !(target && target.closest && target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmts'))) closeCard();
+    },
+    place: placeNow,
+    go: goPlace,
+    /* To a heading of this page, for a link of its "On this page" that is
+       pressed in the window (see "the site's menus"). */
+    heading: toHeading,
+    /* Counts the changes again. A page that was compared while its frame
+       wasn't showing has had no layout to count them by. */
+    recount: function () { refreshCount(); }
+  };
+  api.remote = remote;
+
+  /* Which block the reader is on, and how high in the window it is: the
+     first block that starts in view, or else the one that is across the top
+     of the window. The block is named by its number among the elements of
+     the page as Hugo wrote it, which is the same every time the page is
+     loaded, so the same block can be found in another view of the page. */
+  function placeNow() {
+    var els = newRoot.getElementsByTagName('*'), top = view.top(), bottom = view.bottom();
+    var k = -1, at = 0, i, live, r;
+    for (i = 0; i < els.length; i++) {
+      if (!BLOCK[els[i].localName]) continue;
+      live = toLive.get(els[i]);
+      r = live && live.isConnected ? live.getClientRects()[0] : null;
+      if (!r || r.bottom - r.top < 1 || r.bottom <= top || r.top >= bottom) continue;
+      k = i;
+      at = r.top;
+      if (r.top >= top) break;
+    }
+    if (k < 0) return null;
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
+    return { block: k, top: at + view.off(), shown: shown, stop: there ? jump.index : -1 };
+  }
+
+  /* Puts the reader back on a block (see placeNow()), as high in the window
+     as it was, with the label and the arrows as they were. Returns whether
+     the block was found. */
+  function goPlace(rec) {
+    var el = rec && rec.block >= 0 ? toLive.get(newRoot.getElementsByTagName('*')[rec.block]) : null;
+    var r = el && el.isConnected ? el.getClientRects()[0] : null;
+    if (!r) return false;
+    view.by(r.top + view.off() - rec.top);
+    if (api.state === 'changed') {
+      var list = changes();
+      if (rec.stop >= 0 && rec.stop < list.length) {
+        jump.index = rec.stop;
+        jump.y = view.y();
+        refreshCount(rec.stop, list);
+      } else {
+        jump.index = -1;
+        refreshCount(rec.shown >= 0 ? rec.shown : undefined, list);
+      }
+    }
+    return true;
+  }
+
+  /* Lands on a block (see goPlace()), and goes back to it while the rest of
+     the page arrives, unless the reader has moved since. `or` is what to do
+     when the block isn't there. */
+  function arriveAt(rec, or) {
+    anchor(false);
+    var went = goPlace(rec) ? view.y() : null;
+    function again() {
+      if (went !== null && Math.abs(view.y() - went) < 3 && goPlace(rec)) went = view.y();
+    }
+    function settled() {
+      again();
+      whenCalm(function () {
+        again();
+        anchor(true);
+      });
+    }
+    if (went === null) {
+      anchor(true);
+      if (or) or();
+      return;
+    }
+    if (document.readyState === 'complete') whenStill(settled);
+    else window.addEventListener('load', function () { whenStill(settled); });
+  }
+
+  /* In a frame: what the other scripts of this page and its links do to the
+     window, they do to the window of the page around it. */
+  /* Goes to a heading of this page. */
+  function toHeading(id) {
+    var el = null;
+    try { el = document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+    if (!el || !el.getClientRects().length) return false;
+    scrollToY(el.getBoundingClientRect().top + view.base());
+    return true;
+  }
+
+  function setUpEmbed() {
+    /* The code tabs scroll the window to keep a tab where it was. */
+    window.scrollTo = function (a, b) {
+      var y = a && typeof a === 'object' ? a.top : b;
+      if (typeof y === 'number' && isFinite(y)) view.by(y - window.pageYOffset);
+    };
+    window.scrollBy = function (a, b) {
+      var d = a && typeof a === 'object' ? a.top : b;
+      if (typeof d === 'number' && isFinite(d)) view.by(d);
+    };
+    document.addEventListener('click', function (ev) {
+      EMBED.away(ev.target);
+      /* A link to a heading of this page goes to the heading. Every other
+         link opens in the window (see prepare()). */
+      var a = ev.target.closest && ev.target.closest('a[href]'), href = a ? a.getAttribute('href') : '';
+      if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      if (href.charAt(0) !== '#') return;
+      ev.preventDefault();
+      toHeading(href.slice(1));
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') EMBED.escape();
+    });
+  }
+  if (EMBED) setUpEmbed();
+
+  /* ---- from here on: the page that shows the others ---- */
+
+  /* One of the branch's pages, and not the only one, can show the others. */
+  function canAll() {
+    return !EMBED && !!pages && pageAt >= 0 && pages.length > 1;
+  }
+
+  /* The option, for the end of the list of pages (see buildList()). It
+     looks like the pages' rows, and has a tick while all the pages show.
+     The tick's room is there without it, so the words don't move. The list
+     stays open when the option is pressed, so the reader sees that it took:
+     with this page's article kept where it is, nothing else in the window
+     may have changed. The option is off until this page has been compared:
+     the view is built around what that found. */
+  function allButton() {
+    var words = make('span');
+    allBtn = make('button', 'sdiff-all-btn');
+    allBtn.type = 'button';
+    allBtn.innerHTML = '<span class="sdiff-all-tick">' + icon('M3.5 8.5l3 3 6-7') + '</span>';
+    words.textContent = 'Show all on one page';
+    allBtn.appendChild(words);
+    allBtn.disabled = !api.done;
+    allBtn.addEventListener('click', function () {
+      if (all.on) closeAll();
+      else openAll();
+    });
+    paintAllButton();
+    return allBtn;
+  }
+
+  /* The list may never have been opened, and then there is no button yet. */
+  function paintAllButton() {
+    if (!allBtn) return;
+    allBtn.setAttribute('aria-pressed', all.on ? 'true' : 'false');
+    allBtn.title = all.on ? 'Go back to one page at a time' :
+      'Show all the pages that this branch changes on this page, one after the other';
+  }
+
+  /* Where this page's article starts, as a place on the page. */
+  function origin() {
+    return liveRoot.getBoundingClientRect().top + window.pageYOffset;
+  }
+
+  /* This page's window while the other pages are on it: its places are
+     counted from the top of its article (see "the window"). */
+  var hostView = {
+    y: function () { return -liveRoot.getBoundingClientRect().top; },
+    base: function () { return -liveRoot.getBoundingClientRect().top; },
+    to: function (y) { moveTo(y + origin()); },
+    by: moveBy,
+    top: headerBottom,
+    bottom: pageView.bottom,
+    line: ownLead,
+    lead: ownLead,
+    off: pageView.off,
+    clamp: function (y) {
+      var o = origin();
+      return ownClamp(y + o) - o;
+    },
+    height: function () { return liveRoot.getBoundingClientRect().height; },
+    listen: onScroll
+  };
+
+  /* The window of a page in a frame (see "the window"). The frame doesn't
+     scroll, so a place in its document is as far down the frame as it is
+     down its page, and the window is over the frame wherever this page's
+     window is. */
+  function frameView(s) {
+    function top() { return s.frame.getBoundingClientRect().top; }
+    return {
+      y: function () { return -top(); },
+      base: function () { return 0; },
+      to: function (y) { moveTo(y + top() + window.pageYOffset); },
+      by: moveBy,
+      top: function () { return headerBottom() - top(); },
+      bottom: function () { return window.innerHeight - top(); },
+      line: function () { return ownLead() - top(); },
+      lead: ownLead,
+      off: top,
+      clamp: function (y) {
+        var o = top() + window.pageYOffset;
+        return ownClamp(y + o) - o;
+      },
+      height: function () { return s.h; },
+      listen: onScroll
+    };
+  }
+
+  /* What this page gives the script of a page in a frame (see EMBED). */
+  function forFrame(s) {
+    return {
+      path: dirPath(s.page.url),
+      view: frameView(s),
+      /* The page has become taller or shorter. */
+      fit: function () { fitFrame(s); },
+      /* The bar's part for the comments, for the card of a comment that has
+         no place on its page. */
+      part: function () { return cmtPart; },
+      /* What the page says about its changes or comments is different now. */
+      changed: function () {
+        if (pending && pending.s === s) waitOver(s);
+        /* Whichever page it is: the bar's count adds up every page's. */
+        if (all.on) paintSoon();
+      },
+      /* The page has been compared, and `r` is its `remote`. */
+      ready: function (r) {
+        s.remote = r;
+        frameReady(s);
+      },
+      away: function (target) { awayFrom(s, target); },
+      escape: closeEvery
+    };
+  }
+
+  if (!EMBED) {
+    window.__sdiffAll = {
+      join: function (frame) {
+        var found = null;
+        (all.secs || []).forEach(function (s) { if (s.frame === frame) found = s; });
+        return found ? forFrame(found) : null;
+      }
+    };
+  }
+
+  /* The strip above each page: which page it is, and where it lives. */
+  function sectionHead(s) {
+    var head = make('div', 'sdiff-sec-head'), n = make('span', 'sdiff-sec-n'), path = make('span', 'sdiff-sec-path'), tag;
+    n.textContent = 'Page ' + (s.i + 1) + ' of ' + pages.length;
+    path.textContent = s.page.url.slice(NEW_ROOT.length).replace(/\/$/, '') || '/';
+    head.appendChild(n);
+    head.appendChild(path);
+    if (s.page.status === 'A') {
+      tag = make('span', 'sdiff-sec-tag');
+      tag.textContent = 'New page';
+      head.appendChild(tag);
+    }
+    return head;
+  }
+
+  /* The pages before this one go above its article, and the ones after it
+     go below, in the column that the article is in. */
+  function buildAll() {
+    var col = liveRoot.parentElement;
+    all.before = make('div', 'sdiff-ui sdiff-all');
+    all.after = make('div', 'sdiff-ui sdiff-all');
+    all.before.hidden = all.after.hidden = true;
+    all.secs = pages.map(function (p, i) {
+      var s = { i: i, page: p, host: i === pageAt, state: 'idle', remote: null, h: 0, held: false };
+      s.head = sectionHead(s);
+      if (s.host) {
+        s.state = 'ready';
+        s.remote = remote;
+        /* This page's strip is the last thing above it. */
+        all.before.appendChild(s.head);
+        return s;
+      }
+      s.el = make('section', 'sdiff-sec');
+      s.el.setAttribute('aria-label', p.title || p.url);
+      s.body = make('div', 'sdiff-sec-body');
+      s.el.appendChild(s.head);
+      s.el.appendChild(s.body);
+      note(s, 'Loading this page…');
+      (i < pageAt ? all.before : all.after).appendChild(s.el);
+      return s;
+    });
+    /* A column that lays its content out in a row would put the pages
+       beside the article. */
+    var cs = getComputedStyle(col);
+    if (/flex|grid/.test(cs.display) && !/^column/.test(cs.flexDirection)) col.classList.add('sdiff-all-row');
+    col.insertBefore(all.before, col.firstChild);
+    col.appendChild(all.after);
+  }
+
+  /* What a page's place says while the page isn't there. */
+  function note(s, text) {
+    if (!s.note) {
+      s.note = make('p', 'sdiff-sec-note');
+      s.body.insertBefore(s.note, s.body.firstChild);
+    }
+    s.note.textContent = text;
+  }
+
+  /* Scripts in a page's <head> that a frame runs: the ones that draw part
+     of the article. The rest of what is there counts visits, or belongs to
+     the window (the chat pane, the console that "Try it" opens), and must
+     not run once more for every frame. */
+  var HEAD_OK = /\/js\/(codetabs|commands-filters|integrations-filters)\.js(\?|$)/;
+  /* Addresses that serve libraries and nothing else. */
+  var LIBRARY = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\//;
+
+  /* Makes a fetched page ready to be written into a frame. Returns false
+     for a page that has no article. */
+  function prepare(doc, url) {
+    var root = pickRoot(doc);
+    if (!root) return false;
+    var scripts = doc.querySelectorAll('script'), i, s, src, own, keep;
+    for (i = 0; i < scripts.length; i++) {
+      s = scripts[i];
+      src = s.getAttribute('src');
+      own = false;
+      if (src) {
+        try { own = new URL(src, url).origin === location.origin; } catch (e) { own = false; }
+      }
+      if (doc.head.contains(s)) {
+        keep = src ? (own && HEAD_OK.test(src)) || (LIBRARY.test(src) && /mathjax/i.test(src))
+          : /^\s*window\.(HUGO_BASEURL|MathJax)\s*=/.test(s.textContent);
+      } else {
+        /* In the body, a script of the site or of a library draws something
+           (tabs, a diagram). Another site's script there is a form's or a
+           tracker's. */
+        keep = !src || own || LIBRARY.test(src);
+      }
+      if (!keep) s.remove();
+    }
+    /* Nothing is fetched ahead for a script that won't run. */
+    var links = doc.querySelectorAll('link[rel~="preload"][as="script"],link[rel~="modulepreload"],link[rel~="prefetch"],link[rel~="preconnect"],link[rel~="dns-prefetch"]');
+    for (i = 0; i < links.length; i++) links[i].remove();
+    /* The style sheet hides everything but the article (see "a page in a
+       frame" there). The article itself is left as it is: it is what gets
+       compared. */
+    var html = doc.documentElement;
+    html.classList.add('sdiff-embed', root.localName === 'section' ? 'sdiff-embed-prose' : 'sdiff-embed-main');
+    for (var el = root.parentElement; el && el !== html; el = el.parentElement) el.classList.add('sdiff-embed-path');
+    /* A page of the other theme, dark among light or light among dark. */
+    if (isDark(doc) !== isDark(document)) html.classList.add('sdiff-embed-boxed');
+    /* A link in the page leads the window there, not the frame. */
+    var base = doc.createElement('base');
+    base.setAttribute('target', '_top');
+    doc.head.insertBefore(base, doc.head.firstChild);
+    return true;
+  }
+
+  function isDark(doc) {
+    return !!doc.body && doc.body.classList.contains('iris-dark');
+  }
+
+  function writeFrame(s, doc) {
+    var f = make('iframe', 'sdiff-frame');
+    if (doc.documentElement.classList.contains('sdiff-embed-boxed')) f.classList.add('sdiff-frame-boxed');
+    f.title = s.page.title || 'One of the pages that this branch changes';
+    f.setAttribute('scrolling', 'no');
+    s.frame = f;
+    s.h = 0;
+    s.body.appendChild(f);
+    var win = f.contentWindow, d = win.document;
+    d.open();
+    /* The frame's page gets its own address, for its scripts that read it. */
+    try { win.history.replaceState(null, '', addressOf(s.page)); } catch (e) { /* it has this page's, then */ }
+    d.write('<!doctype html>' + doc.documentElement.outerHTML);
+    d.close();
+  }
+
+  function loadSection(s) {
+    if (s.host || s.state !== 'idle') return;
+    s.state = 'loading';
+    busy++;
+    var url = addressOf(s.page);
+    s.timer = setTimeout(function () { failed(s); }, 30000);
+    fetch(url, { credentials: 'same-origin' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      if (prepare(doc, new URL(url, location.href).href)) writeFrame(s, doc);
+      else failed(s, 'This page has no article to compare, so it isn’t shown here.');
+    }).catch(function () {
+      failed(s);
+    });
+  }
+
+  function failed(s, why) {
+    if (s.state !== 'loading') return;
+    clearTimeout(s.timer);
+    s.state = 'failed';
+    busy = Math.max(0, busy - 1);
+    resize(s, function () {
+      if (s.frame) s.frame.remove();
+      s.frame = null;
+      note(s, (why || 'This page didn’t load.') + ' ');
+      var a = make('a');
+      a.href = addressOf(s.page);
+      a.textContent = 'Open the page';
+      s.note.appendChild(a);
+    });
+    if (pending && pending.s === s) waitOver(s);
+    if (all.on) paintAll();
+    pump();
+  }
+
+  /* The page in the frame has been compared. */
+  function frameReady(s) {
+    if (s.state !== 'loading') return;
+    clearTimeout(s.timer);
+    s.state = 'ready';
+    busy = Math.max(0, busy - 1);
+    resize(s, function () {
+      if (s.note) s.note.remove();
+      s.note = null;
+      s.frame.classList.add('sdiff-frame-on');
+      /* The mode may have changed while the page was loading. */
+      s.remote.mode(mode, false);
+      setHeight(s);
+    });
+    /* Whatever makes the page taller or shorter from now on: a picture that
+       arrives, a tab, a diagram that is drawn. */
+    var Watch = s.frame.contentWindow.ResizeObserver, d = s.frame.contentDocument;
+    if (Watch && d) new Watch(function () { fitFrame(s); }).observe(d.documentElement);
+    if (pending && pending.s === s) waitOver(s);
+    if (all.on) paintAll();
+    pump();
+  }
+
+  /* A frame is as tall as its page, or as a card of comments that hangs
+     below the page's last lines. */
+  function setHeight(s) {
+    var d = s.frame && s.frame.contentDocument, root = d && d.documentElement;
+    if (!root) return;
+    var h = Math.ceil(root.getBoundingClientRect().height), card = d.querySelector('body > .sdiff-cmt-card');
+    if (card) h = Math.max(h, Math.ceil(card.getBoundingClientRect().bottom + 12));
+    if (h === s.h) return;
+    s.h = h;
+    s.frame.style.height = h + 'px';
+  }
+
+  function fitFrame(s) {
+    if (!all.on || s.state !== 'ready' || s.held) return;
+    resize(s, function () { setHeight(s); });
+  }
+
+  /* Does something that can make one of the pages taller or shorter. A page
+     above the one that is being read would push that one down, so the
+     window is moved by as much and the reader's text stays where it is. How
+     much is read off the page that is being read, not off the one that
+     changed: near the end of the page the browser moves the window itself
+     when the page gets shorter. */
+  function resize(s, change) {
+    var el = s.host ? liveRoot : s.el, cur = all.on && s.i < all.cur ? all.secs[all.cur] : null;
+    var mark = cur ? (cur.host ? liveRoot : cur.el) : null;
+    var tall = el.getBoundingClientRect().height, was = 0;
+    s.held = true;
+    if (mark) {
+      anchor(false);
+      /* Where the page should be: where it is, less what the window still
+         owes it. The window stops on whole pixels and pages are a fraction
+         taller or shorter, so each time leaves a fraction over. Carried to
+         the next time, the fractions don't add up to a visible drift when
+         twenty pages load above the reader. */
+      if (owed.to !== mark) owed = { to: mark, by: 0 };
+      was = mark.getBoundingClientRect().top - owed.by;
+    }
+    change();
+    s.held = false;
+    if (mark) {
+      moveBy(mark.getBoundingClientRect().top - was);
+      owed.by = mark.getBoundingClientRect().top - was;
+      anchor(true);
+    }
+    if (fitBox && el.getBoundingClientRect().height !== tall) fitBox();
+  }
+
+  /* Loads the pages that are near the window, a few at a time, and then the
+     nearest of the others, one at a time. */
+  function pump() {
+    if (!all.on) return;
+    var h = window.innerHeight, near = null, next = null, started = 0, best = Infinity;
+    all.secs.forEach(function (s) {
+      if (s.host) return;
+      if (s.state !== 'idle') {
+        started++;
+        return;
+      }
+      var r = s.el.getBoundingClientRect();
+      if (!near && r.bottom > -h && r.top < 2 * h) near = s;
+      if (Math.abs(s.i - all.cur) < best) {
+        best = Math.abs(s.i - all.cur);
+        next = s;
+      }
+    });
+    if (near && busy < LOADS) {
+      loadSection(near);
+      pump();
+    } else if (!near && next && !busy && started < EAGER) {
+      loadSection(next);
+    }
+  }
+
+  /* The page that is being read: the last one that starts above the place
+     where the arrows put a change. Not when the reader has just been taken
+     to a page (see `picked` and `pending`): a short page at the end of the
+     branch can't come up that far, and a page that is still loading has
+     little of its height yet. */
+  function sectionAt() {
+    if (pending) return pending.s.i;
+    if (picked >= 0) return picked;
+    var line = ownLead(), k = 0, i;
+    for (i = 0; i < all.secs.length; i++) {
+      if ((all.secs[i].el || all.secs[i].head).getBoundingClientRect().top > line) break;
+      k = i;
+    }
+    return k;
+  }
+
+  /* Brings a page's strip to the top of the window, under the header, or as
+     near to it as the window goes. */
+  function toSection(s) {
+    var top = (s.el || s.head).getBoundingClientRect().top + window.pageYOffset;
+    moveTo(ownClamp(Math.round(top - headerBottom() - 12)));
+  }
+
+  /* The page buttons and the list. The page that was asked for is the one
+     that is being read from then on, until the reader scrolls. */
+  function goToSection(i) {
+    var s = all.secs[i];
+    if (!s) return;
+    pending = null;
+    if (s.state === 'idle' || s.state === 'loading') {
+      waitFor(s, function () { goToSection(i); });
+      return;
+    }
+    closeEvery();
+    toSection(s);
+    picked = i;
+    all.cur = i;
+    paintAll();
+    pump();
+  }
+
+  function closeEvery() {
+    (all.secs || []).forEach(function (s) { if (s.remote) s.remote.close(); });
+  }
+
+  /* A press in one document closes the pinned cards of the others. `from`
+     is the page that was pressed, or null for this page's own document,
+     whose script has seen the press itself. */
+  function awayFrom(from, target) {
+    (all.secs || []).forEach(function (s) {
+      if (s !== from && s.remote && !(from === null && s.host)) s.remote.away(target);
+    });
+  }
+
+  function paintSoon() {
+    if (paintTimer) return;
+    paintTimer = setTimeout(function () {
+      paintTimer = 0;
+      paintAll();
+    }, 0);
+  }
+
+  /* Whether any page but `s` has comments for the arrows to go to. */
+  function commentsElsewhere(s) {
+    return all.secs.some(function (t) {
+      return t !== s && ((cmtByFile && cmtByFile[t.page.file]) || (t.remote && t.remote.comments().n > 0));
+    });
+  }
+
+  /* ---- the site's menus ----
+     The menu down the side of the page and the column on the other side
+     ("Edit this page", "On this page") are in the window, beside every page
+     of the view, and each is about one page. They show the page that is
+     being read: this page's own, or copies of what another page has in its
+     document. A frame doesn't show them, but they are there (see "a page in
+     a frame" in the style sheet). */
+
+  var menus = null;
+  /* What a page that has no menu, or no column, puts in that place. */
+  var NO_MENU = { nodes: null, s: null };
+
+  /* Where a document has them: the menu, and the box in the column on the
+     other side. */
+  function menuPlaces(doc) {
+    var col = doc.querySelector('main > section:not(.prose)');
+    return { side: doc.getElementById('sidebar'), box: col ? col.firstElementChild : null };
+  }
+
+  /* The menu's parts that are about the page. The button that opens the
+     download dialog, and the dialog, are the window's: they stay. */
+  function sideParts(side) {
+    return Array.prototype.filter.call(side.children, function (el) {
+      return !/^(dialog|script|style)$/.test(el.localName) && !el.classList.contains('sdiff-ui') &&
+        !el.querySelector('[data-open-download]');
+    });
+  }
+
+  function setUpMenus() {
+    var p = menuPlaces(document);
+    menus = {
+      side: p.side,
+      box: p.box,
+      own: {
+        side: p.side ? { nodes: sideParts(p.side), s: null } : NO_MENU,
+        box: p.box ? { nodes: Array.prototype.slice.call(p.box.children), s: null } : NO_MENU
+      }
+    };
+    menus.sideAt = menus.own.side;
+    menus.boxAt = menus.own.box;
+    if (p.box) p.box.addEventListener('click', menuClick);
+  }
+
+  /* A copy of a part of another page's menus. */
+  function menuCopy(el) {
+    var copy = document.importNode(el, true), from = el.querySelectorAll('a[href]'), to = copy.querySelectorAll('a[href]'), i;
+    /* A link leads where it leads on its own page. */
+    for (i = 0; i < to.length; i++) {
+      if (from[i].getAttribute('href').charAt(0) !== '#') to[i].setAttribute('href', from[i].href);
+    }
+    /* A version that is chosen in the menu is chosen for the window's
+       address, which is this page's. A copy doesn't offer the choice. */
+    Array.prototype.forEach.call(copy.querySelectorAll('.menu__version-selector'), function (v) {
+      v.style.display = 'none';
+    });
+    return copy;
+  }
+
+  /* The copies of a page's menus, made when the page is first read. */
+  function menusOf(s) {
+    if (s.menus) return s.menus;
+    var p = menuPlaces(s.frame.contentDocument), set = { side: NO_MENU, box: NO_MENU };
+    if (menus.side && p.side) set.side = { nodes: sideParts(p.side).map(menuCopy), s: s };
+    if (menus.box && p.box) {
+      set.box = { nodes: Array.prototype.map.call(p.box.children, menuCopy), s: s };
+      followList(s, p.box, set.box.nodes);
+    }
+    s.menus = set;
+    return set;
+  }
+
+  /* The site's script marks the heading that is in the window in a page's
+     "On this page", and in a frame it does so on the list that doesn't
+     show. The copy is kept the same as that list, so it marks what the
+     page's own list marks. */
+  function followList(s, box, copies) {
+    var from = box.querySelectorAll('#TableOfContents a'), to = [], Watch = s.frame.contentWindow.MutationObserver;
+    copies.forEach(function (c) {
+      to = to.concat(Array.prototype.slice.call(c.querySelectorAll('#TableOfContents a')));
+    });
+    if (!from.length || from.length !== to.length) return;
+    function follow() {
+      for (var i = 0; i < to.length; i++) {
+        if (to[i].className !== from[i].className) to[i].className = from[i].className;
+      }
+    }
+    if (Watch) new Watch(follow).observe(box, { attributes: true, attributeFilter: ['class'], subtree: true });
+    follow();
+  }
+
+  /* The lists of a menu that scroll, as the site's own script finds them. */
+  function scrollLists(nodes) {
+    var out = [];
+    (nodes || []).forEach(function (n) {
+      if (n.classList.contains('overflow-y-auto')) out.push(n);
+      out = out.concat(Array.prototype.slice.call(n.querySelectorAll('.overflow-y-auto')));
+    });
+    return out;
+  }
+
+  /* Puts a page's menu in the menu's place. Each page's lists keep how far
+     the reader scrolled them. A menu that shows for the first time is
+     scrolled to its own page's entry, as the site does when a page opens.
+     In a narrow window the menu is part of the page and not beside it: it
+     is left alone there, because another page's would move the text. */
+  function putSide(half, always) {
+    var was = menus.sideAt, side = menus.side, end;
+    if (!side || half === was) return;
+    if (!always && getComputedStyle(side).position !== 'fixed') return;
+    menus.sideAt = half;
+    was.tops = scrollLists(was.nodes).map(function (l) { return l.scrollTop; });
+    (was.nodes || []).forEach(function (n) { n.remove(); });
+    end = side.firstChild;
+    (half.nodes || []).forEach(function (n) { side.insertBefore(n, end); });
+    side.classList.toggle('sdiff-menu-none', !half.nodes);
+    scrollLists(half.nodes).forEach(function (l, i) {
+      var a;
+      if (half.tops) {
+        l.scrollTop = half.tops[i] || 0;
+        return;
+      }
+      a = l.querySelector('a.active');
+      if (a) l.scrollTop = Math.max(0, a.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop - 20);
+    });
+  }
+
+  /* The same for the column on the other side. Its box is what scrolls. */
+  function putBox(half) {
+    var was = menus.boxAt, box = menus.box;
+    if (!box || half === was) return;
+    menus.boxAt = half;
+    was.top = box.scrollTop;
+    (was.nodes || []).forEach(function (n) { n.remove(); });
+    (half.nodes || []).forEach(function (n) { box.appendChild(n); });
+    box.classList.toggle('sdiff-menu-none', !half.nodes);
+    box.scrollTop = half.top || 0;
+  }
+
+  /* The menus of the page that is being read. A page that didn't load has
+     none. For a page that is still on its way, what shows stays until the
+     page is there. */
+  function paintMenus() {
+    var s = all.secs && all.secs[all.cur], set;
+    if (!menus) {
+      if (!all.on) return;
+      setUpMenus();
+    }
+    if (!all.on || !s || s.host) set = menus.own;
+    else if (s.state === 'ready' && s.frame) set = menusOf(s);
+    else if (s.state === 'failed') set = { side: NO_MENU, box: NO_MENU };
+    else return;
+    putSide(set.side, !all.on);
+    putBox(set.box);
+  }
+
+  /* A press in the copy of another page's column. A link of its "On this
+     page" goes to the heading in that page. The button for the download
+     dialog has this page's button open it: the dialog is the window's, and
+     the copy of a button opens nothing. */
+  function menuClick(ev) {
+    var half = menus.boxAt, t = ev.target, a, href, own;
+    if (!half.s || !t.closest) return;
+    if (t.closest('[data-open-download]')) {
+      own = (menus.own.box.nodes || []).concat(menus.side ? [menus.side] : []).map(function (n) {
+        return n.matches('[data-open-download]') ? n : n.querySelector('[data-open-download]');
+      }).filter(Boolean)[0];
+      if (own) own.click();
+      return;
+    }
+    a = t.closest('a[href]');
+    href = a ? a.getAttribute('href') : '';
+    if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    if (href.charAt(0) !== '#') return;
+    ev.preventDefault();
+    if (half.s.remote && half.s.remote.heading) half.s.remote.heading(href.slice(1));
+  }
+
+  /* The changes of the whole branch: how many all the pages have together,
+     how many the pages before the one that is being read have, and how many
+     marks make them up. A page's changes are counted from where its marks
+     are on screen (see clusters()), so a page that isn't there yet has no
+     count. Until every page has one, the total is unknown (-1), and so is
+     the number before a page that has such a page before it. A new page has
+     no marks and adds nothing. */
+  function tally() {
+    var t = { before: 0, total: 0, marks: 0 }, known = true, upTo = true;
+    all.secs.forEach(function (s, i) {
+      var r = s.remote, state = r ? r.state() : s.state, c;
+      if (state === 'idle' || state === 'loading') {
+        known = false;
+        if (i < all.cur) upTo = false;
+      } else if (state === 'changed') {
+        c = r.count();
+        t.total += c.n;
+        t.marks += c.marks;
+        if (i < all.cur) t.before += c.n;
+      }
+    });
+    if (!known) t.total = -1;
+    if (!upTo) t.before = -1;
+    return t;
+  }
+
+  /* What the bar says. The page label says that all the pages are here. The
+     count is the branch's (see tally()): on a page with changes, the number
+     of the change that the page's own label names, counted from the first
+     change of the first page. On a page with none, the number of the last
+     change before it. A new page says "New": the arrows stop at it, and it
+     has no change to number. What isn't known yet is "…". The comments are
+     those of the page that is being read. */
+  function paintAll() {
+    if (!all.on) return;
+    var s = all.secs[all.cur], r = s.remote, state = r ? r.state() : s.state;
+    var t = tally(), of = t.total < 0 ? '…' : String(t.total), c, at, text, short;
+    pagesLabel.textContent = 'All pages';
+    aimPageLink(pageLinks[0], -1, all.cur);
+    aimPageLink(pageLinks[1], 1, all.cur);
+    paintMenus();
+
+    if (state === 'new') {
+      text = short = 'New';
+    } else if (state === 'idle' || state === 'loading' || t.before < 0) {
+      text = short = '…';
+    } else {
+      c = state === 'changed' ? r.count() : null;
+      at = t.before + (c && c.n ? Math.min(c.at, c.n - 1) + 1 : 0);
+      text = at + ' of ' + of;
+      short = at + '/' + of;
+    }
+    mostMarks = Math.max(mostMarks, t.marks);
+    paintCount(text, short, mostMarks, true);
+    paintComments(r ? r.comments() : {
+      state: cmtState, n: (cmtByFile && cmtByFile[s.page.file]) || 0, shown: -1, stale: 0, pull: !!pull
+    }, commentsElsewhere(s));
+  }
+  if (DEBUG) api.all = function () { return { on: all.on, cur: all.cur }; };
+
+  /* A page that the reader is being taken to, and that isn't there yet: the
+     window goes to its place, and what was asked for is done when the page
+     is there. A reader who scrolls in the meantime has somewhere else to be
+     (see watchAll()). */
+  function waitFor(s, then, forComments) {
+    closeEvery();
+    picked = -1;
+    pending = { s: s, then: then, cmt: !!forComments };
+    toSection(s);
+    all.cur = s.i;
+    paintAll();
+    if (s.state === 'idle') loadSection(s);
+    pump();
+  }
+
+  function waitOver(s) {
+    var p = pending;
+    if (!p || p.s !== s || s.state === 'loading') return;
+    /* Its comments are still on their way. */
+    if (p.cmt && s.remote && s.remote.comments().state === 'wait') return;
+    pending = null;
+    p.then();
+  }
+
+  /* The arrows for the changes. They go through the changes of the page
+     that is being read, then on to the next page that has something to stop
+     at, and round from the last page to the first. */
+  function allStep(dir) {
+    stepFrom(sectionAt(), dir, true);
+  }
+
+  function stepFrom(from, dir, inside) {
+    var n = all.secs.length, s = all.secs[from], k;
+    pending = null;
+    picked = -1;
+    all.cur = from;
+    /* The page that is being read isn't there yet: its changes come first. */
+    if (inside && (s.state === 'idle' || s.state === 'loading')) {
+      waitFor(s, function () { stepFrom(from, dir, true); });
+      return;
+    }
+    if (inside && s.remote && s.remote.state() === 'changed' && s.remote.step(dir)) {
+      paintAll();
+      return;
+    }
+    for (k = 1; k <= n; k++) {
+      if (stopIn(all.secs[((from + dir * k) % n + n) % n], dir)) return;
+    }
+  }
+
+  /* Stops at a page that the arrows have come to: on its first change, on
+     its last when they came from below, or at the top of a new page. Returns
+     false for a page that has nothing to stop at. */
+  function stopIn(t, dir) {
+    if (t.state === 'idle' || t.state === 'loading') {
+      waitFor(t, function () {
+        if (!stopIn(t, dir)) stepFrom(t.i, dir, false);
+      });
+      return true;
+    }
+    var state = t.remote ? t.remote.state() : '';
+    if (state === 'changed') {
+      if (!t.remote.enter(dir)) return false;
+      all.cur = t.i;
+      paintAll();
+      return true;
+    }
+    if (state === 'new') {
+      goToSection(t.i);
+      return true;
+    }
+    return false;
+  }
+
+  /* The arrows for the comments, the same way: through the comments of the
+     page that is being read, then on to the next page that has any. */
+  function allStepComment(dir) {
+    stepCommentFrom(sectionAt(), dir, true);
+  }
+
+  function stepCommentFrom(from, dir, inside) {
+    var n = all.secs.length, s = all.secs[from], k, t;
+    pending = null;
+    picked = -1;
+    all.cur = from;
+    /* The page that is being read isn't there yet, or its comments aren't:
+       they come first. */
+    if (inside && (s.state === 'idle' || s.state === 'loading' || (s.remote && s.remote.comments().state === 'wait'))) {
+      waitFor(s, function () { stepCommentFrom(from, dir, true); }, true);
+      return;
+    }
+    if (inside && s.remote && s.remote.stepComment(dir)) {
+      paintAll();
+      return;
+    }
+    for (k = 1; k <= n; k++) {
+      t = all.secs[((from + dir * k) % n + n) % n];
+      if (!(cmtByFile && cmtByFile[t.page.file]) && !(t.remote && t.remote.comments().n)) continue;
+      if (commentIn(t, dir)) return;
+    }
+  }
+
+  function commentIn(t, dir) {
+    if (t.state === 'idle' || t.state === 'loading' || (t.remote && t.remote.comments().state === 'wait')) {
+      waitFor(t, function () {
+        if (!commentIn(t, dir)) stepCommentFrom(t.i, dir, false);
+      }, true);
+      return true;
+    }
+    /* The card of the page that the arrows leave. */
+    closeEvery();
+    if (!t.remote || !t.remote.enterComment(dir)) return false;
+    /* A comment with no place on its page moves nothing, and its card is at
+       the bar. The reader is taken to the page that it is about. */
+    if (sectionAt() !== t.i) {
+      toSection(t);
+      picked = t.i;
+    }
+    all.cur = t.i;
+    paintAll();
+    return true;
+  }
+
+  /* A change of mode changes every page. The page that is being read keeps
+     its place the way it does on its own (see show()). The others only
+     change, and the ones above pay back what they grew (see resize()). */
+  function allMode(next) {
+    all.cur = sectionAt();
+    var cur = all.secs[all.cur];
+    try { sessionStorage.setItem(MODE_KEY, next); } catch (e) { /* nothing to do */ }
+    if (cur.host) setMode(next, false);
+    else if (cur.remote) cur.remote.mode(next, true);
+    all.secs.forEach(function (s) {
+      if (s === cur || !s.remote) return;
+      resize(s, function () {
+        s.remote.mode(next, false);
+        if (s.frame) setHeight(s);
+      });
+    });
+    paintAll();
+  }
+
+  /* A page with no changes, or a new one, has a bar that says so and has no
+     arrows or modes. The other pages need them, so the bar gets them while
+     they are on this page, and loses them again afterwards. */
+  function needControls() {
+    if (countSlot) return;
+    plain = { text: countEl.textContent, title: countEl.title, link: barMain.querySelector('.sdiff-live') };
+    if (plain.link) plain.link.remove();
+    countEl.removeAttribute('title');
+    showControls();
+    /* The comments' part stays last. */
+    if (cmtPart) barMain.appendChild(cmtPart);
+    MODES.forEach(function (m) {
+      modeButtons[m].setAttribute('aria-pressed', m === mode ? 'true' : 'false');
+    });
+    fit();
+  }
+
+  function dropControls() {
+    if (!plain) return;
+    var parts = barMain.querySelectorAll(':scope > .sdiff-nav, :scope > .sdiff-key, :scope > .sdiff-modes'), i;
+    for (i = 0; i < parts.length; i++) parts[i].remove();
+    countSlot = countLong = countShort = null;
+    navButtons = [];
+    modeButtons = {};
+    reserved = 0;
+    bar.classList.add('sdiff-bar-quiet');
+    countEl.textContent = plain.text;
+    if (plain.title) countEl.title = plain.title;
+    if (plain.link) barMain.insertBefore(plain.link, cmtPart);
+    plain = null;
+    fit();
+  }
+
+  function remember(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) { /* the choice lasts for this page, then */ }
+  }
+
+  function watchAll() {
+    if (watching) return;
+    watching = true;
+    var ticking = false;
+    function tick() {
+      ticking = false;
+      if (!all.on) return;
+      var k = sectionAt();
+      if (k !== all.cur) {
+        all.cur = k;
+        paintAll();
+      }
+      pump();
+    }
+    function soon() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(tick);
+    }
+    window.addEventListener('scroll', function () {
+      /* The reader's own scroll: they are where the window is, whatever
+         page they were taken to before. */
+      if (performance.now() - movedAt > 250) {
+        picked = -1;
+        pending = null;
+        owed.to = null;
+      }
+      soon();
+    }, { passive: true });
+    window.addEventListener('resize', soon);
+    document.addEventListener('click', function (ev) {
+      if (all.on) awayFrom(null, ev.target);
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (all.on && ev.key === 'Escape') closeEvery();
+    });
+  }
+
+  /* Puts the other pages on this one. This page's article stays where it is
+     in the window. */
+  function openAll() {
+    if (all.on || !canAll()) return;
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
+    var onComment = cmtShown >= 0 && Math.abs(view.y() - cmtY) < 3;
+    var root = document.documentElement, was;
+    if (!all.secs) buildAll();
+    closeCard();
+    if (tip) tip.hidden = true;
+
+    anchor(false);
+    was = liveRoot.getBoundingClientRect().top;
+    all.before.hidden = all.after.hidden = false;
+    root.classList.add('sdiff-all-on');
+    all.on = true;
+    /* Pages that were loaded the last time the view was on, or while it
+       was off. */
+    all.secs.forEach(function (s) {
+      if (!s.frame || s.state !== 'ready') return;
+      s.remote.mode(mode, false);
+      setHeight(s);
+      s.remote.recount();
+    });
+    if (fitBox) fitBox();
+    moveBy(liveRoot.getBoundingClientRect().top - was);
+    anchor(true);
+
+    /* From here on this page's places are counted from its article. */
+    view = hostView;
+    trail = null;
+    if (there) jump.y = view.y();
+    else jump.index = -1;
+    cmtY = onComment ? view.y() : -1;
+    all.cur = pageAt;
+    paintAllButton();
+    remember(VIEW_KEY, 'all');
+    needControls();
+    watchAll();
+    paintAll();
+    pump();
+  }
+
+  /* Back to one page. That is this page when the reader is on it, and it
+     stays where it is in the window. A reader who is on another page goes to
+     that page (see leaveTo()). */
+  function closeAll() {
+    if (!all.on) return;
+    var s = all.secs[sectionAt()];
+    if (!s.host) {
+      leaveTo(s);
+      return;
+    }
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
+    var onComment = cmtShown >= 0 && Math.abs(view.y() - cmtY) < 3;
+    var root = document.documentElement, was;
+    pending = null;
+    closeEvery();
+
+    anchor(false);
+    was = liveRoot.getBoundingClientRect().top;
+    all.before.hidden = all.after.hidden = true;
+    root.classList.remove('sdiff-all-on');
+    all.on = false;
+    picked = -1;
+    paintMenus();
+    if (fitBox) fitBox();
+    moveBy(liveRoot.getBoundingClientRect().top - was);
+    anchor(true);
+
+    view = pageView;
+    trail = null;
+    if (there) jump.y = view.y();
+    else jump.index = -1;
+    cmtY = onComment ? view.y() : -1;
+    paintAllButton();
+    remember(VIEW_KEY, 'one');
+    /* The bar speaks for this page again. */
+    pagesLabel.textContent = 'Page ' + (pageAt + 1) + ' of ' + pages.length;
+    aimPageLink(pageLinks[0], -1, pageAt);
+    aimPageLink(pageLinks[1], 1, pageAt);
+    dropControls();
+    refreshCount();
+    refreshComments();
+  }
+
+  /* The button was pressed off while another page was being read: that
+     page is opened, and it lands on the block that the reader was on, as
+     high in the window (see `arrive`). */
+  function leaveTo(s) {
+    var rec = { path: dirPath(s.page.url), at: Date.now() }, where = s.state === 'ready' && s.remote ? s.remote.place() : null;
+    if (where) {
+      rec.block = where.block;
+      rec.top = where.top;
+      rec.shown = where.shown;
+      rec.stop = where.stop;
+    }
+    remember(VIEW_KEY, 'one');
+    remember(ARRIVE_KEY, JSON.stringify(rec));
+    location.assign(addressOf(s.page));
+  }
+
+  /* When the window goes away with the view on, where the reader was is
+     kept: which page, which block of it, and how high in the window. A
+     reloaded page goes back there (see startAll()). */
+  function keepAllPlace() {
+    try {
+      var s = all.secs[sectionAt()], where = s.state === 'ready' && s.remote ? s.remote.place() : null;
+      var rec = { host: location.pathname, page: s.i, at: Date.now() };
+      if (where) {
+        rec.block = where.block;
+        rec.top = where.top;
+        rec.shown = where.shown;
+        rec.stop = where.stop;
+      }
+      sessionStorage.setItem(ALL_KEY, JSON.stringify(rec));
+    } catch (e) { /* the page then opens on its first change */ }
+  }
+
+  /* A page that opens with the view on. A reloaded page goes back to where
+     it was (see keepAllPlace()). Any other opens on its first change, as it
+     does on its own. */
+  function startAll() {
+    var rec = null, s;
+    try { rec = JSON.parse(sessionStorage.getItem(ALL_KEY)); } catch (e) { rec = null; }
+    if (!revisit || !rec || rec.host !== location.pathname) rec = null;
+    openAll();
+    s = rec && all.secs[rec.page];
+    if (s && s.host) {
+      arriveAt(rec, firstChange);
+    } else if (s) {
+      waitFor(s, function () {
+        var at = window.pageYOffset;
+        if (s.state !== 'ready' || !s.remote.go(rec)) return;
+        at = window.pageYOffset;
+        /* Once more when the page has had time to finish, unless the reader has moved. */
+        setTimeout(function () {
+          if (all.on && Math.abs(window.pageYOffset - at) < 3) s.remote.go(rec);
+        }, 1500);
+      });
+    } else {
+      firstChange();
+    }
+  }
+
+  function firstChange() {
+    if (api.state === 'changed' && jump.index < 0) enter(1);
+    if (all.on) paintAll();
   }
 
   /* --------------------------------------------------------------- start */
@@ -3107,7 +5367,7 @@
   });
   var fontRead = Promise.race([
     ready,
-    document.fonts && document.fonts.load ? document.fonts.load('500 13px "Space Grotesk"').catch(function () {}) : ready
+    document.fonts && document.fonts.load ? document.fonts.load('500 14px "Space Grotesk"').catch(function () {}) : ready
   ]);
 
   function build() {
@@ -3137,7 +5397,14 @@
     addNotes();
     markToc();
     setMode(mode, false);
-    if (first) begin();
+    if (!first) return;
+    /* A page opens on its first change (see begin()). Not in a frame, where
+       the page around it decides where the reader is. Not when the reader
+       comes from another page's view to a block of this one (see `arrive`).
+       And not when all the pages go on this one (see startAll()). */
+    if (EMBED) refreshCount();
+    else if (arrive) arriveAt(arrive, land);
+    else if (!(wantAll && canAll())) begin();
   }
 
   function run(html) {
@@ -3211,11 +5478,20 @@
     build();
     return request;
   }).then(run).catch(fail).then(function () {
-    if (back && api.state !== 'changed') {
+    var opens = !EMBED && wantAll && canAll() && !arrive;
+    if (arrive && api.state !== 'changed') {
+      /* Nothing is marked on this page, so nothing else has put the reader
+         on the block they came for. */
+      arriveAt(arrive);
+    } else if (back && api.state !== 'changed' && !opens) {
       /* Nothing is marked on this page, so nothing else has put it back. */
       window.scrollTo({ top: back.y, behavior: 'instant' });
     }
     api.done = true;
     document.documentElement.setAttribute('data-sdiff-state', api.state);
+    if (allBtn) allBtn.disabled = false;
+    if (EMBED) EMBED.ready(remote);
+    else if (opens) startAll();
+    if (api.state !== 'error') setUpComments();
   });
 })();

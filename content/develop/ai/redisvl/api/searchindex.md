@@ -336,9 +336,10 @@ or derived from some domain-specific metadata combination
   **id** (*str*) – The specified unique identifier for a particular
   document indexed in Redis.
 * **Returns:**
-  The fetched object.
+  The fetched object, or None if no
+  : object exists under that id.
 * **Return type:**
-  Dict[str, Any]
+  Optional[Dict[str, Any]]
 
 #### `classmethod from_dict(schema_dict, **kwargs)`
 
@@ -974,7 +975,7 @@ Set the expiration time for a specific entry or entries in Redis.
 
 #### `async fetch(id)`
 
-Asynchronously etch an object from Redis by id. The id is typically
+Asynchronously fetch an object from Redis by id. The id is typically
 either a unique identifier, or derived from some domain-specific
 metadata combination (like a document id or chunk id).
 
@@ -982,9 +983,10 @@ metadata combination (like a document id or chunk id).
   **id** (*str*) – The specified unique identifier for a particular
   document indexed in Redis.
 * **Returns:**
-  The fetched object.
+  The fetched object, or None if no
+  : object exists under that id.
 * **Return type:**
-  Dict[str, Any]
+  Optional[Dict[str, Any]]
 
 #### `classmethod from_dict(schema_dict, **kwargs)`
 

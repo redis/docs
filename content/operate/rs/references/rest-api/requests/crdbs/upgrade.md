@@ -28,7 +28,7 @@ Upgrades an Active-Active database. Upgrades the Redis version and modules of al
 #### Example HTTP request
 
 ```sh
-POST /v1/crdbs/1/upgrade
+POST /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/upgrade
 ```
 
 #### Example JSON body
@@ -45,8 +45,8 @@ POST /v1/crdbs/1/upgrade
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 

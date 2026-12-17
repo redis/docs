@@ -20,9 +20,10 @@ lets you authenticate your app to
 [Azure Managed Redis (AMR)](https://azure.microsoft.com/en-us/products/managed-redis)
 using [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/).
 You can authenticate using a system-assigned or user-assigned
-[managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview)
-or a [service principal](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals),
-letting `go-redis-entraid` fetch and renew the authentication tokens for you automatically.
+[managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview),
+a [service principal](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals),
+or any other `azcore.TokenCredential` that you supply.
+`go-redis-entraid` fetches and renews the authentication tokens for you automatically.
 
 ## Install
 
@@ -77,7 +78,7 @@ The example below shows how to import the required modules and call
 
 ```go
 import (
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
     "github.com/redis/go-redis-entraid/identity"
         ...
 )
@@ -114,7 +115,7 @@ object (principal) ID, not its client ID.
 
 ```go
 import (
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
     "github.com/redis/go-redis-entraid/identity"
         ...
 )
@@ -129,6 +130,50 @@ provider, err := entraid.NewManagedIdentityCredentialsProvider(
 	},
 )
 ```
+
+### `StreamingCredentialsProvider` for any `azcore.TokenCredential`
+
+Use the `NewTokenCredentialCredentialsProvider()` function when none of the
+built-in providers creates the credential you need. For example, the default
+Azure credential always uses the identity in the `AZURE_CLIENT_ID` environment
+variable. To use Workload Identity with a different client ID, create the
+credential yourself and return it from the `NewCredential` field:
+
+```go
+import (
+    "os"
+
+    "github.com/Azure/azure-sdk-for-go/sdk/azcore"
+    "github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+    "github.com/redis/go-redis-entraid"
+    "github.com/redis/go-redis-entraid/identity"
+        ...
+)
+    .
+    .
+provider, err := entraid.NewTokenCredentialCredentialsProvider(
+    entraid.TokenCredentialCredentialsProviderOptions{
+        TokenCredentialIdentityProviderOptions: identity.TokenCredentialIdentityProviderOptions{
+            NewCredential: func() (azcore.TokenCredential, error) {
+                return azidentity.NewWorkloadIdentityCredential(
+                    &azidentity.WorkloadIdentityCredentialOptions{
+                        ClientID: os.Getenv("REDIS_CLIENT_ID"),
+                    },
+                )
+            },
+        },
+    },
+)
+```
+
+The provider calls `NewCredential` on every token request. If you return a
+long-lived credential that caches its token, make sure it refreshes the token
+before `ExpirationRefreshRatio` of the token's lifetime has elapsed (see
+[Custom configuration](#custom-configuration)). Otherwise, each refresh returns
+the same token and the client sends an unneeded `AUTH` command.
+
+By default, the provider requests the `https://redis.azure.com/.default` scope.
+Set the `Scopes` field of `TokenCredentialIdentityProviderOptions` to override it.
 
 ### Custom configuration
 
@@ -211,12 +256,11 @@ package main
 
 import (
     "context"
-    "fmt"
     "log"
     "os"
-    "strings"
 
-    "github.com/redis/go-redis-entraid/entraid"
+    "github.com/redis/go-redis-entraid"
+    "github.com/redis/go-redis-entraid/identity"
     "github.com/redis/go-redis/v9"
 )
 
@@ -225,7 +269,7 @@ func main() {
     redisEndpoint := os.Getenv("REDIS_ENDPOINT")
     if redisEndpoint == "" {
         log.Fatal(
-            "REDIS_ENDPOINT environment variable is required"
+            "REDIS_ENDPOINT environment variable is required",
         )
     }
 
@@ -235,7 +279,7 @@ func main() {
 		    ManagedIdentityProviderOptions: identity.ManagedIdentityProviderOptions{
 			    ManagedIdentityType: identity.SystemAssignedIdentity,
 		    },
-        }
+        },
     )
     if err != nil {
         log.Fatalf("Failed to create credentials provider: %v", err)
@@ -243,8 +287,8 @@ func main() {
 
     // Create Redis client
     // Note: AMR databases have clustering enabled by default.
-    client := redis.NewClusterClient(&redis.Options{
-        Addr: redisEndpoint,
+    client := redis.NewClusterClient(&redis.ClusterOptions{
+        Addrs: []string{redisEndpoint},
         StreamingCredentialsProvider: provider,
     })
     defer client.Close()

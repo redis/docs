@@ -138,7 +138,12 @@ For this, RedisVL has the `SemanticMessageHistory`, which uses vector similarity
 
 ```python
 from redisvl.extensions.message_history import SemanticMessageHistory
-semantic_history = SemanticMessageHistory(name='tutor')
+from redisvl.utils.vectorize import HFTextVectorizer
+
+semantic_history = SemanticMessageHistory(
+    name='tutor',
+    vectorizer=HFTextVectorizer(model='sentence-transformers/all-mpnet-base-v2'),
+)
 
 semantic_history.add_messages(chat_history.get_recent(top_k=8))
 ```

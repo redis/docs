@@ -150,6 +150,12 @@ This change will only affect you if you use containers outside the official [Red
 
 To use Ubuntu-based images after this change, you can specify the operating system suffix in the image tag. For example, use the image tag `7.4.2-216.focal` instead of `7.4.2-216`.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [7.4.2-54](/content/operate/rs/release-notes/rs-7-4-2-releases/rs-7-4-2-54.md#rest-api-changes) | [Get all database stats](/content/operate/rs/references/rest-api/requests/bdbs/stats/_index.md#get-all-bdbs-stats) | | Change | Returns `200 OK` instead of `404 Not Found` when the cluster has no databases. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Enterprise Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.

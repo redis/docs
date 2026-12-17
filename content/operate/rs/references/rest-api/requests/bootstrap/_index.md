@@ -14,7 +14,7 @@ weight: $weight
 
 | Method | Path | Description |
 |--------|------|-------------|
-| [GET](#get-bootstrap) | `/v1/boostrap` | Get the local node's bootstrap status |
+| [GET](#get-bootstrap) | `/v1/bootstrap` | Get the local node's bootstrap status |
 | [POST](#post-bootstrap) | `/v1/bootstrap/{action}` | Initiate bootstrapping |
 
 ## Get bootstrap status {#get-bootstrap}
@@ -185,6 +185,9 @@ POST /v1/bootstrap/create_cluster
     }
 }
 ```
+
+> [!NOTE]
+> To join a node to a cluster where any node runs a Redis Software version earlier than 7.8.6, also include [`required_version`](/content/operate/rs/references/rest-api/objects/bootstrap/_index.md), set to a version no later than the oldest node's version, such as `"required_version": "7.4.6-294"`.
 
 ##### Create cluster
 ```json
