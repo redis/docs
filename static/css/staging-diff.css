@@ -517,7 +517,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    measures: the width that 100% stands for changes when the scrollbar goes
    (see fit() in the script). */
 .sdiff-bar.sdiff-paged {
-  --sdiff-usual: 1034px;
+  --sdiff-usual: 1184px;
   --sdiff-left: max(8px, calc((var(--sdiff-win, 100%) - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
   align-self: flex-start;
   margin-left: var(--sdiff-left);
@@ -921,6 +921,155 @@ html.sdiff-embed-boxed section.prose {
 html.sdiff-embed #page-feedback,
 html.sdiff-embed .sdiff-above-footer {
   display: none !important;
+}
+
+/* ------------------------------------------- hiding what didn't change --
+   "Hide unchanged" in the bar (see the script). html[data-sdiff-fold] is
+   there while it is on. A stretch of unchanged blocks has the class
+   `sdiff-folded`, and the strip that stands for it comes before it. The
+   script puts the strips in the page only while the switch is on. */
+
+.sdiff-folds {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+}
+
+.sdiff-fold-toggle {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sdiff-fold-toggle:not(:disabled):hover { color: #fff; }
+
+/* Off while "Side by side" is up, where it has nothing to fold. */
+.sdiff-fold-toggle:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+/* The switch is its words, or an icon where the bar has no room for them
+   (the script's fit() says so). */
+.sdiff-fold-toggle > svg { display: none; }
+
+.sdiff-bar-tight .sdiff-fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.sdiff-bar-tight .sdiff-fold-toggle > svg { display: block; }
+.sdiff-bar-tight .sdiff-fold-word { display: none; }
+
+.sdiff-fold-toggle[aria-pressed="true"] {
+  background: #fff;
+  color: var(--sdiff-ink);
+}
+
+.sdiff-fold { display: none; }
+
+html[data-sdiff-fold] .sdiff-folded { display: none !important; }
+/* A row that is folded away still counts for the widths of the table's
+   columns, so the rows that stay don't wrap differently. */
+html[data-sdiff-fold="on"] tr.sdiff-folded {
+  display: table-row !important;
+  visibility: collapse;
+}
+html[data-sdiff-fold] .sdiff-fold { display: block; }
+html[data-sdiff-fold] tr.sdiff-fold { display: table-row; }
+
+/* A strip in a list isn't one of its items: it has no bullet and no number
+   of its own (the script makes it count for the items it stands for). */
+.sdiff-fold,
+li.sdiff-fold {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+li.sdiff-fold::before,
+li.sdiff-fold::marker { content: none; }
+
+tr.sdiff-fold > td {
+  padding: 4px 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  background: transparent !important;
+}
+
+.sdiff-fold-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 6px 12px;
+  border: dashed rgba(110, 125, 135, .6);
+  border-width: 1px 0;
+  border-radius: 0;
+  background: rgba(110, 125, 135, .1);
+  color: inherit;
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.sdiff-fold-btn:hover { background: rgba(110, 125, 135, .2); }
+
+.sdiff-fold-btn:focus-visible {
+  outline: 2px solid #FF4438;
+  outline-offset: 2px;
+}
+
+.sdiff-fold-btn svg {
+  flex: none;
+  opacity: .65;
+}
+
+.sdiff-fold-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  opacity: .75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdiff-fold-show {
+  flex: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Empty space after a folded page, which leaves the window where it is (see
+   "room" in the script). */
+.sdiff-room {
+  flex: none;
+  width: 100%;
+  pointer-events: none;
+}
+
+body.iris-dark .sdiff-folds { background: rgba(9, 26, 35, .1); }
+body.iris-dark .sdiff-fold-toggle { color: #33474F; }
+body.iris-dark .sdiff-fold-toggle:not(:disabled):hover { color: var(--sdiff-ink); }
+
+body.iris-dark .sdiff-fold-toggle[aria-pressed="true"] {
+  background: var(--sdiff-ink);
+  color: #fff;
 }
 
 /* ------------------------------------------------------- on dark pages --

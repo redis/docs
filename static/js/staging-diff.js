@@ -1337,6 +1337,20 @@
      it names: only what its side of the comparison has, with its marks. */
   if (EMBED && EMBED.mode) mode = EMBED.mode;
 
+  /* "Hide unchanged" (see "hiding what didn't change"): whether it is on,
+     its button, the stretches of the page that are folded away, and the
+     blocks that the reader has brought back. The choice lasts for the tab,
+     as the mode does. It is for the page itself: the two frames of "Side by
+     side" show whole pages, and the switch is off while they are up. */
+  var FOLD_KEY = 'sdiff-fold', FOLD_ATTR = 'data-sdiff-fold';
+  var FOLD_TITLE = 'Hide unchanged: show only the changes and the text around them';
+  var fold = { on: false, btn: null, runs: [], byEl: new WeakMap(), open: new WeakSet(), laid: false, blind: false, plain: null, target: null, trail: null };
+  if (!SIDE) {
+    try {
+      fold.on = sessionStorage.getItem(FOLD_KEY) === 'on';
+    } catch (e) { /* storage is blocked: it stays off */ }
+  }
+
   /* ----------------------------------------------------- keeping the place --
      A mode adds and removes content above the reader, so on its own the page
      would jump to another part of the text. One block is held where it is on
@@ -1466,10 +1480,13 @@
      exact when words or lines above it come and go. */
   function refine(block, hides, top, bottom) {
     var all = block.getElementsByTagName('*');
+    var folded = document.documentElement.hasAttribute(FOLD_ATTR);
     for (var i = 0; i < all.length && i < 5000; i++) {
       var r = all[i].getClientRects()[0];
       if (!r || r.top < top) continue;
       if (r.top >= bottom) break;
+      /* A row that is folded away has a place on the page, and no height. */
+      if (folded && all[i].closest('.sdiff-folded')) continue;
       if (!hides || !all[i].closest(hides)) return all[i];
     }
     return block;
@@ -1488,7 +1505,12 @@
        it. That one is brought to where the arrows put a change.
      Returns which edge of which element goes at which height. */
   function findPlace(from, next) {
-    var hides = HIDES[next], hidden = HIDES[from];
+    return placeFor(HIDES[next], HIDES[from]);
+  }
+
+  /* The same for any change of what shows: `hides` is what is about to go,
+     and `hidden` is what doesn't show now and is about to. */
+  function placeFor(hides, hidden) {
     var top = view.top(), bottom = view.bottom();
     var first = null, cross = null, after = null, before = null, comes = null;
     var inView = false, between = false;
@@ -1533,6 +1555,8 @@
     if (before) place = { el: before, edge: 'bottom', at: at };
     if (after) place = { el: after, edge: 'top', at: at, or: place };
     if (comes) place = { el: comes, edge: 'top', at: at, or: place };
+    /* `far`: nothing that is in view stays. */
+    if (place) place.far = true;
     return place;
   }
 
@@ -1636,6 +1660,11 @@
       if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === mode && !side.on ? 'true' : 'false');
     });
     if (sideBtn) sideBtn.setAttribute('aria-pressed', side.on ? 'true' : 'false');
+    /* "Hide unchanged" is for the page, not for the frames. */
+    if (fold.btn) {
+      fold.btn.disabled = side.on;
+      fold.btn.title = side.on ? 'Hide unchanged: not in "Side by side"' : FOLD_TITLE;
+    }
   }
 
   function button(cls, label, html) {
@@ -1905,6 +1934,22 @@
     /* The fourth mode, when there is a live page to put beside this one. */
     if (canSide()) group.appendChild(sideButton());
     barMain.appendChild(group);
+
+    /* "Hide unchanged" is a switch of its own: it goes with every mode. */
+    var folds = make('span', 'sdiff-folds');
+    /* Its words, and the icon that stands for them where the bar has no
+       room for the words (see fit()). */
+    fold.btn = button('sdiff-fold-toggle', 'Hide unchanged', FOLD_ICON + '<span class="sdiff-fold-word">Hide unchanged</span>');
+    fold.btn.title = FOLD_TITLE;
+    fold.btn.setAttribute('aria-pressed', fold.on ? 'true' : 'false');
+    fold.btn.addEventListener('click', function () {
+      var on = !fold.on;
+      remember(FOLD_KEY, on ? 'on' : 'off');
+      if (all.on) allFold(on);
+      else setFold(on, true);
+    });
+    folds.appendChild(fold.btn);
+    barMain.appendChild(folds);
     addCommentsPart();
     fit();
   }
@@ -1960,16 +2005,22 @@
      the mode shows anything of it at all. */
   function changes() {
     var list, y = window.pageYOffset, base = view.base();
-    if (mode === 'changes') {
+    var root = document.documentElement;
+    /* With the unchanged text folded away, two changes can come close enough
+       to count as one. They are told apart on the whole page, so the count
+       is what it is without the fold. */
+    var folded = root.hasAttribute(FOLD_ATTR) && fold.runs.length > 0;
+    if (mode === 'changes' && !folded) {
       list = clusters();
       list.forEach(function (c) { c.shows = true; });
       return list;
     }
-    var root = document.documentElement;
     anchor(false);
     root.setAttribute(MODE_ATTR, 'changes');
+    if (folded) hideFolds();
     list = clusters();
     root.setAttribute(MODE_ATTR, mode);
+    if (folded) showFolds();
     if (window.pageYOffset !== y) window.scrollTo({ top: y, behavior: 'instant' });
     anchor(true);
 
@@ -2158,6 +2209,12 @@
 
     function arrive() {
       if (place < 0) { land(); return; }
+      /* A folded page may have had room to be this far down (see "room" in
+         "hiding what didn't change"). */
+      if (!EMBED && document.documentElement.hasAttribute(FOLD_ATTR)) {
+        room.allow = 0;
+        setRoom(Math.max(room.h, place - roomless()));
+      }
       view.to(place);
       went = view.y();
       var list = changes(), line = went + topOffset(), stop = back.stop;
@@ -3609,6 +3666,9 @@
       markList();
       placeThreads(all);
       addMarkers();
+      /* A block with a comment stays on the page (see "hiding what didn't
+         change"). */
+      if (fold.laid && stops.length) layFolds();
       cmtState = 'some';
       if (!threads.length) return;
       document.addEventListener('click', function (ev) {
@@ -3832,6 +3892,473 @@
     return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return total; });
   }
 
+  /* ------------------------------------------- hiding what didn't change --
+     "Hide unchanged" in the bar folds the page down to its changes. Each
+     stretch of the page that the branch leaves alone goes, and a thin strip
+     in its place says what is behind it. A press on the strip brings that
+     stretch back.
+
+     What stays: every change, the block before it and the block after it,
+     the heading of its section, the page's title, and every block that has a
+     review comment. A long table or list with a change in it is folded the
+     same way, row by row or item by item.
+
+     The strips are the script's own elements, and the page's elements only
+     get a class, so the page's text is what it was. Which stretches go
+     doesn't depend on the mode: text without a change is the same in
+     "Before" and in "After". The changes are still counted the way the
+     whole page shows them (see changes()), so the count and the numbers in
+     the bar are the same with the switch on and off. */
+
+  /* What keeps a block on the page: a change, or a review comment. */
+  var HOT = '.sdiff-m,.sdiff-cmt-at';
+  /* What is folded inside when it is long and has a change: a table by its
+     rows, a list by its items, and a part that opens and closes (the
+     arguments of a command are one `<details>`) by its blocks. */
+  var FOLD_INSIDE = 'table,ul,ol,details';
+  /* How many blocks stay on each side of a change. */
+  var FOLD_NEAR = 1;
+  /* A stretch shorter than this stays: a strip in its place would save
+     nothing. And a table or a list is folded inside from this height on. */
+  var FOLD_MIN = 120, FOLD_DEEP = 400;
+  var FOLD_ICON = icon('M4.5 6L8 2.5 11.5 6M4.5 10L8 13.5 11.5 10');
+
+  function hasHot(el) {
+    return el.matches(HOT) || !!el.querySelector(HOT);
+  }
+
+  function notStrip(el) {
+    return !el.classList.contains('sdiff-fold');
+  }
+
+  /* A heading's words, without the link that repeats its id. */
+  function headingText(h) {
+    var copy = h.cloneNode(true), extra = copy.querySelectorAll('a.header-link,.sdiff-ui'), i;
+    for (i = 0; i < extra.length; i++) extra[i].remove();
+    return collapse(copy.textContent);
+  }
+
+  /* What a strip says: how many rows or items it stands for, or the
+     sections that are behind it. */
+  function foldLabel(kind, els, count) {
+    if (kind === 'row') return count + (count === 1 ? ' unchanged row' : ' unchanged rows');
+    if (kind === 'item') return count + (count === 1 ? ' unchanged item' : ' unchanged items');
+    var heads = [], text = 'Unchanged text';
+    els.forEach(function (el) {
+      var name = el.localName === 'details' ? el.firstElementChild : null;
+      var words = HEADING[el.localName] ? headingText(el) : name && name.localName === 'summary' ? headingText(name) : '';
+      if (words) heads.push(words);
+    });
+    if (heads.length) text += ' · ' + heads.slice(0, 2).join(' · ');
+    if (heads.length > 2) text += ' · ' + (heads.length - 2) + (heads.length === 3 ? ' more section' : ' more sections');
+    return text;
+  }
+
+  function makeStrip(run, cols) {
+    var kind = run.kind;
+    var strip = make(kind === 'row' ? 'tr' : kind === 'item' ? 'li' : 'div', 'sdiff-ui sdiff-fold sdiff-fold-' + kind);
+    var b = make('button', 'sdiff-fold-btn'), text = make('span', 'sdiff-fold-text'), show = make('span', 'sdiff-fold-show'), cell;
+    b.type = 'button';
+    b.innerHTML = FOLD_ICON;
+    b.title = 'Show this part of the page';
+    text.textContent = run.label;
+    show.textContent = 'Show';
+    b.appendChild(text);
+    b.appendChild(show);
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      openRun(run, true);
+    });
+    if (kind === 'row') {
+      cell = make('td');
+      cell.colSpan = cols;
+      cell.appendChild(b);
+      strip.appendChild(cell);
+    } else {
+      strip.appendChild(b);
+    }
+    return strip;
+  }
+
+  /* Folds a stretch away: `els` are blocks that follow one another in
+     `parent`, and `count` is how many of them take room on the page. */
+  function addRun(parent, els, kind, count) {
+    var run = { els: els, kind: kind, strip: null, label: foldLabel(kind, els, count) }, cols = 0, i;
+    if (kind === 'row') {
+      for (i = 0; els[0].cells && i < els[0].cells.length; i++) cols += els[0].cells[i].colSpan || 1;
+    }
+    run.strip = makeStrip(run, cols || 1);
+    /* Items that don't show aren't numbered, so the strip counts for them
+       and the items after it keep their numbers. */
+    if (kind === 'item' && parent.localName === 'ol') run.strip.style.counterIncrement = 'list-item ' + count;
+    /* The strip goes into the page when the switch is turned on (see
+       showFolds()). */
+    els.forEach(function (el) {
+      el.classList.add('sdiff-folded');
+      fold.byEl.set(el, run);
+    });
+    fold.runs.push(run);
+  }
+
+  /* Folds one level of the page: `kids` are its blocks, in order. Returns
+     the ones that hold a change, which may be folded inside. */
+  function foldLevel(parent, kids, kind) {
+    var n = kids.length, hot = [], keep = [], size = [], start = -1, i, j, left;
+    for (i = 0; i < n; i++) {
+      size[i] = kids[i].getBoundingClientRect();
+      hot[i] = hasHot(kids[i]);
+      keep[i] = hot[i] || fold.open.has(kids[i]) || (kind === 'block' && (kids[i].localName === 'h1' || kids[i].localName === 'summary')) ||
+        (!!fold.target && kids[i].contains(fold.target));
+    }
+    for (i = 0; i < n; i++) {
+      if (!hot[i]) continue;
+      /* The blocks next to the change, not counting what takes no room. */
+      for (j = i - 1, left = FOLD_NEAR; j >= 0 && left > 0; j--) {
+        keep[j] = true;
+        if (size[j].height >= 1) left--;
+      }
+      for (j = i + 1, left = FOLD_NEAR; j < n && left > 0; j++) {
+        keep[j] = true;
+        if (size[j].height >= 1) left--;
+      }
+      /* The heading of the change's section. */
+      for (j = i - 1; j >= 0; j--) {
+        if (HEADING[kids[j].localName]) {
+          keep[j] = true;
+          break;
+        }
+      }
+    }
+    /* kids[start] to kids[end - 1] is a stretch with nothing to keep. */
+    function close(end) {
+      var first = -1, last = -1, count = 0, k;
+      for (k = start; k < end; k++) {
+        if (size[k].height < 1) continue;
+        if (first < 0) first = k;
+        last = k;
+        count++;
+      }
+      if (first < 0 || size[last].bottom - size[first].top < FOLD_MIN) return;
+      addRun(parent, kids.slice(start, end), kind, count);
+    }
+    for (i = 0; i <= n; i++) {
+      if (i < n && !keep[i]) {
+        if (start < 0) start = i;
+      } else if (start >= 0) {
+        close(i);
+        start = -1;
+      }
+    }
+    return kids.filter(function (k, at) { return hot[at]; });
+  }
+
+  /* A cell that spans rows ties its rows together, so such a table stays
+     whole. */
+  function spansRows(table) {
+    var cells = table.querySelectorAll('[rowspan]'), i;
+    for (i = 0; i < cells.length; i++) if (cells[i].rowSpan > 1) return true;
+    return false;
+  }
+
+  /* The long tables and lists in a block that has a change: their rows and
+     items are folded like the page's blocks, and so on inside those. A
+     table or a list that is new or removed as a whole is all change. */
+  function foldInside(kid) {
+    var boxes = kid.matches(FOLD_INSIDE) ? [kid] : Array.prototype.filter.call(kid.querySelectorAll(FOLD_INSIDE), function (b) {
+      var up = b.parentElement.closest(FOLD_INSIDE);
+      return !up || !kid.contains(up);
+    });
+    boxes.forEach(function (box) {
+      var hots = [];
+      if (box.closest('.sdiff-added,.sdiff-ghost') || !box.querySelector(HOT)) return;
+      if (box.getBoundingClientRect().height < FOLD_DEEP) return;
+      if (box.localName === 'table') {
+        if (spansRows(box)) return;
+        Array.prototype.forEach.call(box.tBodies, function (body) {
+          hots = hots.concat(foldLevel(body, Array.prototype.filter.call(body.children, notStrip), 'row'));
+        });
+      } else {
+        hots = foldLevel(box, Array.prototype.filter.call(box.children, notStrip), box.localName === 'details' ? 'block' : 'item');
+      }
+      hots.forEach(foldInside);
+    });
+  }
+
+  /* Shows the page folded. The strips are in the page only while it is: an
+     element between two blocks, even one that doesn't show, changes which of
+     the page's own style rules apply to them (`h2 + p`, `:first-child`), so
+     a page with the switch off would not be quite the page it was.
+     A row is folded with `visibility: collapse`, which keeps the widths of
+     the table's columns (see the styles). A browser that leaves a gap for
+     such a row hides it like the rest. */
+  function showFolds() {
+    var root = document.documentElement, row;
+    fold.runs.forEach(function (run) {
+      if (!run.strip.isConnected) run.els[0].parentNode.insertBefore(run.strip, run.els[0]);
+    });
+    root.setAttribute(FOLD_ATTR, fold.plain ? 'plain' : 'on');
+    if (fold.plain !== null) return;
+    row = liveRoot.querySelector('tr.sdiff-folded');
+    if (!row || row.closest('table').getBoundingClientRect().height < 1) return;
+    fold.plain = row.getBoundingClientRect().height >= 1;
+    if (fold.plain) root.setAttribute(FOLD_ATTR, 'plain');
+  }
+
+  /* Shows the whole page again. */
+  function hideFolds() {
+    document.documentElement.removeAttribute(FOLD_ATTR);
+    fold.runs.forEach(function (run) { run.strip.remove(); });
+  }
+
+  function clearFolds() {
+    fold.runs.forEach(function (run) {
+      run.els.forEach(function (el) { el.classList.remove('sdiff-folded'); });
+      run.strip.remove();
+    });
+    fold.runs = [];
+    fold.byEl = new WeakMap();
+  }
+
+  /* The first block that starts in view, or else the innermost one that is
+     across the top of the window, and how high it is in the real window. */
+  function seen() {
+    var top = view.top(), bottom = view.bottom(), els = liveRoot.querySelectorAll(BLOCK_SEL), found = null, i, r;
+    var folded = document.documentElement.hasAttribute(FOLD_ATTR);
+    for (i = 0; i < els.length; i++) {
+      r = els[i].getClientRects()[0];
+      if (!r || r.bottom - r.top < 1 || r.bottom <= top + SLIVER) continue;
+      if (r.top >= bottom) break;
+      /* What is in a row that is folded away has a box, and doesn't show. */
+      if (els[i].closest('.sdiff-ui') || (folded && els[i].closest('.sdiff-folded'))) continue;
+      found = { el: els[i], at: r.top + view.off() };
+      if (r.top >= top) break;
+    }
+    return found;
+  }
+
+  function keepAt(place) {
+    var r = place && place.el.isConnected ? place.el.getClientRects()[0] : null;
+    if (r) view.by(r.top + view.off() - place.at);
+  }
+
+  /* Works out which stretches fold away. It is done on the whole page, with
+     nothing folded, and again when the page gets a change or a comment that
+     it didn't have: a picture that turns out to be new, the comments that
+     GitHub sends. What the reader is looking at stays where it is. */
+  function layFolds() {
+    if (api.state !== 'changed' || SIDE) return;
+    var root = document.documentElement, shows = root.hasAttribute(FOLD_ATTR), place = null;
+    if (shows) {
+      anchor(false);
+      place = seen();
+    }
+    clearFolds();
+    root.removeAttribute(FOLD_ATTR);
+    /* A heading that the address names stays. */
+    fold.target = null;
+    if (!EMBED && location.hash.length > 1) {
+      try { fold.target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { fold.target = null; }
+      if (fold.target && !liveRoot.contains(fold.target)) fold.target = null;
+    }
+    /* A page in a frame that isn't showing has no layout to go by (see
+       setFold()). */
+    fold.blind = liveRoot.getBoundingClientRect().height < 1;
+    if (!fold.blind) {
+      foldLevel(liveRoot, Array.prototype.filter.call(liveRoot.children, notStrip), 'block').forEach(foldInside);
+    }
+    fold.laid = true;
+    fold.trail = null;
+    if (fold.on) showFolds();
+    if (shows || fold.on) {
+      if (fitBox) fitBox();
+      if (EMBED) EMBED.fit();
+    }
+    if (shows) {
+      keepAt(place);
+      anchor(true);
+      if (EMBED) EMBED.grown();
+      else trimRoom();
+    }
+  }
+
+  /* Brings a stretch back. With `still`, its first block goes where its
+     strip was, so nothing above the strip moves. */
+  function openRun(run, still) {
+    if (!run.strip.isConnected) return;
+    var was = 0, first = null, i;
+    closeCard();
+    if (tip) tip.hidden = true;
+    if (still) {
+      anchor(false);
+      was = run.strip.getBoundingClientRect().top + view.off();
+    }
+    run.els.forEach(function (el) {
+      el.classList.remove('sdiff-folded');
+      fold.open.add(el);
+      fold.byEl.delete(el);
+    });
+    run.strip.remove();
+    fold.runs.splice(fold.runs.indexOf(run), 1);
+    if (fitBox) fitBox();
+    if (EMBED) EMBED.fit();
+    if (still) {
+      for (i = 0; i < run.els.length && !first; i++) if (run.els[i].getClientRects().length) first = run.els[i];
+      if (first) view.by(first.getBoundingClientRect().top + view.off() - was);
+      anchor(true);
+    }
+    trail = null;
+    fold.trail = null;
+    /* A longer page needs less room. */
+    if (EMBED) EMBED.grown();
+    else trimRoom();
+  }
+
+  /* Brings back the stretch that `el` is in, when it is folded away: a
+     heading that a link of the page goes to. */
+  function reveal(el) {
+    var did = false, p, run;
+    /* With the switch off, nothing is folded away. */
+    if (!document.documentElement.hasAttribute(FOLD_ATTR)) return false;
+    for (p = el; p && p !== liveRoot; p = p.parentElement) {
+      run = fold.byEl.get(p);
+      if (run) {
+        openRun(run, false);
+        did = true;
+      }
+    }
+    return did;
+  }
+
+  /* A folded page can be so short that the window can't stay where it is:
+     the reader's paragraph would jump, the footer would come into view, and
+     the bar would leave the bottom of the window to stay above it. So the
+     page gets room after its last page, before the footer: as much empty
+     space as it takes to leave the window where it is, with no more of the
+     footer in view than there was. The room goes again as the reader
+     scrolls up, and when the switch is turned off. Only the page that owns
+     the window has it, not a page in a frame. */
+  var room = { el: null, h: 0, allow: 0 };
+
+  /* How far the window can go before the footer shows, without the room. */
+  function roomless() {
+    var foot = document.querySelector('body > footer');
+    var end = foot ? foot.getBoundingClientRect().top + window.pageYOffset : document.documentElement.scrollHeight;
+    return end - room.h - window.innerHeight;
+  }
+
+  function setRoom(h) {
+    h = Math.max(0, Math.ceil(h));
+    if (h === room.h) return;
+    if (!room.el) {
+      var foot = document.querySelector('body > footer');
+      room.el = make('div', 'sdiff-ui sdiff-room');
+      room.el.setAttribute('aria-hidden', 'true');
+      if (foot) document.body.insertBefore(room.el, foot);
+      else document.body.appendChild(room.el);
+      window.addEventListener('scroll', trimRoom, { passive: true });
+    }
+    room.h = h;
+    room.el.style.height = h + 'px';
+    if (fitBox) fitBox();
+  }
+
+  /* Before the page changes: how much of the footer shows now, and plenty
+     of room for a page that is about to get shorter. */
+  function roomBefore(shorter) {
+    if (EMBED) return;
+    room.allow = Math.max(0, window.pageYOffset - roomless());
+    if (shorter) setRoom(room.h + document.documentElement.scrollHeight);
+  }
+
+  /* No more room than the window needs where it is. */
+  function trimRoom() {
+    if (room.h) setRoom(Math.min(room.h, window.pageYOffset - roomless() - room.allow));
+  }
+
+  /* How tall the page is, not counting the room. */
+  function tallNow() {
+    return view.height() - (view === pageView ? room.h : 0);
+  }
+
+  /* Turns "Hide unchanged" on or off. `lead` is whether this is the page
+     that is being read, which keeps its place: the first block in view that
+     stays is held where it is. A reader in the middle of unchanged text has
+     no such block, and gets the strip that takes its place, where the
+     arrows put a change. On and off again with no scroll in between ends
+     where it began. */
+  function setFold(on, lead) {
+    var root = document.documentElement, was = root.hasAttribute(FOLD_ATTR);
+    /* With all the pages on one, the page that shows them looks after the
+       room (see allFold()). */
+    var own = !EMBED && !all.on;
+    fold.on = on;
+    if (fold.btn) fold.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (api.state !== 'changed') return;
+    /* Laid out while the page had no layout: once more, now that it has. */
+    if (!fold.laid || fold.blind) {
+      layFolds();
+      was = root.hasAttribute(FOLD_ATTR);
+    }
+    if (was === on) return;
+    closeCard();
+    if (tip) tip.hidden = true;
+    function turn() {
+      if (on) showFolds();
+      else hideFolds();
+      if (fitBox) fitBox();
+      /* A frame is as tall as its page, which has just changed. */
+      if (EMBED) EMBED.fit();
+    }
+    trail = null;
+    if (!lead) {
+      if (own) roomBefore(on);
+      turn();
+      if (own) trimRoom();
+      fold.trail = null;
+      jump.index = -1;
+      return;
+    }
+    var there = jump.index >= 0 && Math.abs(view.y() - jump.y) < 3;
+    var y = view.y(), h = tallNow(), t = fold.trail;
+    var same = !!t && t.on === was && Math.abs(t.y - y) <= 1 && t.h === h;
+    anchor(false);
+    var place = on ? placeFor('.sdiff-folded', null) : placeFor('.sdiff-fold', '.sdiff-folded');
+    if (on && (!place || place.far)) {
+      /* Nothing in view stays: the reader is in unchanged text, and gets the
+         strip that takes its place. */
+      var at = seen(), run = null, p;
+      for (p = at && at.el; p && p !== liveRoot && !run; p = p.parentElement) run = fold.byEl.get(p);
+      if (run) place = { el: run.strip, edge: 'top', at: view.line(), or: place };
+    }
+    if (own) roomBefore(on);
+    turn();
+    if (same && tallNow() === t.from.h) view.to(t.from.y);
+    else place = settle(place);
+    if (own) trimRoom();
+    if (DEBUG) api.place = place;
+    anchor(true);
+    fold.trail = { on: on, y: view.y(), h: tallNow(), from: { y: y, h: h } };
+    if (there) jump.y = view.y();
+    else jump.index = -1;
+    refreshCount();
+    refreshComments();
+  }
+  if (DEBUG) {
+    api.fold = function () {
+      return { on: fold.on, shows: document.documentElement.hasAttribute(FOLD_ATTR), runs: fold.runs.length, blind: fold.blind, laid: fold.laid };
+    };
+  }
+
+  /* A link to a heading of this page: a heading that is folded away comes
+     back first, so that the link has somewhere to go. */
+  document.addEventListener('click', function (ev) {
+    if (!fold.runs.length) return;
+    var a = ev.target.closest && ev.target.closest('a[href^="#"]'), id = a ? a.getAttribute('href').slice(1) : '', el = null;
+    if (!id) return;
+    try { el = document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+    if (el && liveRoot.contains(el)) reveal(el);
+  }, true);
+
   /* ------------------------------------------ the pages the branch changes --
      The build lists the pages that the branch changes (see
      layouts/partials/staging-diff-pages.html). With that list the bar starts
@@ -3986,7 +4513,7 @@
     bar.style.setProperty('--sdiff-win', window.innerWidth + 'px');
     var open = listEl && !listEl.hidden;
     if (open) listEl.hidden = true;
-    bar.classList.remove('sdiff-bar-rows');
+    bar.classList.remove('sdiff-bar-rows', 'sdiff-bar-tight');
     /* Too long by less than the bar's padding, the last part reaches into the
        padding and nothing overflows, so its edge is looked at as well. The
        last part that shows: the one for the comments is hidden in a narrow
@@ -3994,8 +4521,17 @@
     var last = barMain.lastElementChild;
     while (last && !last.getClientRects().length) last = last.previousElementSibling;
     var edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
-    if (bar.scrollWidth > bar.clientWidth + 1 || (last && last.getBoundingClientRect().right > edge + 0.5)) {
-      bar.classList.add('sdiff-bar-rows');
+    function tooLong() {
+      return bar.scrollWidth > bar.clientWidth + 1 || (!!last && last.getBoundingClientRect().right > edge + 0.5);
+    }
+    /* First "Hide unchanged" as an icon, which may be all it takes (a bar
+       with the "behind main" warning in a window of 1500px). */
+    if (tooLong()) {
+      bar.classList.add('sdiff-bar-tight');
+      if (tooLong()) {
+        bar.classList.remove('sdiff-bar-tight');
+        bar.classList.add('sdiff-bar-rows');
+      }
     }
     if (open) {
       listEl.hidden = false;
@@ -4193,6 +4729,8 @@
       trail = null;
       jump.index = -1;
     },
+    /* "Hide unchanged", on or off. `lead` as for the mode. */
+    fold: function (on, lead) { setFold(on, !!lead); },
     comments: commentsNow,
     stepComment: function (dir) { return stepComment(dir, true); },
     enterComment: function (dir) {
@@ -4208,6 +4746,7 @@
       if (card && cardPinned && !(target && target.closest && target.closest('.sdiff-cmt-card,.sdiff-cmt,.sdiff-cmts'))) closeCard();
     },
     place: placeNow,
+    at: blockTop,
     go: goPlace,
     /* To a heading of this page, for a link of its "On this page" that is
        pressed in the window (see "the site's menus"). */
@@ -4226,11 +4765,15 @@
   function placeNow() {
     var els = newRoot.getElementsByTagName('*'), top = view.top(), bottom = view.bottom();
     var k = -1, at = 0, i, live, r;
+    var folded = document.documentElement.hasAttribute(FOLD_ATTR);
     for (i = 0; i < els.length; i++) {
       if (!BLOCK[els[i].localName]) continue;
       live = toLive.get(els[i]);
       r = live && live.isConnected ? live.getClientRects()[0] : null;
       if (!r || r.bottom - r.top < 1 || r.bottom <= top || r.top >= bottom) continue;
+      /* What is in a row that is folded away has a box, and doesn't show
+         (see "hiding what didn't change"). */
+      if (folded && live.closest('.sdiff-folded')) continue;
       k = i;
       at = r.top;
       if (r.top >= top) break;
@@ -4240,11 +4783,21 @@
     return { block: k, top: at + view.off(), shown: shown, stop: there ? jump.index : -1 };
   }
 
+  /* How high in the window a block is (see placeNow()), or null when it
+     doesn't show. */
+  function blockTop(k) {
+    var el = k >= 0 ? toLive.get(newRoot.getElementsByTagName('*')[k]) : null;
+    var r = el && el.isConnected ? el.getClientRects()[0] : null;
+    return r ? r.top + view.off() : null;
+  }
+
   /* Puts the reader back on a block (see placeNow()), as high in the window
      as it was, with the label and the arrows as they were. Returns whether
      the block was found. */
   function goPlace(rec) {
     var el = rec && rec.block >= 0 ? toLive.get(newRoot.getElementsByTagName('*')[rec.block]) : null;
+    /* A block that is folded away here comes back: the reader was on it. */
+    if (el && el.isConnected) reveal(el);
     var r = el && el.isConnected ? el.getClientRects()[0] : null;
     if (!r) return false;
     view.by(r.top + view.off() - rec.top);
@@ -4293,6 +4846,7 @@
   function toHeading(id) {
     var el = null;
     try { el = document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+    if (el) reveal(el);
     if (!el || !el.getClientRects().length) return false;
     scrollToY(el.getBoundingClientRect().top + view.base());
     return true;
@@ -4428,6 +4982,9 @@
       view: frameView(s),
       /* The page has become taller or shorter. */
       fit: function () { fitFrame(s); },
+      /* The page has brought folded text back, so this page may need less
+         room after its last page (see "hiding what didn't change"). */
+      grown: function () { trimRoom(); },
       /* The bar's part for the comments, for the card of a comment that has
          no place on its page. */
       part: function () { return cmtPart; },
@@ -4641,8 +5198,10 @@
       if (s.note) s.note.remove();
       s.note = null;
       s.frame.classList.add('sdiff-frame-on');
-      /* The mode may have changed while the page was loading. */
+      /* The mode may have changed while the page was loading, and so may
+         "Hide unchanged". */
       s.remote.mode(mode, false);
+      s.remote.fold(fold.on, false);
       setHeight(s);
     });
     /* Whatever makes the page taller or shorter from now on: a picture that
@@ -5176,6 +5735,29 @@
     paintAll();
   }
 
+  /* "Hide unchanged" for every page. The page that is being read keeps its
+     place, as it does through a change of mode. */
+  function allFold(on) {
+    all.cur = sectionAt();
+    var cur = all.secs[all.cur];
+    /* Every page is about to get shorter, the ones after the reader too. */
+    roomBefore(on);
+    if (cur.host) setFold(on, true);
+    else if (cur.remote) cur.remote.fold(on, true);
+    all.secs.forEach(function (s) {
+      if (s === cur || !s.remote) return;
+      resize(s, function () {
+        s.remote.fold(on, false);
+        if (s.frame) setHeight(s);
+      });
+    });
+    trimRoom();
+    /* This page's own switch, when another page is the one being read. */
+    fold.on = on;
+    if (fold.btn) fold.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    paintAll();
+  }
+
   /* A page with no changes, or a new one, has a bar that says so and has no
      arrows or modes. The other pages need them, so the bar gets them while
      they are on this page, and loses them again afterwards. */
@@ -5193,13 +5775,14 @@
 
   function dropControls() {
     if (!plain) return;
-    var parts = barMain.querySelectorAll(':scope > .sdiff-nav, :scope > .sdiff-key, :scope > .sdiff-modes'), i;
+    var parts = barMain.querySelectorAll(':scope > .sdiff-nav, :scope > .sdiff-key, :scope > .sdiff-modes, :scope > .sdiff-folds'), i;
     /* "Side by side" goes back to where it is on a bar with no modes. */
     if (sideBtn && plain.link) barMain.insertBefore(sideBtn, cmtPart);
     for (i = 0; i < parts.length; i++) parts[i].remove();
     countSlot = countLong = countShort = null;
     navButtons = [];
     modeButtons = {};
+    fold.btn = null;
     reserved = 0;
     bar.classList.add('sdiff-bar-quiet');
     countEl.textContent = plain.text;
@@ -5274,6 +5857,7 @@
     all.secs.forEach(function (s) {
       if (!s.frame || s.state !== 'ready') return;
       s.remote.mode(mode, false);
+      s.remote.fold(fold.on, false);
       setHeight(s);
       s.remote.recount();
     });
@@ -5940,6 +6524,11 @@
     if (!side.on) return;
     var N = side.panes['new'], rec = N.remote && N.state === 'ready' && N.loaded ? N.remote.place() : null;
     var there = side.at >= 0 && N.frame && Math.abs(N.frame.contentWindow.pageYOffset - side.y) < 3;
+    /* Whether the reader has moved in the frame: read while the frame still
+       shows (see where the page gets its place back). */
+    var folded = document.documentElement.hasAttribute(FOLD_ATTR);
+    var was = folded && rec && side.rec ? N.remote.at(side.rec.block) : null;
+    var still = was !== null && Math.abs(was - side.rec.top) < 2;
     if (N.remote) N.remote.close();
     side.on = false;
     side.el.hidden = true;
@@ -5947,11 +6536,21 @@
     if (pinBar) pinBar(false);
     remember(SIDE_KEY, 'off');
     paintModes();
-    if (rec) {
+    /* With "Hide unchanged" on, the frame showed text that is folded away
+       here, and the block that the reader was on there may be one of those.
+       - The reader didn't move in the frame: the block that this page was on
+         is as high in the frame as it landed. The page under the frames is
+         where the reader left it, and stays there.
+       - Else the page takes the reader's place whole, and then folds again
+         around it, as it does when the switch is turned on there (see
+         setFold()). */
+    if (rec && !still) {
       rec.stop = there ? side.at : -1;
       rec.shown = shown;
       anchor(false);
+      if (folded) hideFolds();
       goPlace(rec);
+      if (folded) setFold(true, true);
       anchor(true);
     }
     if (fitBox) fitBox();
@@ -6151,6 +6750,7 @@
     addNotes();
     markToc();
     setMode(mode, false);
+    layFolds();
     if (!first) return;
     /* A page opens on its first change (see begin()). Not in a frame, where
        the page around it decides where the reader is. Not when the reader
