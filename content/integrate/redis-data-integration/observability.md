@@ -124,17 +124,15 @@ For Helm installations, the metrics are available via autodiscovery in the K8s c
 
 2. Update your values.yaml file to enable metrics for the operator, collector and stream processor components.
 
-    - For the collector, update the `collector` section, under the `dataPlane` section:
+    - For the Debezium collector, enable `operator.dataPlane.collector.serviceMonitor`:
         ```yaml
-        dataPlane:
-          collector:
-            # Enable service monitor
-            serviceMonitor:
-              enabled: true
-
-              # Make sure to label the ServiceMonitor so that Prometheus can discover it
-              labels:
-                release: prometheus
+        operator:
+          dataPlane:
+            collector:
+              serviceMonitor:
+                enabled: true
+                labels:
+                  release: prometheus
         ```
 
     - For the RIOT-X Snowflake collector, which RDI uses for Snowflake sources, enable the `ServiceMonitor` resource under `operator.dataPlane.riotxCollector.riotx`:
@@ -149,16 +147,15 @@ For Helm installations, the metrics are available via autodiscovery in the K8s c
                     release: prometheus
         ```
 
-    - For the stream processor, update the `rdiMetricsExporter` section:
+    - For the classic stream processor, enable `operator.dataPlane.metricsExporter.serviceMonitor`:
         ```yaml
-        rdiMetricsExporter:
-          # Enable service monitor
-          serviceMonitor:
-            enabled: true
-
-            # Make sure to label the ServiceMonitor so that Prometheus can discover it
-            labels:
-              release: prometheus
+        operator:
+          dataPlane:
+            metricsExporter:
+              serviceMonitor:
+                enabled: true
+                labels:
+                  release: prometheus
         ```
 
     - For the operator, update the `operator` section:
