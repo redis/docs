@@ -32,7 +32,7 @@ compatibility:
     pro: supported
     essentials: supported
   notes:
-  - Limited support on [Flex databases](/content/operate/rs/flex/_index.md).
+  - Limited support on [Flex databases](/content/operate/rs/flex/search.md#differences-from-redis-on-ram).
 complexity: O(1) or O(N) if documents are deleted, where N is the number of keys in
   the keyspace
 description: Deletes the index

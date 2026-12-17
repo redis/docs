@@ -209,7 +209,7 @@ compatibility:
     pro: supported
     essentials: supported
   notes:
-  - Limited support on [Flex databases](/content/operate/rs/flex/_index.md).
+  - Limited support on [Flex databases](/content/operate/rs/flex/search.md#differences-from-redis-on-ram).
 complexity: O(K) at creation where K is the number of fields, O(N) if scanning the
   keyspace is triggered, where N is the number of keys in the keyspace
 description: Creates an index with the given spec

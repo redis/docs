@@ -263,10 +263,12 @@ command_flags:
 compatibility:
   software:
     general: supported
-    flex: supported
+    flex: limited
   cloud:
     pro: supported
     essentials: supported
+  notes:
+  - Limited support on [Flex databases](/content/operate/rs/flex/search.md#differences-from-redis-on-ram).
 complexity: O(N)
 description: Searches the index with a textual query, returning either documents or
   just ids

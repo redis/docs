@@ -475,7 +475,7 @@ compatibility:
     pro: supported
     essentials: supported
   notes:
-  - Limited support on [Flex databases](/content/operate/rs/flex/_index.md).
+  - Limited support on [Flex databases](/content/operate/rs/flex/search.md#differences-from-redis-on-ram).
 complexity: O(1)
 description: Run a search query on an index and perform aggregate transformations
   on the results
