@@ -118,7 +118,7 @@ site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
     and then run the `helm upgrade` command:
     
     ```bash
-    helm upgrade --install rdi rdi-<tag>.tar.gz -f rdi-values.yaml -n rdi
+    helm upgrade --install rdi rdi-<tag>.tgz -f rdi-values.yaml -n rdi
     ```
 
 1.  Do the upgrade steps for a Kubernetes installation whose **When** is after the upgrade.
