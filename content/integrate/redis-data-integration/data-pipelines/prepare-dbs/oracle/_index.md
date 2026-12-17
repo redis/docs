@@ -897,11 +897,11 @@ DECLARE
   schemas DBMS_UTILITY.UNCL_ARRAY;
 BEGIN
   tables(1)  := NULL;
-  schemas(1) := 'C##DBZUSER';
+  schemas(1) := 'CHINOOK';
   
   DBMS_XSTREAM_ADM.CREATE_OUTBOUND(
     server_name           => 'dbzxout',
-    source_container_name => 'XEPDB1',
+    source_container_name => 'ORCLPDB1',
     table_names           => tables,
     schema_names          => schemas
   );
@@ -933,8 +933,8 @@ PROMPT =====================================================
 PROMPT XStream Outbound Server Created Successfully!
 PROMPT =====================================================
 PROMPT Server name: dbzxout
-PROMPT Schema: C##DBZUSER
-PROMPT PDB: XEPDB1
+PROMPT Schema: CHINOOK
+PROMPT PDB: ORCLPDB1
 PROMPT =====================================================
 ```
 
