@@ -1513,4 +1513,4 @@ With an XStream outbound server:
 - Debezium/RDI uses Oracle’s supported XStream API.
 - Transactions are preserved and grouped correctly.
 - Offsets/positions allow clean resume after restarts.
-- Multiple consumers can be attached to the same outbound server if needed.
+- Attach one client session at a time to an outbound server. Use a separate outbound server for each independent consumer.
