@@ -24,14 +24,16 @@
 }
 
 /* ------------------------------------------------------------- the modes --
-   html[data-sdiff-mode] is "changes", "before" or "after".
+   html[data-sdiff-mode] is "changes", "before" or "after". In a frame of
+   "Side by side" it is "side": only what that side of the comparison has,
+   with its marks (see "side by side").
 
    Until the script sets a mode, and in "After", nothing of the old page
    shows. In "Before", nothing the branch added shows. */
 
 html:not([data-sdiff-mode="changes"]):not([data-sdiff-mode="before"]) .sdiff-ghost,
 html:not([data-sdiff-mode="changes"]):not([data-sdiff-mode="before"]) .sdiff-del,
-html:not([data-sdiff-mode="changes"]) .sdiff-note {
+html:not([data-sdiff-mode="changes"]):not([data-sdiff-mode="side"]) .sdiff-note {
   display: none !important;
 }
 
@@ -56,7 +58,7 @@ html[data-sdiff-mode="before"] .sdiff-added {
 
 /* !important: an inline code element that was added carries the mark itself,
    and the site's own background for code would otherwise win. */
-html[data-sdiff-mode="changes"] .sdiff-ins {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) .sdiff-ins {
   background-color: rgba(var(--sdiff-add), .26) !important;
   border-radius: 2px;
   -webkit-box-decoration-break: clone;
@@ -90,20 +92,20 @@ html[data-sdiff-mode="changes"] :is(.sdiff-del, .sdiff-ghost-inline) :not(.sdiff
 }
 
 /* Same words, different link target or formatting. */
-html[data-sdiff-mode="changes"] .sdiff-fmt {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) .sdiff-fmt {
   background-color: rgba(var(--sdiff-chg), .2);
   border-bottom: 2px dotted rgb(var(--sdiff-chg));
   cursor: help;
 }
 
 /* Images and other media: a frame instead of a tint. */
-html[data-sdiff-mode="changes"] :is(img, svg, picture, video, audio, iframe, canvas, object, embed, select, input, textarea, button).sdiff-ins {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) :is(img, svg, picture, video, audio, iframe, canvas, object, embed, select, input, textarea, button).sdiff-ins {
   background-color: transparent;
   outline: 3px solid rgb(var(--sdiff-add));
   outline-offset: 2px;
 }
 
-html[data-sdiff-mode="changes"] ins.sdiff-ins :is(img, svg, picture, video, iframe, canvas, object, embed) {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) ins.sdiff-ins :is(img, svg, picture, video, iframe, canvas, object, embed) {
   outline: 3px solid rgb(var(--sdiff-add));
   outline-offset: 2px;
 }
@@ -124,7 +126,7 @@ html[data-sdiff-mode="changes"] .sdiff-del:has(> .sdiff-atom) {
    The tint is an inset shadow, not a background, so a block keeps its own
    background (the grey of a note, the dark of a code block) underneath. */
 
-html[data-sdiff-mode="changes"] .sdiff-added {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) .sdiff-added {
   box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-add), .13), 0 0 0 4px rgba(var(--sdiff-add), .13);
   outline: 1px solid rgba(var(--sdiff-add), .7);
   outline-offset: 4px;
@@ -147,23 +149,23 @@ html[data-sdiff-mode="changes"] .sdiff-ghost.mermaid * {
 }
 
 /* A list item's number or bullet sits just outside its box. */
-html[data-sdiff-mode="changes"] li:is(.sdiff-added, .sdiff-ghost) {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) li:is(.sdiff-added, .sdiff-ghost) {
   outline-offset: 1px;
 }
 
 /* An old box right above the box that replaced it (a note, a banner): these
    have no margin of their own, so keep the two frames apart. */
-html[data-sdiff-mode="changes"] div.sdiff-ghost + div.sdiff-added {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) div.sdiff-ghost + div.sdiff-added {
   margin-top: 14px;
 }
 
 /* A table row paints nothing itself, so its cells carry the tint. */
-html[data-sdiff-mode="changes"] tr.sdiff-added,
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) tr.sdiff-added,
 html[data-sdiff-mode="changes"] tr.sdiff-ghost {
   box-shadow: none;
 }
 
-html[data-sdiff-mode="changes"] tr.sdiff-added > * {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) tr.sdiff-added > * {
   box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-add), .13);
 }
 
@@ -171,14 +173,14 @@ html[data-sdiff-mode="changes"] tr.sdiff-ghost > * {
   box-shadow: inset 0 0 0 9999px rgba(var(--sdiff-del), .11);
 }
 
-html[data-sdiff-mode="changes"] :is(td, th).sdiff-added,
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) :is(td, th).sdiff-added,
 html[data-sdiff-mode="changes"] :is(td, th).sdiff-ghost {
   outline-offset: -1px;
 }
 
 /* Changed, with no finer detail to show: a diagram's source, or a part of the
    page that a script has redrawn. */
-html[data-sdiff-mode="changes"] .sdiff-changed {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) .sdiff-changed {
   outline: 2px dashed rgb(var(--sdiff-chg));
   outline-offset: 4px;
   border-radius: 2px;
@@ -515,7 +517,7 @@ html:not([data-sdiff-mode="changes"]) .sdiff-key { opacity: .4; }
    measures: the width that 100% stands for changes when the scrollbar goes
    (see fit() in the script). */
 .sdiff-bar.sdiff-paged {
-  --sdiff-usual: 945px;
+  --sdiff-usual: 1034px;
   --sdiff-left: max(8px, calc((var(--sdiff-win, 100%) - var(--sdiff-right, 0px) - var(--sdiff-usual)) / 2));
   align-self: flex-start;
   margin-left: var(--sdiff-left);
@@ -1329,7 +1331,7 @@ html.ai-pane-docked .sdiff-bar-behind :is(.sdiff-key, .sdiff-cmts-slot) { displa
 html[data-sdiff-mode="before"] .sdiff-cmt-at { display: none; }
 /* The markers of a comment on an old drawing come after the drawing, and go
    with it in "After". */
-html[data-sdiff-mode="after"] .sdiff-ghost + .sdiff-cmt-at { display: none; }
+html:is([data-sdiff-mode="after"], [data-sdiff-mode="side"]) .sdiff-ghost + .sdiff-cmt-at { display: none; }
 html[data-sdiff-mode="before"] .sdiff-cmts-label { opacity: .4; }
 
 /* On dark pages the bar is light (see "on dark pages"). */
@@ -1381,7 +1383,7 @@ body.iris-dark .sdiff-cmts-none .sdiff-cmts-icon { background: rgba(9, 26, 35, .
 }
 
 /* A dot in "On this page" next to each section that has a change. */
-html[data-sdiff-mode="changes"] #TableOfContents a.sdiff-toc::after {
+html:is([data-sdiff-mode="changes"], [data-sdiff-mode="side"]) #TableOfContents a.sdiff-toc::after {
   content: '';
   display: inline-block;
   width: 7px;
@@ -1414,3 +1416,131 @@ html[data-sdiff-mode="changes"] #TableOfContents a.sdiff-toc::after {
 @media print {
   .sdiff-ui { display: none !important; }
 }
+
+/* ----------------------------------------------------------- side by side --
+   "Side by side" covers the window with two frames, the live page and the
+   branch's page (see "side by side" in the script). The bar stays on top. */
+
+/* The page under the frames doesn't scroll: a wheel that has reached the end
+   of a frame would move it, and the bar with it. */
+html.sdiff-side-on,
+html.sdiff-side-on body {
+  overflow: hidden !important;
+}
+
+.sdiff-side {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* Over the page, its header and its footer (50); under the bar (54). */
+  z-index: 53;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3px;
+  background: var(--sdiff-ink);
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+.sdiff-side[hidden] { display: none; }
+html.ai-pane-docked .sdiff-side { right: var(--ai-pane-w, 0px); }
+
+.sdiff-side-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Which side it is, with the color of what that side marks. */
+.sdiff-side-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 14px;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sdiff-side-head::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgb(var(--sdiff-del));
+}
+
+.sdiff-side-new .sdiff-side-head::before { background: rgb(var(--sdiff-add)); }
+
+.sdiff-side-head strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.sdiff-side-box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* A frame is laid out as wide as a desktop window and drawn smaller (the
+   script sets its size and its scale). It shows once it is where the reader
+   was, and its place says so until then. */
+.sdiff-side-view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.sdiff-side-shown .sdiff-side-view { visibility: visible; }
+
+.sdiff-side:not(.sdiff-side-shown) .sdiff-side-box::before,
+.sdiff-side-note {
+  display: block;
+  margin: 0;
+  padding: 28px;
+  color: #5c707a;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.sdiff-side:not(.sdiff-side-shown) .sdiff-side-box::before { content: 'Loading this page\2026'; }
+
+/* The bar while the frames are up: its colors are in use, whatever the mode
+   of the page under them. */
+html.sdiff-side-on .sdiff-key,
+html.sdiff-side-on .sdiff-cmts-label {
+  opacity: 1;
+}
+
+/* On a bar with no modes the button stands on its own. */
+.sdiff-main > .sdiff-side-btn {
+  flex: none;
+  background: rgba(255, 255, 255, .12);
+}
+
+/* ---- in a frame of "Side by side" ---- */
+
+/* The bar is the one of the page around the frames. */
+html.sdiff-side-frame .sdiff-above-footer {
+  display: none !important;
+}
+
+/* In the live page the script works the other way round: what it marks as
+   added is what the branch removes, and has the color of that. */
+html.sdiff-mirror {
+  --sdiff-add: 229, 83, 75;
+}
+
