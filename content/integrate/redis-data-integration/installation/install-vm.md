@@ -321,6 +321,13 @@ Run these commands with `sudo` on the VM, as you ran the installer. To change th
 an existing HA pair, follow [Change the store of an HA pair](#change-the-store-of-an-ha-pair)
 instead.
 
+Before each store or credentials change, record the operator's current revision:
+
+```bash
+sudo k3s kubectl -n rdi get deployment rdi-operator \
+  -o custom-columns='REVISION:.metadata.annotations.deployment\.kubernetes\.io/revision'
+```
+
 To use GCS with a service account key file in JavaScript Object Notation (JSON) format:
 
 ```bash
@@ -362,11 +369,21 @@ sudo redis-di configure-rdi --lease-type redsync
 With `--lease-type`, RDI replaces all stored lease settings, so pass every setting that you
 use, including `--dynamodb-lease-key` and `--lease-credentials`.
 
-After you change the store, [verify the change](#verify-a-store-change).
+After you change the store or credentials, [verify the change](#verify-a-store-change).
 
 ### Verify a store change
 
-1. Wait for RDI to restart the operator with the new settings:
+1. Watch the operator's revision until it is greater than the value you recorded before
+   the change:
+
+   ```bash
+   sudo k3s kubectl -n rdi get deployment rdi-operator \
+     -o custom-columns='REVISION:.metadata.annotations.deployment\.kubernetes\.io/revision' --watch
+   ```
+
+   Press Ctrl+C after the revision increases.
+
+1. Wait for RDI to finish restarting the operator:
 
    ```bash
    sudo k3s kubectl -n rdi rollout status deployment/rdi-operator --timeout=5m
