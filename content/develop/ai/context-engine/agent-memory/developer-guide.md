@@ -145,7 +145,7 @@ The ingestion-hook `503` retry error and `422` stopped error also have distinct 
 
 ## Create long-term memories
 
-Create memories directly when your application already has information to store, such as a preference submitted through a form. Set the owner and a stable record ID. Bulk creation rejects an existing ID; use `PUT` to replace the record. Access checks and protection for document-managed records still apply. Check the bulk response for per-record errors. Direct creation applies enabled built-in and custom detectors. It does not run extraction prompts or semantic exclusions.
+Create memories directly when your application already has information to store, such as a preference submitted through a form. Set the owner and a stable record ID. Bulk creation rejects an existing ID; use `PUT` to replace the record. Access checks and protection for document-managed records still apply. Check the bulk response for per-record errors. Direct creation applies the store's [direct-write exclusions](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#direct-write-exclusions).
 
 {{< clients-example set="iris_agent_memory_developer_guide" step="agent-memory-remember" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
@@ -175,7 +175,7 @@ See [Namespaces]({{< relref "/develop/ai/context-engine/agent-memory/namespaces"
 
 ## Exclude sensitive data {#exclude-sensitive-data-from-automatic-extraction}
 
-Sensitive-data exclusions keep specified information out of long-term memory. Built-in and custom detectors apply during automatic extraction and direct writes. Semantic exclusions apply only during automatic extraction. A store's exclusions policy combines three mechanisms that you enable independently:
+Sensitive-data exclusions control what reaches long-term memory. Built-in and custom detectors apply during automatic extraction and direct writes. A store's semantic prompt guides extraction. When [direct-write semantic screening](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#semantic-screening-on-direct-writes) is active, a classification model also applies that prompt before saving new or updated content. The policy combines three settings you enable independently:
 
 * **Built-in detectors:** Validated patterns for common identifiers, such as payment card numbers, email addresses, phone numbers, Internet Protocol (IP) addresses, and US Social Security numbers. Select the ones a store should apply.
 * **Custom detectors:** Regular expressions you write yourself, for identifiers specific to your domain such as tenant IDs or internal reference numbers.

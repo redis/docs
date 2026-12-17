@@ -66,6 +66,12 @@ For ownership enforcement, use `memory.memory.ownership.enabled` in Helm values 
 
 For stores that inherit the deployment policy, `MEM_OWNERSHIP_ENABLED` overrides the deployment fallback. See [Server-side ownership enforcement](/content/operate/iris/agent-memory/self-managed/authentication.md#server-side-ownership-enforcement) for store and tenant precedence.
 
+### Detect Store Redis cluster mode
+
+When Store Redis connection pooling is enabled, `client_pool.database_mode` defaults to `auto`. Agent Memory uses `INFO cluster` when it opens a client for a store database. It uses a standalone client if the database refuses the command or omits the cluster status.
+
+To choose the mode explicitly, set `client_pool.database_mode` to `cluster` or `standalone` under `memory.memory` in the suite values. For bring-your-own configuration, use the setting at the root of the Data Plane configuration file. If Agent Memory cannot connect or authenticate to the database during the check, store requests return HTTP `424`. Check database reachability, credentials, and TLS settings before retrying.
+
 ### Verify Redis Enterprise TLS
 
 Starting with self-managed Redis Iris 1.0.1, you can add `tls_server_name` to a `rediss://` URL for Metadata Redis, Store Redis, or Job Redis. Use the database Service host in the URL and a name covered by its Transport Layer Security (TLS) certificate in the parameter:
@@ -76,6 +82,31 @@ rediss://<database-service-host>:<port>?tls_server_name=<certificate-name>
 
 Agent Memory connects to the Service host and verifies the certificate against `tls_server_name`. Configure the trusted certificate authority as described in [Prerequisites](/content/operate/iris/agent-memory/self-managed/prerequisites.md).
 
+### Present a Redis client certificate
+
+Requires self-managed Redis Iris 1.1 or later.
+
+If your Redis database requires mutual TLS (mTLS), create a Kubernetes TLS Secret in the release namespace with the client certificate in `tls.crt` and its private key in `tls.key`. Set the Secret name in your suite values.
+
+```yaml
+global:
+  tls:
+    caCertSecret: iris-trusted-ca
+memory:
+  redisClientTLS:
+    existingSecret: memory-redis-client
+```
+
+If the Redis server uses a private CA, include it in the `ca.crt` bundle in `global.tls.caCertSecret`. Keep the cluster CA in that bundle if you use [the in-cluster ServiceAccount issuer](/content/operate/iris/agent-memory/self-managed/deploy.md#prepare-worker-identity-for-your-platform). Remove any `memory.tls.caCertSecret` value that names a different Secret.
+
+The Data Plane, Control Plane, and workers present the client certificate on their `rediss://` connections. For certificate-only login, configure a Redis Software [database user for certificate-based authentication](/content/operate/rs/security/certificates/certificate-based-authentication.md#certificate-based-authentication-for-databases) and omit the username and password from the URL. For example, use `rediss://redis.example.com:12000`. Put certificate-only store URLs under `databases`. The Agent Memory `secrets` credential store requires a password.
+
+To use a different certificate for one connection, add its Secret to `memory.redisClientTLS.extraCertificates` with a `name` and `existingSecret`. Set `tls.cert_path` and `tls.key_path` in the connection's configuration to `/etc/redis-client-tls/<name>/tls.crt` and `/etc/redis-client-tls/<name>/tls.key`.
+
+For [BYO configuration](#bring-your-own-byo-configuration), also set `redis_client_tls.cert_path` to `/etc/redis-client-tls/tls.crt` and `redis_client_tls.key_path` to `/etc/redis-client-tls/tls.key` in both configuration files. Leave the optional queue dashboard off when Job Redis requires a client certificate.
+
+To renew a client certificate, update the Secret. After Kubernetes updates the mounted files, Agent Memory picks up the pair for new TLS handshakes without a restart. Existing connections continue until they close.
+
 ### Configure additional inference providers
 
 Requires self-managed Redis Iris 1.1 or later.
@@ -84,7 +115,7 @@ Requires self-managed Redis Iris 1.1 or later.
 | --- | --- | --- |
 | Cohere | Embeddings and language model generation | Use `cohere` for the embedding protocol and the Cohere OpenAI-compatible endpoint. Set the embedding dimension to match your model in the Data Plane and Control Plane. |
 | Anthropic | Language model generation | Use `anthropic` with the Anthropic OpenAI-compatible endpoint. Configure a separate provider for embeddings. |
-| Vertex AI | Embeddings | Use `vertex-ai` with a Google Cloud service account and the model's prediction endpoint. |
+| Vertex AI | Embeddings and language model generation | Use `vertex-ai` for embeddings and the Vertex AI OpenAI-compatible endpoint for Gemini generation. Both use Google Cloud service account credentials. |
 
 For example, merge this fragment under `memory.memory` to use Cohere embeddings and an Anthropic model for built-in session extraction. Store the real keys in the overlay Secret:
 
@@ -106,6 +137,7 @@ inference_providers:
     endpoint:
       base_url: https://api.anthropic.com/v1/
       auth_format: bearer
+      generation_api: chat_completions
 promote_session_memory:
   strategies:
     instruct:
@@ -142,6 +174,33 @@ embedders_connection_details:
 Supply the Google Cloud service account key in the overlay Secret as `embedders_connection_details.vertex-ai.credentials.gcp.service_account_json`. Give the service account permission to call the prediction endpoint. Set the Control Plane's `embedding.dimensions` to match the Data Plane. Use a separate model for generation.
 
 With `embeddings_input_field: content`, Vertex AI rejects text over the model's input limit. Shorten or split it before retrying. The `text` mode uses the behavior of your custom endpoint.
+
+#### Configure Vertex AI Gemini generation
+
+Merge this example under `memory.memory` in the suite values to use Gemini for built-in session extraction. Replace `<project-id>` with your Google Cloud project ID and `<gemini-model>` with a [Gemini model available at the global endpoint](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations).
+
+```yaml
+inference_providers:
+  vertex-gemini:
+    protocol: openai
+    endpoint:
+      base_url: https://aiplatform.googleapis.com/v1/projects/<project-id>/locations/global/endpoints/openapi
+      base_url_as_is: true
+      generation_api: chat_completions
+promote_session_memory:
+  strategies:
+    instruct:
+      llm:
+        provider: vertex-gemini
+        credentials:
+          type: gcp-service-account
+        models:
+          default_chat_model: google/<gemini-model>
+```
+
+Use the `google/` model prefix and keep `base_url_as_is: true` so Agent Memory uses the endpoint path as written. Put the service account key JSON in the overlay Secret under `promote_session_memory.strategies.instruct.llm.credentials.gcp.service_account_json`. Give that service account permission to call the endpoint.
+
+To use the same endpoint for another generation role, select `vertex-gemini` in that role's `llm` block and supply its credentials in the overlay. Test the model with each role you configure. Namespace routing needs a model that can respond within its three-second deadline.
 
 ## Bring-your-own (BYO) configuration
 
@@ -393,7 +452,13 @@ Roll out both the server and worker. Confirm store health, then [create an extra
 
 Requires self-managed Redis Iris 1.1 or later.
 
-Keep the console's `memory-dp` route enabled and point it at the Agent Memory Data Plane service. Sign in with the operator credential configured for the console. In admin token mode, use the Agent Memory Control Plane admin token configured for the same release. Connect to the store to use Memory Inspector, Playground, the API explorer, and document extraction.
+Keep the console's `memory-dp` route enabled and point it at the Agent Memory Data Plane service. Sign in with the operator credential configured for the console. In admin token mode, use the Agent Memory Control Plane admin token configured for the same release.
+
+Open **Agent Memory** in the Iris console and select a store. The store page includes these tabs when the Data Plane route is enabled.
+
+- In **Memory Inspector**, select **Sessions** or **Long-term memories**. Enter any filters, select **Browse**, and select a result to inspect it.
+- In **API explorer**, choose an API operation, fill in its request fields, and send the request against the selected store.
+- In **MemoryETL**, open **Document Extractors** and select **New extractor**. The extractor needs an existing custom memory type. After you save the extractor, open **Documents**, select **Upload document**, and select the extractor and file. Open the job to check its status and inspect its output. See [MemoryETL tab](/content/operate/iris/agent-memory/view-service.md#memoryetl-tab) for the shared form fields.
 
 If the console reports `Document ingestion is not enabled`, enable document ingestion on the server and worker using the settings in this section. Then verify that the store has an enabled extractor and that the worker can reach the configured model provider.
 
@@ -404,6 +469,20 @@ Requires self-managed Redis Iris 1.1 or later.
 When built-in extraction is off, enable `background_jobs.redis.coalesce_session_summaries` to combine queued automatic summarization requests for the same session. Updates during a run can queue one follow-up. The setting defaults to `false`.
 
 Set it under `memory.memory` in the suite values or at the root of the Data Plane configuration. Upgrade the workers before enabling it on the servers that submit jobs. Before rolling back the workers, turn it off on those servers and wait for queued summarization jobs to finish.
+
+If you supply separate Data Plane and worker configuration, enable `session_summarisation.enabled` and keep `default_summarisation_config` aligned on both. Workers use those settings to queue follow-up summarization as new events arrive.
+
+## Enable custom memory schema updates
+
+After upgrading the Control Plane, Data Plane, and workers to versions that support schema updates, set `memory.controlplane.configData.memory_type_schema_updates` to `true`. With a bring-your-own Control Plane configuration, set `memory_type_schema_updates` at its root. This also enables required fields for custom session extraction. After enabling the setting, use compatible versions for all three components so Control Plane edits preserve saved field settings.
+
+See [Change a custom memory type's fields](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#change-a-custom-memory-types-fields) for the capability check and update procedure.
+
+## Enable semantic screening on direct writes
+
+Set `direct_write_exclusions.enabled` to `true` under `memory.memory` in the suite values or at the root of the Data Plane configuration file. The setting defaults to `false`. Configure a classification model for each store that uses its own model and has an active semantic exclusion prompt. A store that uses deployment-managed models uses the deployment's classification model.
+
+If Agent Memory can't get a verdict, it stops the affected write. See [Semantic screening on direct writes](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#semantic-screening-on-direct-writes) for retry behavior.
 
 ## Configure searchable session recaps
 
