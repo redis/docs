@@ -155,7 +155,7 @@ supported stores meet these requirements:
 | :-- | :-- | :-- | :-- |
 | All sites of a DR setup use one record. | The object that `gcsLease.objectName` names. | The item that `dynamoDBLease.keyName` names. | The item that `cosmosLease.itemID` names. |
 | Each write is conditional. It succeeds only if the lease is free, expired, or held by the writing instance, so two sites can't both acquire it. | Conditional object creation and metadata updates. | Conditional `PutItem` and `DeleteItem` requests. | Conditional item creation, replacement, and deletion using the item entity tag (ETag). |
-| The store checks each condition against the latest write from any site, not a local copy. | Cloud Storage is strongly consistent. It writes object metadata, which holds the lease, synchronously across the bucket's regions. | Only a global table with multi-Region strong consistency (MRSC) does this. In the default eventual consistency mode, each Region checks its own copy. | Use an account with Strong consistency. |
+| The store checks each condition against the latest write from any site, not a local copy. | Cloud Storage is strongly consistent. It writes object metadata, which holds the lease, synchronously across the bucket's regions. | Only a global table with multi-Region strong consistency (MRSC) does this. In the default eventual consistency mode, each Region checks its own copy. | Only an account with Strong consistency does this. |
 | The lease survives the loss of any one site or region. | Use a dual-region or multi-region bucket. | Use an MRSC table, which spans three Amazon Web Services (AWS) Regions. A replica Region that can reach neither of the other two rejects writes, so its site stops leading. | Use several regions and enable per-partition automatic failover. Lease writes can pause during the failover. |
 
 The lease holds the leader's `instanceID` and an expiry time. If no site can reach the store, no
@@ -174,8 +174,8 @@ With more than two sites, sites can share a replica Region of the DynamoDB table
 > [!WARNING]
 > Set `operator.leaderElection.leaseType` explicitly to `gcs`, `dynamodb`, or `cosmos`, as
 > the provider guides show. If you omit it, RDI uses `redsync`, which can't be used with an
-> Active-Active RDI database. After installing, check leadership and the lease access logs
-> at every site as described in the provider guide.
+> Active-Active RDI database. After installing, check that the operator log at each site
+> contains `Creating GCS lease`, `Creating DynamoDB lease`, or `Creating Cosmos DB lease`.
 
 #### Protect the lease
 

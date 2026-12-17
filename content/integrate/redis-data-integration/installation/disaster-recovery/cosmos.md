@@ -18,11 +18,6 @@ weight: 30
 Use an Azure Cosmos DB for NoSQL account to coordinate leader election between Redis Data
 Integration (RDI) disaster recovery (DR) sites. A Cosmos DB lease requires
 [RDI 2.4.0 or later installed on Kubernetes with Helm](/content/integrate/redis-data-integration/installation/install-k8s.md).
-The Kubernetes nodes can run on Azure virtual machines (VMs).
-
-If you used the [RDI VM installer (`install.sh`)](/content/integrate/redis-data-integration/installation/install-vm.md#installation-steps),
-use the shared RDI database lease for local high availability (HA). For cross-region DR
-with VM installations, choose Google Cloud Storage or Amazon DynamoDB.
 
 All sites use the same Cosmos DB account, database, container, and lease item identifier (ID).
 Before you create the lease, [create the RDI database at both sites](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#prepare-both-sites).
@@ -37,8 +32,8 @@ Authenticate with `az login` and select the intended subscription with
 
 Use a dedicated lease account with Strong consistency, one write region, and at least one
 read region. Enable [per-partition automatic failover (PPAF)](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-configure-per-partition-automatic-failover)
-so that the lease can recover write availability after a regional outage. PPAF requires
-provisioned throughput and the Business Critical service tier. The example uses three Azure
+so that the lease can recover write availability after a regional outage. Azure bills an
+account with PPAF in the Business Critical service tier. The example uses three Azure
 public cloud regions. Choose regions that meet Azure's PPAF requirements and that your RDI
 sites can reach.
 
@@ -91,18 +86,17 @@ sites can reach.
      --account-name "$RDI_LEASE_ACCOUNT" --name rdi
    ```
 
-1. Create the container with a single `/id` partition key and no automatic item expiry:
+1. Create the container with a single `/id` partition key:
 
    ```bash
    az cosmosdb sql container create \
      --resource-group "$RDI_LEASE_RESOURCE_GROUP" \
      --account-name "$RDI_LEASE_ACCOUNT" \
      --database-name rdi --name leases \
-     --partition-key-path /id --throughput 400 --ttl -1
+     --partition-key-path /id --throughput 400
    ```
 
-   RDI creates the lease item. Do not create it yourself or add a time to live (TTL) that
-   deletes it. RDI manages lease expiry separately. See [Protect the lease](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#protect-the-lease).
+   RDI creates the lease item.
 
 1. Get the account endpoint for your values files:
 
@@ -112,12 +106,12 @@ sites can reach.
      --name "$RDI_LEASE_ACCOUNT" --query documentEndpoint --output tsv
    ```
 
-## Grant RDI access
+## Grant the operator access
 
 RDI needs to read account and container metadata, and create, read, replace, and delete
 lease items. The **Cosmos DB Built-in Data Contributor** data plane role provides these
-permissions. Grant it only on the dedicated lease account. This is separate from Azure
-role-based access control (RBAC): an Azure Contributor role does not grant item access.
+permissions. Grant it only on the dedicated lease account, even to an identity
+that has an Azure role-based access control (RBAC) role such as Contributor.
 See [Cosmos DB data plane roles](https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/reference-data-plane-security).
 
 Choose one identity option for each RDI installation. If the sites use different
@@ -125,8 +119,7 @@ identities, grant access to each identity.
 
 ### Use a service principal file
 
-1. Set a new credentials file path outside your repository, in an existing directory.
-   The file must not already exist:
+1. Set the path of the credentials file, outside your repository:
 
    ```bash
    RDI_LEASE_CREDENTIALS="<absolute-path>/rdi-lease-credentials.json"
@@ -136,19 +129,11 @@ identities, grant access to each identity.
 
    ```bash
    (umask 077
-    set -o noclobber
-    az ad sp create-for-rbac --name "<new-rdi-lease-application>" --output json \
+    az ad sp create-for-rbac --name "<rdi-lease-application>" --output json \
       > "$RDI_LEASE_CREDENTIALS")
    ```
 
-   The file must contain the `appId`, `password`, and `tenant` fields from this command's
-   JavaScript Object Notation (JSON) output. Keep it private. Do not commit it or put its
-   contents in a values file. The command refuses to overwrite an existing file.
-
-   Do not rerun `create-for-rbac` for an application already in use. To replace credentials,
-   use a distinct application name and a new file. Grant the new principal access and
-   update both RDI installations. Verify lease access at both sites before retiring the
-   old principal's credentials.
+   Keep the file private, and out of version control and values files.
 
 1. Find the service principal's object ID:
 
@@ -168,8 +153,7 @@ identities, grant access to each identity.
      --principal-id "$RDI_LEASE_PRINCIPAL_ID"
    ```
 
-   This command uses the service principal's object ID, not its application client ID.
-   Allow time for the assignment to propagate before starting RDI.
+   Pass the object ID of the service principal, not its application client ID.
 
 ### Use AKS workload identity
 
@@ -198,8 +182,15 @@ az cosmosdb sql role assignment create \
   --principal-id "$RDI_LEASE_PRINCIPAL_ID"
 ```
 
-Add the following to each site's Helm values. Use `clientId` from `az identity show` for the
-annotation. The role assignment uses `principalId`.
+Get the client ID of the managed identity for the service account annotation:
+
+```bash
+az identity show \
+  --resource-group "<managed-identity-resource-group>" \
+  --name "<managed-identity-name>" --query clientId --output tsv
+```
+
+Add the following to each site's Helm values:
 
 ```yaml
 operator:
@@ -210,8 +201,8 @@ operator:
     azure.workload.identity/use: "true"
 ```
 
-Do not set `operator.leaderElection.cosmosLease.credentials` when using workload identity.
-RDI uses the default Azure credential provider when no credentials file is supplied.
+Omit `operator.leaderElection.cosmosLease.credentials`, so that RDI uses the workload
+identity.
 
 ## Allow network access
 
@@ -220,7 +211,7 @@ port 443 to the Cosmos DB account endpoint, its regional endpoints, and
 `login.microsoftonline.com` for Microsoft Entra authentication. Allow both RDI sites
 through the account's network access rules.
 
-Keep `connectionMode: direct` for this DR setup. In addition to HTTPS, Direct mode needs
+RDI connects to Cosmos DB in Direct mode, which PPAF requires. Also allow
 outbound Transmission Control Protocol (TCP) ports 10000 to 20000 for public or service
 endpoints. See [Cosmos DB connection modes](https://learn.microsoft.com/en-us/azure/cosmos-db/sdk-connection-modes).
 
@@ -253,28 +244,35 @@ operator:
         - <cosmos-region-near-site-a>
         - <cosmos-region-near-site-b>
         - <third-cosmos-region>
-      connectionMode: direct
 ```
 
-In `rdi-values-site-b.yaml`, use the same account, database, container, and `itemID`.
-Set `instanceID: site-b` and put the Cosmos DB region closest to site B first in
-`preferredRegions`. Use Azure
-region display names, such as `North Europe`, rather than the identifiers used by the
-account creation command, such as `northeurope`.
+In `rdi-values-site-b.yaml`:
 
-`itemID` defaults to `rdi-lease`. To share the container between independent DR setups,
-give each setup its own `itemID`. Use the same ID at every site of one setup.
+```yaml
+operator:
+  leaderElection:
+    enabled: true
+    instanceID: site-b
+    leaseType: cosmos
+    cosmosLease:
+      endpoint: <cosmos-account-endpoint>
+      databaseName: rdi
+      containerName: leases
+      itemID: rdi-lease
+      preferredRegions:
+        - <cosmos-region-near-site-b>
+        - <cosmos-region-near-site-a>
+        - <third-cosmos-region>
+```
 
-## Install and verify RDI
+Use identical `endpoint`, `databaseName`, `containerName`, and `itemID` values at both sites,
+distinct `instanceID` values, and the region closest to each site first in `preferredRegions`.
+Use Azure region display names, such as `North Europe`, rather than the identifiers used by
+the account creation command, such as `northeurope`. `itemID` defaults to `rdi-lease`. To use
+one container for several DR setups, see
+[Share a lease store between DR setups](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#share-a-lease-store-between-dr-setups).
 
-> [!WARNING]
-> Both sites can lead if they use different leases during a change. For an
-> existing DR setup, use a maintenance window and record each site's `standby_mode` setting.
-> Run `redis-di set-setting standby_mode true` on the follower first, then on the leader.
-> Use `redis-di get-setting standby_mode` to confirm that both settings are `true` and
-> check that the pipeline components have stopped. Keep both sites in standby until you
-> verify that they use the same new lease. Restore the recorded standby settings and
-> [verify the new leader and its pipelines](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#verify-a-takeover).
+## Install RDI
 
 1. For a new DR setup, install RDI at both sites using the
    [downloaded RDI Helm chart](/content/integrate/redis-data-integration/installation/install-k8s.md#install-the-rdi-helm-chart).
@@ -296,24 +294,10 @@ give each setup its own `itemID`. Use the same ID at every site of one setup.
    --set-file operator.leaderElection.cosmosLease.credentials="<credentials-file>"
    ```
 
-   The chart adds a `cosmos-lease-sidecar` container to each operator pod. You do not install
-   it separately.
+   RDI adds a `cosmos-lease-sidecar` container to each operator pod.
 
 1. Continue with [Deploy pipelines and secrets](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#deploy-pipelines-and-secrets)
    to configure CLI contexts and check leadership. Confirm one leader and one follower.
-
-1. Check both the operator and Cosmos DB container logs at each site:
-
-   ```bash
-   kubectl --context "<site-kube-context>" --namespace rdi      logs deployment/rdi-operator -c manager
-   kubectl --context "<site-kube-context>" --namespace rdi      logs deployment/rdi-operator -c cosmos-lease-sidecar
-   ```
-
-   A running operator pod does not prove that the lease is accessible. An unreachable
-   account or invalid permissions can leave RDI as a follower. A missing database or
-   container, a partition key other than `/id`, or a multi-region account without Strong
-   consistency causes the sidecar to exit. The operator stays a follower until you correct
-   the configuration.
 
 Follow [Test a takeover](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md#test-a-takeover)
 to verify that RDI can move leadership between sites.
@@ -323,4 +307,4 @@ on the lease container. Verify that lease writes resume in a surviving region, a
 one site leads at any time, and a new source change reaches the target after leadership
 recovers. Both sites can briefly report `follower` while Cosmos DB redirects writes.
 Stop the simulation, then check leadership and data delivery again after Cosmos DB
-fails back. Do not delete the lease item to force a takeover.
+fails back.
