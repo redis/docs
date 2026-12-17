@@ -71,7 +71,7 @@
         "type": "object"
       },
       "AuthenticationMethodInput": {
-        "description": "One member per method kind, each with exactly its own fields. A later kind, such\nas basic or oauth2ClientCredentials, is a new member, which is additive. A method\nsent back as read may keep its kind (BEARER, HEADER), which must be the kind of the\nmethod's one member and is then ignored; any other kind is a 400 on\nmcp.authentication.methods[i].kind.",
+        "description": "One member per method kind, each with exactly its own fields. A later kind, such\nas basic or oauth2ClientCredentials, is a new member, which is additive. A method\nsent back as read may keep its kind (BEARER, HEADER), which must be the kind of the\nmethod's one member and is then ignored; any other kind is a 400 on that method's\nkind, such as\nmcp.authentication.methods[i].kind.",
         "oneOf": [
           {
             "properties": {
@@ -230,7 +230,7 @@
         "type": "object"
       },
       "BearerMethodInput": {
-        "description": "A secret is required on create and for a new method. Omitted on update keeps the current secret, unless the endpoint changes.",
+        "description": "A secret is required on create and for a new method. Omitted on update keeps the current secret, unless the endpoint, or for kind http the route's name or origin, changes.",
         "properties": {
           "value": {
             "description": "A secret value. Write-only: no output shape has a member that can carry it.",
@@ -532,6 +532,9 @@
             "description": "Defaults to true.",
             "type": "boolean"
           },
+          "http": {
+            "$ref": "#/components/schemas/HTTPInput"
+          },
           "kind": {
             "$ref": "#/components/schemas/UpstreamKind"
           },
@@ -583,6 +586,9 @@
             "minLength": 35,
             "pattern": "^gw_[0-9a-f]{32}$",
             "type": "string"
+          },
+          "http": {
+            "$ref": "#/components/schemas/HTTPOutput"
           },
           "initialCatalogFailure": {
             "$ref": "#/components/schemas/CatalogFailure"
@@ -640,65 +646,6 @@
         ],
         "type": "object"
       },
-      "Database": {
-        "properties": {
-          "accessCidrs": {
-            "description": "Database CIDR allow-list items",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "controlPlaneAccessible": {
-            "description": "Whether the database is accessible from the control plane based on IP restrictions",
-            "type": "boolean"
-          },
-          "databaseId": {
-            "description": "ID of the database",
-            "type": "string"
-          },
-          "databaseProvider": {
-            "description": "Cloud provider of the database",
-            "type": "string"
-          },
-          "databaseRegion": {
-            "description": "Cloud region of the database",
-            "type": "string"
-          },
-          "eligible": {
-            "description": "Whether the database is eligible for the service being onboarded",
-            "type": "boolean"
-          },
-          "name": {
-            "description": "Name of the database",
-            "type": "string"
-          },
-          "planType": {
-            "description": "Plan type of the database",
-            "type": "string"
-          },
-          "ready": {
-            "description": "Whether the database is active and ready to be used",
-            "type": "boolean"
-          },
-          "subscriptionId": {
-            "description": "Subscription ID of the database",
-            "type": "string"
-          },
-          "tlsEnabled": {
-            "description": "Whether Redis Cloud TLS is enabled on the database",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "controlPlaneAccessible",
-          "databaseId",
-          "eligible",
-          "name",
-          "ready"
-        ],
-        "type": "object"
-      },
       "DatabaseBinding": {
         "description": "Nonsecret database identity, returned by reads. Connection endpoints and credentials remain internal.",
         "properties": {
@@ -719,15 +666,8 @@
         ],
         "type": "object"
       },
-      "DatabasePurpose": {
-        "enum": [
-          "GATEWAY",
-          "CONTEXT_SURFACE"
-        ],
-        "type": "string"
-      },
       "DroppedToolPolicy": {
-        "description": "The members of a stored tool policy that an endpoint change or a data model swap deleted, and why.",
+        "description": "The members of a stored tool policy that an endpoint change, a data model swap, or a routes change deleted, and why.",
         "properties": {
           "notCacheableReason": {
             "$ref": "#/components/schemas/NotCacheableReason"
@@ -1052,6 +992,9 @@
             "pattern": "^gw_[0-9a-f]{32}$",
             "type": "string"
           },
+          "http": {
+            "$ref": "#/components/schemas/HTTPOutput"
+          },
           "kind": {
             "$ref": "#/components/schemas/UpstreamKind"
           },
@@ -1105,6 +1048,153 @@
         ],
         "type": "object"
       },
+      "HTTPInput": {
+        "description": "The settings of an http Upstream on create.",
+        "properties": {
+          "routes": {
+            "description": "Each enabled route publishes its own tool, \u003cnamespace\u003e__\u003cname\u003e_request. Routes may share an origin, but no two routes may match one origin and method, compared after canonicalization; otherwise 400 on the later route's match.methods.",
+            "items": {
+              "$ref": "#/components/schemas/HTTPRouteInput"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "type": "object"
+      },
+      "HTTPMatch": {
+        "properties": {
+          "methods": {
+            "description": "The methods agents may send through the route's tool, each once. Returned in the order GET, HEAD, POST, PUT, PATCH, DELETE.",
+            "items": {
+              "$ref": "#/components/schemas/HTTPMethod"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "origin": {
+            "description": "An http or https origin of scheme, host, and optional port, with at most a trailing /. A path, query, fragment, user information, wildcard, trailing-dot host, IPv6 zone, or non-ASCII host is refused with 400. Stored and returned canonical: lowercase, without the scheme's default port. Credentials require https.",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "methods",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "HTTPMethod": {
+        "enum": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "type": "string"
+      },
+      "HTTPOutput": {
+        "description": "The settings of an http Upstream.",
+        "properties": {
+          "routes": {
+            "description": "In the order sent.",
+            "items": {
+              "$ref": "#/components/schemas/HTTPRouteOutput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "type": "object"
+      },
+      "HTTPRouteInput": {
+        "properties": {
+          "authentication": {
+            "$ref": "#/components/schemas/AuthenticationInput"
+          },
+          "description": {
+            "description": "Shown to agents in the route's tool description. No control characters.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "On create, defaults to true. On update, an omitted value keeps the stored value of the route with the same name, and defaults to true for a new name. A disabled route publishes no tool, and still claims its origin and methods.",
+            "type": "boolean"
+          },
+          "match": {
+            "$ref": "#/components/schemas/HTTPMatch"
+          },
+          "name": {
+            "description": "Names the route's tool, \u003cname\u003e_request, and its credential sources. Distinct within the Upstream. An update matches a stored route by it.",
+            "maxLength": 22,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HTTPRouteOutput": {
+        "properties": {
+          "authentication": {
+            "$ref": "#/components/schemas/AuthenticationOutput"
+          },
+          "description": {
+            "description": "Absent when the route has none.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "match": {
+            "$ref": "#/components/schemas/HTTPMatch"
+          },
+          "name": {
+            "description": "At most 22 characters, so that \u003cnamespace\u003e__\u003cname\u003e_request fits the 64-character tool name limit.",
+            "maxLength": 22,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authentication",
+          "enabled",
+          "match",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HTTPUpdate": {
+        "description": "Changes the settings of an http Upstream. Sending no member is refused with\n400.",
+        "properties": {
+          "routes": {
+            "description": "Replaces the whole list, and a route left out is removed. A route that has credentials keeps them only while its name and match.origin stay the same. A route whose origin changed while it had credentials, or a new name on an origin that a route with credentials left, because the update drops that route's name or moves the name to another origin, must send authentication; otherwise 400. A renamed or disabled route's tool leaves the catalog, so its tool policies are deleted.",
+            "items": {
+              "$ref": "#/components/schemas/HTTPRouteInput"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "HeaderAuthenticationMethodOutput": {
         "properties": {
           "header": {
@@ -1124,7 +1214,7 @@
             "type": "string"
           },
           "value": {
-            "description": "Required on create and for a new method. Omitted on update keeps the current secret, unless the endpoint changes.",
+            "description": "Required on create and for a new method. Omitted on update keeps the current secret, unless the endpoint, or for kind http the route's name or origin, changes.",
             "format": "password",
             "minLength": 1,
             "type": "string"
@@ -1145,20 +1235,6 @@
         },
         "required": [
           "name"
-        ],
-        "type": "object"
-      },
-      "ListDatabasesResponseContent": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Database"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
         ],
         "type": "object"
       },
@@ -1306,7 +1382,8 @@
         "enum": [
           "DESTRUCTIVE",
           "NOT_READ_ONLY",
-          "INVALID_ANNOTATION"
+          "INVALID_ANNOTATION",
+          "UNSUPPORTED_KIND"
         ],
         "type": "string"
       },
@@ -1482,7 +1559,7 @@
         "type": "object"
       },
       "PreconditionFailedErrorType": {
-        "description": "Problem type URI for a write whose expected revision is no longer current. A write guarded by an If-Match header on an HTTP entity tag uses a different type; see the Identity Service API.",
+        "description": "Problem type URI for a write whose expected revision is no longer current. The Identity Service product grants API uses a different type for its If-Match header; see the Identity Service API.",
         "enum": [
           "/errors/revision-conflict"
         ],
@@ -1521,6 +1598,9 @@
             "minLength": 35,
             "pattern": "^gw_[0-9a-f]{32}$",
             "type": "string"
+          },
+          "http": {
+            "$ref": "#/components/schemas/HTTPOutput"
           },
           "kind": {
             "$ref": "#/components/schemas/UpstreamKind"
@@ -1978,6 +2058,9 @@
             "pattern": "^[0-9a-f]{32}$",
             "type": "string"
           },
+          "http": {
+            "$ref": "#/components/schemas/HTTPUpdate"
+          },
           "kind": {
             "$ref": "#/components/schemas/UpstreamKind"
           },
@@ -2013,7 +2096,7 @@
             "type": "string"
           },
           "droppedToolPolicies": {
-            "description": "The stored policies, or policy members, this update deleted, in tool name\norder. Only an mcp.endpoint change or a data model swap (contextSurface.dataModel) that does not send toolPolicies\ndeletes any: it keeps each stored policy the new endpoint's catalog allows\nand deletes the rest in the same commit as the new configuration. For a\ntool the cacheable rule vetoes, only cache is deleted and\ncompression stays stored. A policy is deleted whole only when the tool is\nnot in the catalog or nothing is left. Omitted when nothing was deleted.",
+            "description": "The stored policies, or policy members, this update deleted, in tool name\norder. Only an mcp.endpoint change, a data model swap (contextSurface.dataModel), or an http.routes\nchange that does not send toolPolicies deletes any: it keeps each stored policy the new catalog allows\nand deletes the rest in the same commit as the new configuration. For a\ntool the cacheable rule vetoes, only cache is deleted and\ncompression stays stored. A policy is deleted whole only when the tool is\nnot in the catalog or nothing is left. Omitted when nothing was deleted.",
             "items": {
               "$ref": "#/components/schemas/DroppedToolPolicy"
             },
@@ -2028,6 +2111,9 @@
             "minLength": 35,
             "pattern": "^gw_[0-9a-f]{32}$",
             "type": "string"
+          },
+          "http": {
+            "$ref": "#/components/schemas/HTTPOutput"
           },
           "kind": {
             "$ref": "#/components/schemas/UpstreamKind"
@@ -2086,7 +2172,8 @@
         "description": "Names the one settings object an Upstream carries. This enum may gain values: a\nnew kind adds its own optional object member, named after it, to the Upstream\nrequests and responses. A client must keep a kind it does not know rather than\nfail, and ignore that kind's object.",
         "enum": [
           "MCP",
-          "CONTEXT_SURFACE"
+          "CONTEXT_SURFACE",
+          "HTTP"
         ],
         "type": "string"
       },
@@ -2150,7 +2237,7 @@
             "description": "The annotations object as stored in the catalog. Present when the tool definition has one."
           },
           "cacheable": {
-            "description": "The result of the cacheable rule, which reads only readOnlyHint and\ndestructiveHint. An absent hint vetoes nothing; an annotation never turns\ncaching on, only a cache policy does.",
+            "description": "The result of the cacheable rule, which reads only readOnlyHint and\ndestructiveHint, and refuses every http tool. An absent hint vetoes\nnothing; an annotation never turns caching on, only a cache policy does.",
             "type": "boolean"
           },
           "description": {
@@ -2188,7 +2275,7 @@
     }
   },
   "info": {
-    "description": "Administration API for Context Gateway resources and their Upstreams.\n\nEvery write completes synchronously and returns the final state. Creating an\nUpstream, changing its mcp endpoint or authentication, and refreshing its catalog\nrun live discovery against the Upstream, bounded by the discovery timeout.\n\nAn Upstream carries the members every kind shares at the top level and its\nkind's own settings in one object named after the kind: mcp or contextSurface.\nA new kind adds an optional object member and an UpstreamKind value, so a\nclient that does not know the kind still reads every shared member and ignores\nthe object.\nThe tenant comes from the control-plane configuration, never from the request,\nand no response shows it.\n",
+    "description": "Administration API for Context Gateway resources and their Upstreams.\n\nEvery write completes synchronously and returns the final state. Creating an\nUpstream, changing its mcp endpoint or authentication, and refreshing its catalog\nrun live discovery against the Upstream, bounded by the discovery timeout.\n\nAn Upstream carries the members every kind shares at the top level and its\nkind's own settings in one object named after the kind: mcp, contextSurface, or\nhttp.\nA new kind adds an optional object member and an UpstreamKind value, so a\nclient that does not know the kind still reads every shared member and ignores\nthe object.\nThe tenant comes from the control-plane configuration, never from the request,\nand no response shows it.\n",
     "title": "ContextGatewayControlPlaneService",
     "version": "0.0.1"
   },
@@ -2290,106 +2377,6 @@
         "security": []
       }
     },
-    "/iris/v1/context-gateway/databases": {
-      "get": {
-        "description": "Redis Cloud only. Lists account databases for the requested resource using the operator's SM session.",
-        "operationId": "ListDatabases",
-        "parameters": [
-          {
-            "description": "What the databases are for: a Gateway database or a Surface database.",
-            "in": "query",
-            "name": "purpose",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/DatabasePurpose"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListDatabasesResponseContent"
-                }
-              }
-            },
-            "description": "ListDatabases 200 response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
-                }
-              }
-            },
-            "description": "BadRequestError 400 response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthenticationErrorResponseContent"
-                }
-              }
-            },
-            "description": "AuthenticationError 401 response"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
-                }
-              }
-            },
-            "description": "ForbiddenError 403 response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PayloadTooLargeErrorResponseContent"
-                }
-              }
-            },
-            "description": "PayloadTooLargeError 413 response"
-          },
-          "424": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailedDependencyErrorResponseContent"
-                }
-              }
-            },
-            "description": "FailedDependencyError 424 response"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnexpectedErrorResponseContent"
-                }
-              }
-            },
-            "description": "UnexpectedError 500 response"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
-                }
-              }
-            },
-            "description": "ServiceUnavailableError 503 response"
-          }
-        },
-        "x-deployment": "cloud"
-      }
-    },
     "/iris/v1/context-gateway/gateways": {
       "get": {
         "operationId": "ListGateways",
@@ -2401,6 +2388,17 @@
             "schema": {
               "description": "The project. Not supported yet; omit it.",
               "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep only the resources whose name contains this text, ignoring case. The text\nis literal: no wildcards.",
+            "in": "query",
+            "name": "filter_name__contains",
+            "schema": {
+              "description": "Keep only the resources whose name contains this text, ignoring case. The text\nis literal: no wildcards.",
+              "maxLength": 128,
               "minLength": 1,
               "type": "string"
             }
@@ -2428,6 +2426,25 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "Keep only the Gateways with these gatewayIds.",
+            "explode": true,
+            "in": "query",
+            "name": "filter_gatewayId__in",
+            "schema": {
+              "description": "Keep only the Gateways with these gatewayIds.",
+              "items": {
+                "description": "Server-generated Gateway identifier: gw_ followed by 32 lowercase hex characters. Opaque to clients.",
+                "maxLength": 35,
+                "minLength": 35,
+                "pattern": "^gw_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "style": "form"
           }
         ],
         "responses": {
@@ -2806,6 +2823,16 @@
               }
             },
             "description": "GetGateway 200 response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            },
+            "description": "BadRequestError 400 response"
           },
           "401": {
             "content": {
@@ -3550,6 +3577,16 @@
             },
             "description": "GetUpstream 200 response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            },
+            "description": "BadRequestError 400 response"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -3623,7 +3660,7 @@
         }
       },
       "patch": {
-        "description": "name and enabled are metadata-only and run no discovery. A change to\nmcp.endpoint or mcp.authentication discovers with the candidate configuration,\nand a contextSurface.dataModel swaps the data model of a context-surface\nUpstream and generates its catalog; either commits configuration and catalog\ntogether, or commits nothing. Only the stored kind's settings object may be\nsent.\n",
+        "description": "name and enabled are metadata-only and run no discovery. A change to\nmcp.endpoint or mcp.authentication discovers with the candidate configuration,\na contextSurface.dataModel swaps the data model of a context-surface Upstream\nand generates its catalog, and a changed http.routes generates the\ncatalog of an http Upstream; each commits configuration and catalog together,\nor commits nothing. Only the stored kind's settings object may be sent.\n",
         "operationId": "UpdateUpstream",
         "parameters": [
           {
@@ -3881,6 +3918,16 @@
               }
             },
             "description": "RefreshUpstreamCatalog 200 response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            },
+            "description": "BadRequestError 400 response"
           },
           "401": {
             "content": {

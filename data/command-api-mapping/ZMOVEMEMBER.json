@@ -306,6 +306,78 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SortedSetMoveMembers(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members to; it is created if it does not exist."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "SortedSetEntry[]?",
+          "description": "The entries moved, in the order of members, or null if nothing was moved."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SortedSetMoveMembersAsync(RedisKey sourceKey, RedisKey destinationKey, RedisValue[] members, When when = When.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move members to; it is created if it does not exist."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to move; a member that is not in the source is skipped, and a member given twice moves once."
+          },
+          {
+            "name": "when",
+            "type": "When",
+            "description": "The condition on the destination, evaluated per member: Always moves the member and overwrites any score it has in the destination; NotExists (NX) moves it only if the destination does not have it; Exists (XX) moves it only if the destination already has it. A member that fails the condition stays in the source."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<SortedSetEntry[]?>",
+          "description": "The entries moved, in the order of members, or null if nothing was moved."
+        }
+      }
     ]
   }
 }

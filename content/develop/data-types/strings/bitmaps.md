@@ -298,7 +298,7 @@ The `bitmap-default-roaring` configuration parameter is `no` by default. Set it
 to `yes` in your Redis configuration file, or enable it at runtime with
 [`CONFIG SET`](/content/commands/config-set.md):
 
-{{< clients-example set="bitmap_tutorial" step="roaring" description="Compressed storage: Enable native Roaring creation for sparse bitmaps when you don't need to access their raw bytes with string commands" difficulty="intermediate" buildsUpon="ping" runnable="false" try_it="false" >}}
+```redis
 > CONFIG SET bitmap-default-roaring yes
 OK
 > SETBIT events:2026-07 1000000 1
@@ -311,7 +311,7 @@ bitmap
 (integer) 1
 > GET events:2026-07
 (error) WRONGTYPE Operation against a key holding the wrong kind of value
-{{< /clients-example >}}
+```
 
 Changing the configuration does not immediately convert existing keys:
 
@@ -381,7 +381,7 @@ The key, start, and end are required. Ranges follow `BITCOUNT`: byte offsets by
 default, bit offsets with `BIT`, and negative indexes count from the end.
 Returned offsets are always bit offsets.
 
-{{< clients-example set="bitmap_tutorial" step="bitrangeintarray" lang_filter="Python, Go, PHP, Java-Sync" description="Offset retrieval: Use BITRANGEINTARRAY to list set-bit or clear-bit offsets in a range and to page through them with LIMIT when you need the positions of bits, not just a count" difficulty="intermediate" buildsUpon="ping" runnable="false" try_it="false" >}}
+{{< clients-example set="bitmap_tutorial" step="bitrangeintarray" lang_filter="Python, Node.js, ioredis, Go, PHP, Java-Sync, C#-Sync (SE.Redis)" description="Offset retrieval: Use BITRANGEINTARRAY to list set-bit or clear-bit offsets in a range and to page through them with LIMIT when you need the positions of bits, not just a count" difficulty="intermediate" buildsUpon="ping" runnable="false" try_it="false" >}}
 > CONFIG SET bitmap-default-roaring yes
 OK
 > SETBIT members 1 1
@@ -413,6 +413,9 @@ OK
 > BITRANGEINTARRAY members 1 -1 BYTE LIMIT 1
 1) (integer) 9
 {{< /clients-example >}}
+
+> [!NOTE]
+> The C# example uses `StringBitPositions` from `StackExchange.Redis` v3.5.0 and later, which `NRedisStack` v1.9.0 and later installs. This method is experimental (diagnostic `SER011`) and might change. Pass `false` for the `bit` argument to list clear bits, as `ZEROS` does.
 
 Both set-bit and clear-bit enumeration stay within the value's logical length.
 Missing keys, empty values, and empty ranges return empty arrays.

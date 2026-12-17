@@ -84,6 +84,48 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "KeyBlessFlags(RedisKey key, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key to query; the key must exist."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "BlessFlags",
+          "description": "The active flags; None for an unblessed key. A missing key is a server error."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "KeyBlessFlagsAsync(RedisKey key, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key to query; the key must exist."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<BlessFlags>",
+          "description": "The active flags; None for an unblessed key. A missing key is a server error."
+        }
+      }
     ]
   }
 }

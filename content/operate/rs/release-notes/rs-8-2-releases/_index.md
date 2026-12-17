@@ -73,6 +73,18 @@ Redis Software version 8.2.0 introduces the following breaking changes:
 
     - Existing functionality for listing, deleting, and loading modules is unchanged.
 
+### New package requirements
+
+Redis Software 8.2.0 adds these system packages to its installation requirements:
+
+| Operating system | New required packages |
+|------------------|-----------------------|
+| RHEL | `boost-serialization`, `curl`, `hostname`, `iptables`, `logrotate`, `sudo` |
+| Amazon Linux | `curl`, `iptables`, `logrotate`, `sudo` |
+| Ubuntu | `curl`, `hostname`, `logrotate`, `sudo` |
+
+If your hosts install packages only from a private repository mirror, add these packages to the mirror before you upgrade from an earlier version. To list every dependency for a release, see [Offline installation](/content/operate/rs/installing-upgrading/install/offline-installation.md#install-required-dependency-packages).
+
 ### Reserved ports
 
 Make sure the following ports are open before upgrading Redis Software.
@@ -141,6 +153,16 @@ V1 Prometheus metrics are deprecated but still available. To transition to the n
 
 As part of the transition to the metrics stream engine, some internal cluster manager alerts were deprecated in favor of external monitoring solutions. See the [alerts transition plan](/content/operate/rs/references/alerts/alerts-v1-to-v2.md) for guidance.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `state_machine_smart_client_handoffs_delay_ms` | Change | Minimum changed from 0 to 1. |
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Cluster](/content/operate/rs/references/rest-api/objects/cluster/_index.md) | `smtp_use_tls` | Removed | Use `smtp_tls_mode` instead. |
+| [8.2.0-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-0-25.md#rest-api-changes) | [Update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `maxclients` | Change | Can be set lower than the current value, down to the minimum the database configuration requires. Previously, a value lower than the current value returned an error. |
+| [8.2.6-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-6-25.md#rest-api-changes) | [Create database v2](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v2) | `node_uid` in `recovery_plan.original_bdb_shards` | Change | No longer required for each shard. |
+| [8.2.6-25](/content/operate/rs/release-notes/rs-8-2-releases/rs-8-2-6-25.md#rest-api-changes) | [Create database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#post-bdbs-v1), [update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `bigstore_ram_size` | Change | For Redis Flex databases, returns `406 Not Acceptable` with the error code `insufficient_resources` if the RAM per shard, counting replica shards, would be less than 50 MB. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.
@@ -187,6 +209,10 @@ The following table provides a snapshot of supported platforms as of this Redis 
 - RS219531: Upgrading a cluster from Redis Software version 7.2.x or 7.4.x to version 8.2.0 can fail. After the first node is upgraded, a node that still runs the earlier version can lose its replication link to the cluster configuration store. `rladmin` then reports `CCS ERROR: REPLICATION LINK DOWN`, and the upgrade of the next node fails with `Failed to sync with master ccs`.
 
     To upgrade a Redis Software 7.2.x or 7.4.x cluster, first upgrade it to Redis Software version 8.0.x, and then upgrade to version 8.2.0.
+
+- RS227568: A Redis Flex shard can fail to load its restart file during a hot restart, including a restart during an upgrade. The shard log shows `pre-loading RDB failed (restart.rdb): Invalid argument`, and the shard stays unavailable. If this happens during an upgrade, the upgrade can stall and retrying can also fail the paired shard. Databases without replication can be unavailable for an extended period while data reloads from the AOF. Applies only to databases using Redis Flex (Auto Tiering).
+
+    If a Flex shard stays down or an upgrade stalls, [contact Redis Support](https://redis.io/support/) before retrying. A fix is planned for an upcoming release. This note will be updated when it is available.
 
 ## Known limitations
 

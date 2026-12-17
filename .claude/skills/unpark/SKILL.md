@@ -63,6 +63,16 @@ read the **released** source at the merged tag, not the PR branch. Confirm wheth
 condition is genuinely met — **if it isn't, stop and report**; unparking early re-freezes bad
 info.
 
+Two traps when testing a "merge commit is an ancestor of the release tag" trigger:
+
+- **A release cut from a cherry-pick branch fails the ancestor test** (`compare` reports
+  `diverged`) even though it contains the code. redis-py's v8.2.0 did this. When the test says
+  not-contained, confirm by reading the file at the release tag before deciding the trigger is
+  unmet.
+- **Get "latest stable" from the repo's latest-release endpoint**
+  (`gh api repos/<o>/<r>/releases/latest`), not the first entry of the release list. The list
+  is not ordered by version, and the wrong tag makes a released client look unreleased.
+
 ### Step 3 — Walk the checklist
 
 Take each `- [ ]` item in the manifest and resolve it against the current source: **confirmed
@@ -95,7 +105,11 @@ rewritten history needs `--force-with-lease`). Stating intent rather than comman
 enumerating the exact git steps here drifted out of date every review round.
 
 1. **Reconciliation committed**, the branch **up to date with `main`**, link checks and `relref`
-   targets re-verified.
+   targets re-verified. If the PR was built on a branch that `main` already contains as a
+   squash (for example a release branch such as `feature-oss-8.12`), don't rebase: a rebase
+   replays commits `main` already has. Start a fresh branch from `origin/main`, cherry-pick only
+   the PR's own commit, reconcile on top, and push over the PR branch with
+   `--force-with-lease=<branch>:<old-sha>`.
 2. **`/reflect`** recorded on that commit — *predicted-vs-actual*: what the park snapshot got
    right, what the source changed (closes the loop; calibrates future preemptive docs).
 3. **Remote head == local** — everything above pushed. This is the invariant made true; nothing
@@ -105,6 +119,11 @@ enumerating the exact git steps here drifted out of date every review round.
    the `gh pr merge … --body-file` command.
 5. **Labels dropped last** — remove `parked` / `do not merge yet` and strip the manifest block
    only after `/finalize`. The merge guard holds until then.
+
+If the PR already carries an approval, compare its `commit_id`
+(`gh api repos/<o>/<r>/pulls/<n>/reviews`) with the new head. When the unpark changed the
+content, GitHub still shows the PR as approved, but the approval covers the old commit. Say so
+in the hand-off and recommend a fresh review rather than merging on it.
 
 Before handing off, **confirm the remote head matches local** (working tree clean, branch not
 ahead of `origin`). Then present: the delta report, the doc changes, the finalize output + the

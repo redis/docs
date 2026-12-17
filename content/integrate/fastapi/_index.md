@@ -134,20 +134,42 @@ the [SDK configuration guide](https://redis.github.io/fastapi-redis-sdk/latest/g
 [Redis Cloud integration](https://fastapicloud.com/docs/integrations/redis-integration/).
 When you connect a Redis Cloud database to your app, FastAPI Cloud sets the connection
 string as the `REDIS_URL` environment variable. The SDK reads that variable by default,
-so you don't need any other configuration:
+so you don't need any other configuration.
 
-1. In the FastAPI Cloud dashboard, open your app's **Storage** tab.
-1. Connect an existing Redis Cloud database, or create one.
-1. Redeploy the app if it doesn't pick up the new variable.
+First, connect your Redis Cloud account to your FastAPI Cloud team. You only do this once:
+
+1. In the FastAPI Cloud dashboard, open **Integrations** in your team sidebar and select
+   **Connect** on the Redis Cloud integration.
+1. Choose **Google** or **GitHub** as your identity provider, then authorize FastAPI Cloud
+   on Redis Cloud.
+
+Then connect a database to your app:
+
+1. In your app's details, open the **Integrations** tab and select **Connect Integration**.
+1. Select the Redis Cloud integration.
+1. Choose a subscription, or create a free database. You can create a free database only
+   if your Redis Cloud account has no Essentials subscription.
+1. Choose a database. FastAPI Cloud skips this step for Essentials subscriptions. The
+   database must be active.
+1. Review the selection and connect. Select **Connect and Redeploy** to redeploy the app
+   immediately.
+
+> [!NOTE]
+> FastAPI Cloud lets you change the variable name when you connect a database, for
+> example to `REDIS_CLOUD_URL`. The SDK reads `REDIS_URL` by default, so keep the default
+> name unless you configure the SDK differently.
 
 To tune other settings, set them as environment variables with the
-`fastapi cloud env` command. Use `--secret` for sensitive values:
+`fastapi cloud env` command:
 
 ```bash
 fastapi cloud env set REDIS_PREFIX myapp
 fastapi cloud env set REDIS_DEFAULT_TTL 600
-fastapi cloud env set --secret REDIS_PASSWORD <your-password>
 ```
+
+For the other ways to set variables, see
+[Environment variables](https://fastapicloud.com/docs/builds-and-deployments/environment-variables)
+in the FastAPI Cloud docs.
 
 ## Caching
 

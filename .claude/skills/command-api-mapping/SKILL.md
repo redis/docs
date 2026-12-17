@@ -124,6 +124,12 @@ file's trailing whitespace. Assert the before and after empty counts.
 - **Network:** fetching client source uses `raw.githubusercontent.com` / the GitHub API. The
   default command sandbox blocks these hosts — run fetches with the sandbox disabled (or use
   `/sandbox` to allow them).
+- **Run the merge script unsandboxed.** `build/merge-command-api-mapping.sh` calls `mktemp`
+  without the sandbox `$TMPDIR`, so sandboxed it fails and the merged file silently stays
+  stale. Check that `data/command-api-mapping.json` actually changed.
+- **Conflicts on rebase: regenerate, don't hand-merge.** Other PRs add client entries to the
+  same per-command files, so JSON conflicts are routine. Take main's version of the files
+  and re-run your generator for your client's entries (DOC-7344).
 - **Improve this skill as you go.** When you hit a new quirk or a stale source path, update the
   relevant reference file so the next run is cheaper.
 

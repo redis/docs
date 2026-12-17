@@ -103,3 +103,4 @@ web server for each of the following client libraries:
 * [Predis (PHP)](/content/develop/use-cases/session-store/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/session-store/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/session-store/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/session-store/ioredis/_index.md)

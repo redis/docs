@@ -37,10 +37,10 @@ Each file reference accepts a Kubernetes Secret or a Secrets Store Container Sto
 | A tool call returns `upstream_credentials_unavailable` | The Data Plane cannot read the Upstream's credential | Check the Data Plane's access to credential storage. |
 | A tool call returns `upstream_rejected_credentials` | The Upstream refused the stored credential | Rotate the Upstream credential. |
 | Cached results keep coming back after a secret rotation | The secret was rotated in place under the same reference | Refresh the Upstream's catalog. |
-| Handles stop being created | The handle memory share or the database-wide 90% guard is reached, the database refused a write, has another eviction policy than `noeviction`, or has no JSON support | Raise `maxmemory`, shorten the handle lifetime, set `noeviction`, or move handles to a dedicated database with JSON. |
+| Handles stop being created | The database refused a write at `maxmemory`, its eviction policy is not a `volatile-*` policy or `noeviction`, or it has no JSON support | Raise `maxmemory`, shorten the handle lifetime, set `volatile-ttl`, or move handles to a dedicated database with JSON. |
 | Large results suddenly come back as stubs | `compression.enabled` was turned on, which applies to every Gateway whose `compression` setting is `ENABLED` | Opt tools out with a `compression` policy of `capture: NEVER`, or set the Gateway's `compression` to `DISABLED`. |
-| Data Plane refuses to start with a default database error | `compression.enabled` is on and the default Gateway database does not use `noeviction` or has no JSON module, or a default names an entry that is not in `databases` | Set `maxmemory-policy noeviction` and load JSON, or fix `defaultDatabases`. See [Default databases](/content/operate/iris/context-gateway/self-managed/configuration.md#default-databases). |
-| Turning compression on returns `400` with an `errors[]` entry for `/compression` | The Gateway database does not use `noeviction` or has no JSON module | Fix the database, then repeat the update. A `503` means the database could not be reached. |
+| Data Plane refuses to start with a default database error | `compression.enabled` is on and the default Gateway database's eviction policy is not a `volatile-*` policy or `noeviction`, or it has no JSON module, or a default names an entry that is not in `databases` | Set `maxmemory-policy volatile-ttl` and load JSON, or fix `defaultDatabases`. See [Default databases](/content/operate/iris/context-gateway/self-managed/configuration.md#default-databases). |
+| Turning compression on returns `400` with an `errors[]` entry for `/compression` | The Gateway database's eviction policy is not a `volatile-*` policy or `noeviction`, or it has no JSON module | Fix the database, then repeat the update. A `503` means the database could not be reached. |
 | A new Gateway has `compression` set to `DISABLED` | The create omitted `compression`, and the default Gateway database cannot hold handles or could not be reached | Fix the database, then enable `compression` with an update. |
 | An update or delete returns `412` with `/errors/revision-conflict` | Another change landed after you read the resource | Read it again, then use the new `revision` as `expectedRevision`. |
 | A request returns `413` with `/errors/payload-too-large` | The request exceeds the service size limit | Reduce the request body before retrying. |
@@ -48,6 +48,7 @@ Each file reference accepts a Kubernetes Secret or a Secrets Store Container Sto
 | Removing a Gateway's `databaseId` returns `400` | The Gateway's `cache` or `compression` setting is still `ENABLED` | Send both as `DISABLED` in the same update. |
 | A `cache` tool policy returns `400` | The Gateway's `cache` setting is `DISABLED`, or the Gateway has no `databaseId` | Select a database and enable `cache` on the Gateway first. |
 | Agent calls fail authentication | The Data Plane cannot reach the Identity Service | Check the `iris-identity-service` Service on port `9200` and the network path. |
+| Semantic or hybrid search returns `embedding_model_unsupported` | The Surface's data model records an `embedding_model` that no `inference.models` entry serves | Add the model to `inference.models`, or set the data model's `embedding_model` to a served model. |
 | Context Surface search tools return partial results | Redis is still indexing existing keys after a create, a data model change, or a refresh | Wait until `FT.INFO` on the Surface database shows `percent_indexed` at `1`. |
 | Deleting a Context Surface keeps answering `503` | Its indexes cannot be dropped, often because the Control Plane's Redis user lacks `FT._LIST` or `FT.DROPINDEX` | Grant the commands, or repeat the delete with `ignoreIndexSweepFailure=true`. |
 | A tool policy disappeared | Moving the Upstream to a new endpoint removed policies the new catalog refuses | Read `droppedToolPolicies` in the update response, then set the policies again. |
@@ -58,6 +59,6 @@ Each file reference accepts a Kubernetes Secret or a Secrets Store Container Sto
 
 | Need | Reference |
 | --- | --- |
-| Helm chart values | `helm show values redis-ai/redis-iris --version 1.0.0`, with Context Gateway under `contextGateway:` |
+| Helm chart values | `helm show values redis-ai/redis-iris --version 1.1.1`, with Context Gateway under `contextGateway:` |
 | Chart examples | `examples/context-gateway.yaml` in the `redis-iris` chart package |
-| Chart README | `helm show readme redis-ai/redis-iris --version 1.0.0` |
+| Chart README | `helm show readme redis-ai/redis-iris --version 1.1.1` |

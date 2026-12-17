@@ -27,7 +27,7 @@ hideListLinks: true
 | Software | Purpose |
 | --- | --- |
 | Kubernetes 1.28 or later, and `kubectl` | Run both planes and create Secrets in the installation namespace. |
-| [Helm 3, v3.10.3 or later](https://docs.helm.sh/docs/v3/intro/install/) | Install the chart. |
+| [Helm 3.10 or later, or Helm 4.3 or later](https://docs.helm.sh/docs/v3/intro/install/) | Install the chart. |
 | Bash, curl, and jq | Run the API examples. |
 
 <!-- TODO: Confirm the supported platforms for the launch release. -->
@@ -41,15 +41,15 @@ The chart consumes existing Redis deployments. It does not provision them.
 | Metadata Redis | Shared by the Control Plane and Data Plane. | Gateway and Upstream records. |
 | Credential Redis | A separate access control list (ACL) user. Only with the encrypted Redis backend. | Encrypted Upstream credentials. |
 | Surface databases | The Search module, the JSON module for entities stored as JSON, and `FT.HYBRID` support for hybrid search tools. | Records that Context Surfaces serve as tools. |
-| Gateway database | JSON support and `maxmemory-policy noeviction` for compression. Only for the cache or compression. | Cached results and handles. |
+| Gateway database | A finite `maxmemory` and `maxmemory-policy volatile-ttl`, and JSON support for compression. Only for the cache or compression. | Cached results and handles. |
 
 Use separately managed Redis deployments for metadata, credentials, and customer data. Redis endpoint aliases do not prove that two databases are separate.
 
 - Give a Context Surface its own database when its records must stay separate from other Gateways. Gateways whose Surfaces share a database can read each other's records.
-- Never use one Redis database as both a Surface database and a Gateway database. Keep the two [default databases](/content/operate/iris/context-gateway/self-managed/configuration.md#default-databases) on separate Redis endpoints when compression is on, because `noeviction` would otherwise apply to customer data.
+- Never use one Redis database as both a Surface database and a Gateway database. Keep the two [default databases](/content/operate/iris/context-gateway/self-managed/configuration.md#default-databases) on separate Redis endpoints when compression is on, because the Gateway database's `maxmemory` and eviction policy would otherwise apply to customer data.
 - Size the Gateway database for handles: the rate of calls that become handles, times the stored result size, times the handle lifetime.
 
-Use `rediss://` URLs with certificate verification. The Federal Information Processing Standards (FIPS)-oriented profile rejects plaintext Redis URLs.
+Use `rediss://` URLs with certificate verification. The Federal Information Processing Standards (FIPS)-oriented profile rejects plaintext Redis URLs. When the certificate doesn't cover the host in the URL, such as the default Redis Enterprise certificate, add the `tls_server_name` query parameter with a name the certificate covers. The planes still connect to the URL host. For a database that requires a client certificate, see [Redis client certificates](/content/operate/iris/context-gateway/self-managed/configuration.md#redis-client-certificates).
 
 ### Redis users for Surface databases
 
@@ -110,17 +110,17 @@ Redis URLs, tokens, keyrings, and the license belong in Kubernetes Secrets or Se
 
 The chart defaults to these repositories and pins the image tags that match its chart version. Leave `image.repository` and `image.tag` unset for a public install, and override them only to pull from a mirror.
 
-Chart `1.0.0` pins both images to tag `1.0.0`.
+Chart `1.1.1` pins both images to tag `1.1.1`. Each tag is one multi-platform image index for `linux/amd64` and `linux/arm64`.
 
 ## Air-gapped and private registry installs
 
-For a disconnected installation, mirror both images to your registry with their tags unchanged, set each component's `image.repository` and `image.tag`, and set `imagePullSecrets`. Install from a downloaded chart package instead of the Redis AI Helm repository.
+For a disconnected installation, mirror both images to your registry with their tags unchanged. Copy the whole multi-platform index, for example with `skopeo copy --all`, so that nodes of both platforms can pull it. Set each component's `image.repository` and `image.tag`, and set `imagePullSecrets`. Install from a downloaded chart package instead of the Redis AI Helm repository.
 
 ## Helm values to review
 
 | Value | Decide |
 | --- | --- |
-| `tenantId` | One tenant per release, equal to the Identity Service's single tenant ID. |
+| `tenantId` | One tenant per release by default, from `global.iris.tenantId`. To serve more than one tenant, see [Multi-tenant mode](/content/operate/iris/context-gateway/self-managed/configuration.md#multi-tenant-mode). |
 | `publicBaseURL` | The Data Plane origin MCP clients reach. |
 | `credentialStorage.provider` | `redis`, `vault`, or `aws_secrets_manager`. |
 | `security.profile` | `standard` (default) or `fips`. |

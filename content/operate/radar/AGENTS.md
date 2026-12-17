@@ -22,9 +22,10 @@ match that pattern rather than inventing a structure for it:
 - **Installation.** `install.md` is self-managed. Hosted Radar has no install — the reader
   signs in — so the Cloud page carries that path and `install.md` links to it. Do not add
   hosted setup steps to `install.md`.
-- **Custody of the credential encryption key.** On a self-managed install the reader
-  supplies the key and has to back it up. That obligation is theirs alone, so it is stated
-  as self-managed.
+- **Custody of the credential encryption keys.** On a self-managed install the reader
+  has to back up the KEK, and on an RPM install also `/etc/mcm/mcm.env`, which holds
+  `CREDENTIAL_ENCRYPTION_KEY`. Radar creates the KEK on an RPM install; for Helm the
+  reader creates it. That obligation is theirs alone, so it is stated as self-managed.
 - **How connector credentials are entered**, for providers where the procedure differs.
   Follow the existing sentence shape: *"On a self-managed install, Radar authenticates
   with…"*
@@ -126,34 +127,16 @@ to Clusters for either provider sends them somewhere the resource does not appea
 
 ## Document current behavior only
 
-Do not foreshadow planned support, future feature expansions, or roadmap items — even
-when a specification, an internal document, or a subject-matter expert mentions them.
-Planned work slips, changes shape, or gets cut, and removing a promise from a published
-page is visible to customers.
+The root `AGENTS.md` rule applies. Examples from these pages:
 
 - Wrong: "Entitlement management is planned for a future release."
 - Wrong: "Bulk license renewal is expected in a later version."
 - Right: state what the reader can do today, with no forecast.
 
-**Carve-out — deprecation and removal notices are correct and expected.** The rule bans
-promising something the reader will *gain*, not telling them what is going away.
-Customers need lead time to migrate, and a warning is sometimes published ahead of the
-removal itself to give them that time.
-
-The test: does the sentence tell the reader they will gain something, or lose something?
-Gains are out. Losses are in.
-
 ## Do not publish ahead of customer availability
 
-Content describing a feature does not go live until customers can use it. The gate is
-availability to customers — not that the code merged, and not that a flag exists in a
-build. A feature that is cut or deferred takes its documentation with it: remove the
-content rather than softening it into a promise.
-
-A capability that ships disabled is a special case, not an exception: document it only if
-a reader can turn it on, and say that they have to.
-
-Drafting ahead is normal. Draft, verify, open the pull request, and hold it.
+The root `AGENTS.md` rule applies. A capability that ships disabled is a special case, not
+an exception: document it only if a reader can turn it on, and say that they have to.
 
 ## The Radar source is private
 

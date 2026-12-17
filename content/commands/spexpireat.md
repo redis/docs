@@ -140,7 +140,7 @@ For each specified member, apply the expiration only when the new expiration is 
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="spexpireat" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Member expiration at a millisecond timestamp: Expire set members at an exact Unix time in milliseconds using SPEXPIREAT, with the XX option" difficulty="intermediate" >}}
+{{< clients-example set="cmds_set_expiration" step="spexpireat" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Member expiration at a millisecond timestamp: Expire set members at an exact Unix time in milliseconds using SPEXPIREAT, with the XX option" difficulty="intermediate" >}}
 > SADD myset member1 member2
 (integer) 2
 > SPEXPIREAT myset 4102444800000 MEMBERS 1 member1

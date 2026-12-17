@@ -99,47 +99,16 @@ add. The following example adds some names to a Bloom filter representing
 a list of users and checks for the presence or absence of users in the list.
 Note that you must use the `bf` property to access the Bloom filter commands.
 
-```js
-const res1 = await client.bf.mAdd(
-    "recorded_users",
-    ["andy", "cameron", "david", "michelle"]
-);
-console.log(res1);  // >>> [true, true, true, true]
-
-const res2 = await client.bf.exists("recorded_users", "cameron");
-console.log(res2);  // >>> true
-
-const res3 = await client.bf.exists("recorded_users", "kaitlyn");
-console.log(res3);  // >>> false
-```
+{{< clients-example set="home_prob_dts" step="bloom" lang_filter="Node.js" description="Set membership: Use Bloom filter to efficiently track item presence with minimal memory overhead" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 A Cuckoo filter has similar features to a Bloom filter, but also supports
 a deletion operation to remove hashes from a set, as shown in the example
 below. Note that you must use the `cf` property to access the Cuckoo filter
 commands.
 
-```js
-const res4 = await client.cf.add("other_users", "paolo");
-console.log(res4);  // >>> true
-
-const res5 = await client.cf.add("other_users", "kaitlyn");
-console.log(res5);  // >>> true
-
-const res6 = await client.cf.add("other_users", "rachel");
-console.log(res6);  // >>> true
-
-const res7 = await client.cf.exists("other_users", "paolo");
-const res7a = await client.cf.exists("other_users", "kaitlyn");
-const res7b = await client.cf.exists("other_users", "rachel");
-const res7c = await client.cf.exists("other_users", "andy");
-console.log([res7, res7a, res7b, res7c]);  // >>> [true, true, true, false]
-
-const res8 = await client.cf.del("other_users", "paolo");
-console.log(res8);  // >>> true
-
-const res9 = await client.cf.exists("other_users", "paolo");
-console.log(res9);  // >>> false
-```
+{{< clients-example set="home_prob_dts" step="cuckoo" lang_filter="Node.js" description="Set membership with deletion: Use Cuckoo filter for membership testing with support for item removal" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 Which of these two data types you choose depends on your use case.
 Bloom filters are generally faster than Cuckoo filters when adding new items,
@@ -159,25 +128,8 @@ You can also merge two or more HyperLogLogs to find the cardinality of the
 [union](https://en.wikipedia.org/wiki/Union_(set_theory)) of the sets they
 represent.
 
-```js
-const res10 = await client.pfAdd("group:1", ["andy", "cameron", "david"]);
-console.log(res10);  // >>> true
-
-const res11 = await client.pfCount("group:1");
-console.log(res11);  // >>> 3
-
-const res12 = await client.pfAdd("group:2", ["kaitlyn", "michelle", "paolo", "rachel"]);
-console.log(res12);  // >>> true
-
-const res13 = await client.pfCount("group:2");
-console.log(res13);  // >>> 4
-
-const res14 = await client.pfMerge("both_groups", ["group:1", "group:2"]);
-console.log(res14);  // >>> OK
-
-const res15 = await client.pfCount("both_groups");
-console.log(res15);  // >>> 7
-```
+{{< clients-example set="home_prob_dts" step="hyperloglog" lang_filter="Node.js" description="Set cardinality: Estimate distinct item count using HyperLogLog with minimal memory usage" difficulty="beginner" >}}
+{{< /clients-example >}}
 
 The main benefit that HyperLogLogs offer is their very low
 memory usage. They can count up to 2^64 items with less than
@@ -217,41 +169,8 @@ a Count-min sketch object, add data to it, and then query it.
 Note that you must use the `cms` property to access the Count-min
 sketch commands.
 
-```js
-// Specify that you want to keep the counts within 0.01
-// (1%) of the true value with a 0.005 (0.5%) chance
-// of going outside this limit.
-const res16 = await client.cms.initByProb("items_sold", 0.01, 0.005);
-console.log(res16);  // >>> OK
-
-// The parameters for `incrBy()` are passed as an array of objects
-// each containing an `item` and `incrementBy` property.
-const res17 = await client.cms.incrBy(
-    "items_sold",
-    [
-        { item: "bread", incrementBy: 300},
-        { item: "tea", incrementBy: 200},
-        { item: "coffee", incrementBy: 200},
-        { item: "beer", incrementBy: 100}
-    ]
-);
-console.log(res17);  // >>> [300, 200, 200, 100]
-
-const res18 = await client.cms.incrBy(
-    "items_sold",    
-    [
-        { item: "bread", incrementBy: 100},
-        { item: "coffee", incrementBy: 150}
-    ]
-);
-console.log(res18);  // >>> [400, 350]
-
-const res19 = await client.cms.query(
-    "items_sold",
-    ["bread", "tea", "coffee", "beer"]
-);
-console.log(res19);  // >>> [400, 200, 350, 100]
-```
+{{< clients-example set="home_prob_dts" step="cms" lang_filter="Node.js" description="Frequency estimation: Track approximate item frequencies using Count-min sketch with configurable accuracy" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 The advantage of using a CMS over keeping an exact count with a
 [sorted set](/content/develop/data-types/sorted-sets.md)
@@ -259,6 +178,23 @@ is that a CMS has very low and fixed memory usage, even for
 large numbers of items. Use CMS objects to keep daily counts of
 items sold, accesses to individual web pages on your site, and
 other similar statistics.
+
+#### Choose a cell size and decrement counts
+
+From Redis 8.12 and node-redis 6.3.0, you can choose the size of each counter
+in a Count-min sketch. A smaller cell uses less memory but overflows at a
+lower count. To choose a size, pass the number of bytes (`1`, `2`, `4`, or `8`)
+as the `CELL_SIZE` option of
+[`cms.initByDim()`](/content/commands/cms.initbydim.md) or
+[`cms.initByProb()`](/content/commands/cms.initbyprob.md). The default is `4`.
+[`cms.info()`](/content/commands/cms.info.md) returns the size in `cell_size`.
+(Earlier versions ignore the option and create a sketch with 4-byte counters.)
+
+[`cms.incrBy()`](/content/commands/cms.incrby.md) also accepts negative
+increments, which lower a count:
+
+{{< clients-example set="cms_cell_size" step="cms_cell_size" lang_filter="Node.js" description="Cell size and negative increments: Create a Count-min sketch with 1-byte counters, read the size with cms.info(), and lower a count with a negative increment" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 ### Quantiles
 
@@ -283,50 +219,8 @@ shows how to merge two or more t-digest objects to query the combined
 data set. Note that you must use the `tDigest` property to access the
 t-digest commands.
 
-```js
-const res20 = await client.tDigest.create("male_heights");
-console.log(res20);  // >>> OK
-
-const res21 = await client.tDigest.add(
-    "male_heights",
-    [175.5, 181, 160.8, 152, 177, 196, 164]
-);
-console.log(res21);  // >>> OK
-
-const res22 = await client.tDigest.min("male_heights");
-console.log(res22);  // >>> 152
-
-const res23 = await client.tDigest.max("male_heights");
-console.log(res23);  // >>> 196
-
-const res24 = await client.tDigest.quantile("male_heights", [0.75]);
-console.log(res24);  // >>> [181]
-
-// Note that the CDF value for 181 is not exactly
-// 0.75. Both values are estimates.
-const res25 = await client.tDigest.cdf("male_heights", [181]);
-console.log(res25);  // >>> [0.7857142857142857]
-
-const res26 = await client.tDigest.create("female_heights");
-console.log(res26);  // >>> OK
-
-const res27 = await client.tDigest.add(
-    "female_heights",
-    [155.5, 161, 168.5, 170, 157.5, 163, 171]
-);
-console.log(res27);  // >>> OK
-
-const res28 = await client.tDigest.quantile("female_heights", [0.75]);
-console.log(res28);  // >>> [170]
-
-const res29 = await client.tDigest.merge(
-    "all_heights", ["male_heights", "female_heights"]
-);
-console.log(res29);  // >>> OK
-
-const res30 = await client.tDigest.quantile("all_heights", [0.75]);
-console.log(res30);  // >>> [175.5]
-```
+{{< clients-example set="home_prob_dts" step="tdigest" lang_filter="Node.js" description="Quantile estimation: Calculate percentiles and quantiles from data streams using t-digest" difficulty="intermediate" >}}
+{{< /clients-example >}}
 
 A t-digest object also supports several other related commands, such
 as querying by rank. See the
@@ -348,39 +242,5 @@ top *k* items and query whether or not a given item is in the
 list. Note that you must use the `topK` property to access the
 Top-K commands.
 
-```js
-// The `reserve()` method creates the Top-K object with
-// the given key. The parameters are the number of items
-// in the ranking and values for `width`, `depth`, and
-// `decay`, described in the Top-K reference page.
-const res31 = await client.topK.reserve(
-    "top_3_songs", 3,
-    { width: 7, depth: 8, decay: 0.9 }
-);
-console.log(res31);  // >>> OK
-
-// The parameters for `incrBy()` are passed as an array of objects
-// each containing an `item` and `incrementBy` property.
-const res32 = await client.topK.incrBy(
-    "top_3_songs",
-    [
-        { item: "Starfish Trooper", incrementBy: 3000},
-        { item: "Only one more time", incrementBy: 1850},
-        { item: "Rock me, Handel", incrementBy: 1325},
-        { item: "How will anyone know?", incrementBy: 3890},
-        { item: "Average lover", incrementBy: 4098},
-        { item: "Road to everywhere", incrementBy: 770}
-    ]
-);
-console.log(res32);
-// >>> [null, null, null, 'Rock me, Handel', 'Only one more time', null]
-
-const res33 = await client.topK.list("top_3_songs");
-console.log(res33);
-// >>> ['Average lover', 'How will anyone know?', 'Starfish Trooper']
-
-const res34 = await client.topK.query(
-    "top_3_songs", ["Starfish Trooper", "Road to everywhere"]
-);
-console.log(res34);  // >>> [true, false]
-```
+{{< clients-example set="home_prob_dts" step="topk" lang_filter="Node.js" description="Ranking by frequency: Track top k most frequent items in a data stream using Top-K" difficulty="intermediate" >}}
+{{< /clients-example >}}

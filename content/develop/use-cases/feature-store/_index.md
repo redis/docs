@@ -161,6 +161,7 @@ for a single user under 1 ms, and pipeline batch reads across a hundred users.
 * [Jedis (Java)](/content/develop/use-cases/feature-store/java-jedis/_index.md)
 * [Lettuce (Java)](/content/develop/use-cases/feature-store/java-lettuce/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/feature-store/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/feature-store/ioredis/_index.md)
 * [StackExchange.Redis (C#)](/content/develop/use-cases/feature-store/dotnet/_index.md)
 * [Predis (PHP)](/content/develop/use-cases/feature-store/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/feature-store/ruby/_index.md)

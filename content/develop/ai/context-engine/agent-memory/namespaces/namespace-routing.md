@@ -35,15 +35,15 @@ An automatic move keeps the current placement and returns a per-item error if ro
 
 The policy routes memories to an existing shared namespace. [Create a shared namespace](/content/develop/ai/context-engine/agent-memory/namespaces/_index.md#create-a-shared-namespace) for the destination and keep its ID:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-destination" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-destination" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Read the current policy before changing it:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-get" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-get" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 This example accepts text containing `travel` into the destination namespace, ignoring case. **PUT replaces the entire policy.** The policy applies to every application that uses the store, so the example keeps the existing rules and replaces only a rule with the same ID. Replacing the policy requires a user credential with an admin role (`suite_admin` or `product_admin`). Agent API keys get `403 Forbidden`, even with full permissions:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-put" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-put" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 ## How rules are evaluated
 
@@ -59,11 +59,11 @@ A store without a saved policy returns an empty, disabled policy. Regular expres
 
 To evaluate the policy for an existing shared memory, omit the destination from the move request. First create a test memory in another shared namespace:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-source" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-source" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Then move it without a destination:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-move" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-move" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 The example memory must already belong to a shared namespace and contain matching text. If routing is disabled or no rule matches, the memory stays where it is and the response reports a per-item error:
 
@@ -84,6 +84,6 @@ The example memory must already belong to a shared namespace and contain matchin
 
 The request accepts 1–100 IDs. To choose a destination explicitly, pass `namespaceId`. Explicit placement still runs admission checks:
 
-{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-explicit" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-explicit" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 To place a single memory, you can also send `PATCH /iris/data/v1/agent-memory/stores/{storeId}/memories/{memoryId}` with only `namespaceId`. The same admission checks apply, and a namespace-only update keeps the memory's current expiration (TTL). See [Place and retrieve memories](/content/develop/ai/context-engine/agent-memory/namespaces/_index.md#place-and-retrieve-memories).

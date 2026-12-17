@@ -373,7 +373,7 @@ _meta["com.redis.context-gateway/handle"]
 
 In Python MCP results, read this from `result.meta`.
 
-Automatic capture can fall back to returning the complete result inline, for example, when the Gateway database is low on memory. Always check whether handle metadata is present before attempting to read a stored result.
+Automatic capture can fall back to returning the complete result inline, for example, when the Gateway database has no room for it. Always check whether handle metadata is present before attempting to read a stored result.
 
 ### Request a stored result explicitly
 

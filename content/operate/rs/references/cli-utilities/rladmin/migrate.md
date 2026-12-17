@@ -25,7 +25,7 @@ Moves all primary shards of a specified database or node to a new node in the sa
 rladmin migrate { db { db:<id> | <name> } | node <origin node ID> }
         all_master_shards
         target_node <id>
-        [ override_policy ]
+        [ override_rack_policy ]
 ```
 
 ### Parameters
@@ -35,7 +35,7 @@ rladmin migrate { db { db:<id> | <name> } | node <origin node ID> }
 | db                            | db:\<id\><br /> name   | Limits migration to a specific database                                           |
 | node                          | integer                | Limits migration to a specific origin node                                        |
 | target_node                   | integer                | Migration target node                                                           |
-| override_policy               |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
+| override_rack_policy          |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
 
 ### Returns
 
@@ -77,7 +77,7 @@ rladmin migrate node <origin node ID>
             [ max_concurrent_bdb_migrations <value> ]
             all_shards
             target_node <id>
-            [ override_policy ]
+            [ override_rack_policy ]
 ```
 
 ### Parameters
@@ -86,7 +86,7 @@ rladmin migrate node <origin node ID>
 |-------------------------------|------------------------|---------------------------------------------------------------------------------|
 | node                          | integer                | Limits migration to a specific origin node                                        |
 | max_concurrent_bdb_migrations | integer                | Sets the maximum number of concurrent endpoint migrations                           |
-| override_policy               |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
+| override_rack_policy          |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
 
 ### Returns
 
@@ -131,7 +131,7 @@ Moves all replica shards of a specified database or node to a new node in the sa
 rladmin migrate { db { db:<id> | <name> } | node <origin node ID> }
             all_slave_shards
             target_node <id>
-            [ override_policy ]
+            [ override_rack_policy ]
 ```
 
 ### Parameters
@@ -141,7 +141,7 @@ rladmin migrate { db { db:<id> | <name> } | node <origin node ID> }
 | db                            | db:\<id\><br /> name   | Limits migration to a specific database                                           |
 | node                          | integer                | Limits migration to a specific origin node                                        |
 | target_node                   | integer                | Migration target node                                                           |
-| override_policy               |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
+| override_rack_policy          |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
 
 ### Returns
 
@@ -231,7 +231,7 @@ Moves one or more shards to a new node in the same cluster.
 rladmin migrate shard <id1.. idN>
             [ preserve_roles ]
             target_node <id>
-            [ override_policy ]
+            [ override_rack_policy ]
 ```
 
 ### Parameters
@@ -241,7 +241,7 @@ rladmin migrate shard <id1.. idN>
 | shard                         | list of shard IDs      | Shards to migrate                                                               |
 | preserve_roles                |                        | Performs an additional failover to guarantee the primary shards' roles are preserved |
 | target_node                   | integer                | Migration target node                                                           |
-| override_policy               |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
+| override_rack_policy          |                        | Overrides the rack aware policy and allows primary and replica shards on the same node |
 
 ### Returns
 

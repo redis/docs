@@ -108,6 +108,19 @@ and 384 dimensions, as required by the `all-MiniLM-L6-v2` embedding model.
 {{< clients-example set="home_query_vec" step="create_index" lang_filter="Python" description="Foundational: Create a vector search index for hash documents with HNSW algorithm and L2 distance metric" difficulty="intermediate" >}}
 {{< /clients-example >}}
 
+### Compress vectors with SQ8
+
+From Redis 8.12, an `HNSW` field can store its vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, add `COMPRESSION` (set to `"SQ8"`) to the attributes that you pass to `VectorField`. You can also add `TRAINING_THRESHOLD`.
+The training threshold is the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check this, so the server rejects other types when you create the index.
+
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="Python" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically

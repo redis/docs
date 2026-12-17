@@ -457,6 +457,166 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SortedSetMove(RedisKey sourceKey, RedisKey destinationKey, Order order = Order.Ascending, long? count = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+          },
+          {
+            "name": "order",
+            "type": "Order",
+            "description": "Ascending moves the lowest scores first (MIN); Descending moves the highest scores first (MAX)."
+          },
+          {
+            "name": "count",
+            "type": "long?",
+            "description": "The maximum number of entries to move; when omitted no COUNT is sent, and the server moves one entry."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "SortedSetEntry[]?",
+          "description": "The entries moved, in the order they were taken, or null if nothing was moved."
+        }
+      },
+      {
+        "signature": "SortedSetMoveByScore(RedisKey sourceKey, RedisKey destinationKey, double start, double stop, Exclude exclude = Exclude.None, long? count = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+          },
+          {
+            "name": "start",
+            "type": "double",
+            "description": "The minimum score to move."
+          },
+          {
+            "name": "stop",
+            "type": "double",
+            "description": "The maximum score to move."
+          },
+          {
+            "name": "exclude",
+            "type": "Exclude",
+            "description": "Which of start and stop to exclude (defaults to both inclusive)."
+          },
+          {
+            "name": "count",
+            "type": "long?",
+            "description": "The maximum number of entries to move. When omitted no COUNT is sent, and the server moves every entry in the range in a single command; on a large range that occupies the server for the duration."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "SortedSetEntry[]?",
+          "description": "The entries moved, lowest score first, or null if nothing was moved."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SortedSetMoveAsync(RedisKey sourceKey, RedisKey destinationKey, Order order = Order.Ascending, long? count = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+          },
+          {
+            "name": "order",
+            "type": "Order",
+            "description": "Ascending moves the lowest scores first (MIN); Descending moves the highest scores first (MAX)."
+          },
+          {
+            "name": "count",
+            "type": "long?",
+            "description": "The maximum number of entries to move; when omitted no COUNT is sent, and the server moves one entry."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<SortedSetEntry[]?>",
+          "description": "The entries moved, in the order they were taken, or null if nothing was moved."
+        }
+      },
+      {
+        "signature": "SortedSetMoveByScoreAsync(RedisKey sourceKey, RedisKey destinationKey, double start, double stop, Exclude exclude = Exclude.None, long? count = null, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "sourceKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries from."
+          },
+          {
+            "name": "destinationKey",
+            "type": "RedisKey",
+            "description": "The key of the sorted set to move entries to; it is created if it does not exist."
+          },
+          {
+            "name": "start",
+            "type": "double",
+            "description": "The minimum score to move."
+          },
+          {
+            "name": "stop",
+            "type": "double",
+            "description": "The maximum score to move."
+          },
+          {
+            "name": "exclude",
+            "type": "Exclude",
+            "description": "Which of start and stop to exclude (defaults to both inclusive)."
+          },
+          {
+            "name": "count",
+            "type": "long?",
+            "description": "The maximum number of entries to move. When omitted no COUNT is sent, and the server moves every entry in the range in a single command; on a large range that occupies the server for the duration."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<SortedSetEntry[]?>",
+          "description": "The entries moved, lowest score first, or null if nothing was moved."
+        }
+      }
     ]
   }
 }

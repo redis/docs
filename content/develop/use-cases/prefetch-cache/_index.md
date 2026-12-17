@@ -105,3 +105,4 @@ The following guides show how to build a simple Redis-backed prefetch cache in f
 * [Predis (PHP)](/content/develop/use-cases/prefetch-cache/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/prefetch-cache/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/prefetch-cache/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/prefetch-cache/ioredis/_index.md)

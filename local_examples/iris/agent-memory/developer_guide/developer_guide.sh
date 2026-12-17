@@ -11,8 +11,19 @@ SESSION_ID=travel-planning-session
 MESSAGE="Where should I eat in Kyoto?"
 
 # 1. Retrieve the conversation and the user's relevant memories.
-SESSION=$(curl --fail-with-body --silent --show-error \
+STATUS=$(curl --silent --show-error -o session.json -w '%{http_code}' \
   "$MEMORY_API/sessions/$SESSION_ID" -H "$AUTH")
+case "$STATUS" in
+  200)
+    SESSION=$(cat session.json)
+    if ! jq -e --arg owner "$OWNER_ID" '.ownerId == $owner' <<< "$SESSION" >/dev/null; then
+      echo "This session belongs to another user." >&2
+      exit 1
+    fi
+    ;;
+  404) SESSION='{"events":[]}' ;;
+  *) cat session.json >&2; exit 1 ;;
+esac
 jq -n --arg query "$MESSAGE" --arg owner "$OWNER_ID" \
   '{query: $query, filter: {ownerId: {eq: $owner}}, limit: 5}' > search.json
 MEMORIES=$(curl --fail-with-body --silent --show-error \
@@ -41,6 +52,40 @@ add_event() {
 }
 add_event USER "$OWNER_ID" "$MESSAGE"
 add_event ASSISTANT travel-agent "$REPLY"
+# STEP_END
+
+# STEP_START agent-memory-hooks
+MESSAGE="Which Kyoto neighborhoods have casual vegetarian food?"
+# Call this before the framework invokes the model.
+MEMORIES=$(jq -n --arg query "$MESSAGE" --arg owner "$OWNER_ID" \
+  '{query: $query, filter: {ownerId: {eq: $owner}}, limit: 5}' |
+  curl --fail-with-body --silent --show-error -X POST "$MEMORY_API/memories/search" \
+    -H "$AUTH" -H 'Content-Type: application/json' --data-binary @- |
+  jq -r '.items[].text')
+printf '%s\n' "$MEMORIES"
+REPLY="Try a shojin ryori lunch near Tenryu-ji in Arashiyama."
+# Call this after the framework receives the reply.
+add_event USER "$OWNER_ID" "$MESSAGE"
+add_event ASSISTANT travel-agent "$REPLY"
+# STEP_END
+
+# STEP_START agent-memory-errors
+STATUS=$(jq -n --arg owner "$OWNER_ID" \
+  '{query: "Where should I eat in Kyoto?", filter: {ownerId: {eq: $owner}}, limit: 5}' |
+  curl --silent --show-error -o result.json -w '%{http_code}' -X POST "$MEMORY_API/memories/search" \
+    -H "$AUTH" -H 'Content-Type: application/json' --data-binary @-)
+case "$STATUS" in
+  200) jq -r '.items[].text' result.json ;;
+  424)
+    if jq -e 'to_entries | any((.key | endswith("_required")) and .value == true)' result.json >/dev/null; then
+      cat result.json >&2
+      exit 1
+    fi
+    # Answer from the session alone when recall is temporarily unavailable.
+    jq -r '"Recall unavailable: " + .type + " " + .title' result.json
+    ;;
+  *) cat result.json >&2; exit 1 ;;
+esac
 # STEP_END
 
 # STEP_START agent-memory-remember

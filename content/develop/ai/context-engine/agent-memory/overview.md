@@ -15,15 +15,15 @@ aliases:
 
 ## Background summarization and extraction
 
-Your application writes session events as they happen. In the background, Redis Agent Memory reads those events and:
+A memory store holds session events and long-term memories. Each store has its own retention and extraction settings. Your application writes session events as they happen. The store has separate controls for two background tasks.
 
-- **Summarizes** older events into a compact summary once the session passes a configured threshold, so a long conversation doesn't overflow the model's context window.
-- **Extracts** long-term memories, facts and preferences worth keeping, and writes them as separate, searchable records with vector embeddings.
+- **Automatic summarization** condenses older events when a session reaches the configured threshold. It keeps recent events in full.
+- **Background extraction** saves useful information from session events as separate, searchable long-term memories.
 
 ![An application writes session events synchronously to session memory. Background extraction moves durable information into long-term memory, which the application can search directly.](/images/ai/context-engine/agent-memory-writers.svg)
 {width="700"}
 
-Both run asynchronously to keep session writes fast. Extraction also compares each new memory with existing ones and uses the model to decide whether it duplicates existing information or adds something new.
+A saved event is available in session memory right away. Extracted memories become searchable after the background job saves them. Built-in extraction compares new information with existing memories to avoid duplicates.
 
 ## Memory types
 
@@ -37,7 +37,9 @@ You can think of Redis Agent Memory's tiers as analogous to human memory:
 
 Session memory is the working set: the current conversation's events, read and written every turn. Long-term memory is what survives after the session ends, durable enough to recall in a conversation the agent hasn't seen before.
 
-Redis Agent Memory also maintains an automatically updated summary of each session, as derived session state. It returns this summary separately from long-term memories. You can also define custom long-term memory types for domain-specific information. See [Memory types & extraction]({{< relref "/operate/iris/agent-memory/create-service#memory-types-and-extraction" >}}) for the complete set of built-in and custom types.
+Use a [session summary](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#configure-automatic-summarization) from automatic summarization to resume the same conversation. Use a [searchable session recap](/content/develop/ai/context-engine/agent-memory/sessions/_index.md#store-searchable-session-recaps) to recall a short account of an earlier conversation in a later session. Use a [Summary View](/content/develop/ai/context-engine/agent-memory/summary-views.md) to synthesize a selected set of long-term memories.
+
+You can define custom long-term memory types for domain-specific information. See [Memory types & extraction]({{< relref "/operate/iris/agent-memory/create-service#memory-types-and-extraction" >}}) for the complete set of built-in and custom types.
 
 ## Adding to session memory
 
@@ -53,10 +55,10 @@ Your application appends events to session memory. Both your application and bac
 ### How it works
 
 1. **Add the event.** Your application sends the new turn to session memory as it happens. This write is synchronous and fast.
-2. **Extraction reads the session.** In the background, extraction reads the session's accumulated events, not just the latest one, so it can resolve context across turns.
-3. **Long-term memory is written.** Facts worth keeping are stored as separate, searchable records, scoped by owner and memory type.
+2. **Agent Memory extracts memories.** When extraction is enabled, Agent Memory uses session context across turns to identify and save information worth keeping.
+3. **Build context for the next turn.** Retrieve the session by ID and search long-term memory for relevant facts and preferences. Choose which events, summaries, and search results to give the model. Your application can also let the agent recall memories through a tool.
 
-Send each new turn once. Extraction reads earlier events from the session, so you don't need to resend them.
+Send each new turn once. Extraction already has access to earlier events from the session.
 
 ## Namespaces
 

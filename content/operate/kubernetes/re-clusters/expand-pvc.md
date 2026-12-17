@@ -70,9 +70,9 @@ By default, if you omit [`spec.persistentSpec.volumeSize`](/content/operate/kube
 
 1. Apply the changes to the REC, replacing `<your-rec.yaml>` with the name of your REC.
 
-  ```sh
-  kubectl apply -f <your-rec.yaml>
-  ```
+    ```sh
+    kubectl apply -f <your-rec.yaml>
+    ```
 
 After applying the REC changes, the PVCs will begin to expand to the new size.
 
@@ -101,6 +101,18 @@ status:
     status: Provisioned
     succeeded: 3/3
 ```
+
+### Refresh the reported storage size
+
+After the status becomes `Provisioned`, restart `cnm_exec` in each REC pod, one pod at a time. The restart updates the persistent storage size that the REST API and Cluster Manager UI report. Until you restart it, they show the previous size.
+
+```sh
+kubectl exec -it <pod> -n <namespace> -c redis-enterprise-node -- supervisorctl restart cnm_exec
+```
+
+For OpenShift deployments, use `oc` instead of `kubectl`.
+
+This restart doesn't restart the pod or affect your databases.
 
 ### Troubleshooting
 

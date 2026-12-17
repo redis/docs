@@ -326,6 +326,78 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "SetMemberExpire(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "TimeSpan",
+            "description": "The timeout to set."
+          },
+          {
+            "name": "when",
+            "type": "ExpireWhen",
+            "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "ExpireResult[]",
+          "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "SetMemberExpireAsync(RedisKey key, RedisValue[] members, TimeSpan expiry, ExpireWhen when = ExpireWhen.Always, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key of the set."
+          },
+          {
+            "name": "members",
+            "type": "RedisValue[]",
+            "description": "The members to set the expiration of."
+          },
+          {
+            "name": "expiry",
+            "type": "TimeSpan",
+            "description": "The timeout to set."
+          },
+          {
+            "name": "when",
+            "type": "ExpireWhen",
+            "description": "Under which condition the expiration will be set, per member, using ExpireWhen. A member with no expiration counts as infinitely far away for GreaterThanCurrentExpiry."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<ExpireResult[]>",
+          "description": "An array with, per member and in order, the result of the operation: 2: Member deleted because the specified expiration time is due; 1: Expiration time set/updated; 0: Expiration time not set/updated (a specified ExpireWhen condition is not met); -2: No such member exists."
+        }
+      }
     ]
   }
 }

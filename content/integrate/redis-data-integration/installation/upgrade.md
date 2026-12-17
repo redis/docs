@@ -84,8 +84,12 @@ described in
 
 ### Recovering from failure during a VM upgrade
 
-Go to the `rdi_install/<PREVIOUS_VERSION>` directory and run `sudo ./upgrade.sh` to revert to
-that version.
+If the upgrade of K3s fails, RDI stops before it upgrades its own components, and prints the
+steps to restore K3s from its backup. Follow them to restore K3s.
+
+If the upgrade of RDI fails, go to the `rdi_install/<PREVIOUS_VERSION>` directory and run
+`sudo ./upgrade.sh --rdi-password <redis-rdi-password>` to revert to that version. The
+installation keeps the K3s version that the upgrade installed.
 
 ## Upgrading a Kubernetes installation
 
@@ -122,9 +126,7 @@ site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
 
 1.  Do the upgrade steps for a Kubernetes installation whose **When** is after the upgrade.
 
-Note that you don't need to
-[deploy](/content/integrate/redis-data-integration/data-pipelines/deploy.md)
-the RDI configuration again after this step.
+If you changed a source configuration, deploy the updated pipeline.
 
 ### Verifying the upgrade
 
@@ -150,12 +152,14 @@ you create a pipeline other than `default`.
 To upgrade the two VMs of an HA installation:
 
 1.  Upgrade the leader, following [Upgrading a VM installation](#upgrading-a-vm-installation).
-    If a pipeline is active, it stops for up to two minutes.
+    If a pipeline is active, it stops for up to two minutes, and the follower can take over.
 
 1.  Run [`redis-di info`](/content/integrate/redis-data-integration/reference/cli/redis-di-info.md)
-    on the upgraded VM, and wait until it shows `Leader Election Mode: leader`.
+    on both VMs, and wait until one of them shows `Leader Election Mode: leader`.
 
-1.  Upgrade the follower in the same way. This causes no pipeline downtime.
+1.  Upgrade the other VM in the same way. RDI asks you to confirm a reinstall of the new version,
+    since you already upgraded the first VM. Confirm it to upgrade this VM. If this VM is the
+    leader, its pipelines stop for up to two minutes until the upgraded VM takes over.
 
 ### Upgrading a DR setup
 
@@ -221,11 +225,60 @@ The table lists the steps by **When**, and then by **From**, latest version firs
 
 | Step | From | When | Applies to |
 | :-- | :-- | :-- | :-- |
+| [Move to a supported operating system](#move-to-a-supported-operating-system) | RDI 2.2.x or earlier, on RHEL 8 or Ubuntu 20.04 | Before the upgrade | VM |
+| [Prepare for the K3s upgrade](#prepare-for-the-k3s-upgrade) | RDI 2.2.x or earlier | Before the upgrade | VM |
 | [Label the source and target secrets](#label-the-source-and-target-secrets) | RDI 1.19.x or earlier | Before the upgrade | Helm |
+| [Replace the never snapshot mode of MySQL and MariaDB sources](#replace-the-never-snapshot-mode-of-mysql-and-mariadb-sources) | RDI 2.2.x or earlier, with a MySQL or MariaDB source | Before the upgrade | VM and Helm |
+| [Check the SQL Server jobs that read previous values](#check-the-sql-server-jobs-that-read-previous-values) | RDI 2.2.x or earlier, with a SQL Server source | Before the upgrade | VM and Helm |
 | [Delete the operator Deployment](#delete-the-operator-deployment) | A version before 1.18.1, with leader election | During the upgrade | Helm |
+| [Update the database.ssl.mode values of MariaDB sources](#update-the-databasesslmode-values-of-mariadb-sources) | RDI 2.2.x or earlier, with a MariaDB source | Before and after the upgrade | VM and Helm |
+| [Replace the Oracle LogMiner batch properties](#replace-the-oracle-logminer-batch-properties) | RDI 2.2.x or earlier, with an Oracle source | After the upgrade | VM and Helm |
 | [Validate your configurations before you redeploy them](#validate-your-configurations-before-you-redeploy-them) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Remove overrides of internal Redis keys](#remove-overrides-of-internal-redis-keys) | RDI 2.0.x or earlier | After the upgrade | VM and Helm |
 | [Add the processor type to your configurations](#add-the-processor-type-to-your-configurations) | RDI 1.19.x or earlier | After the upgrade | VM and Helm |
+
+### Move to a supported operating system
+
+- **From**: RDI 2.2.x or earlier, on RHEL 8 or Ubuntu 20.04
+- **When**: Before the upgrade
+- **Applies to**: VM installations, on each VM of an HA installation
+
+RDI 2.4.0 and later require an operating system that boots with control group (cgroup) v2, as
+listed in the
+[VM installation requirements](/content/integrate/redis-data-integration/installation/install-vm.md#vm-installation-requirements).
+Move to a supported operating system in one of these ways:
+
+- Upgrade the operating system of each VM in place, from RHEL 8 to RHEL 9 or from Ubuntu 20.04
+  to 22.04, following the instructions of its vendor. RDI keeps running on the upgraded operating
+  system. Before you upgrade RDI, check that the VM runs cgroup v2, as described in the
+  requirements.
+- [Move RDI to new VMs](/content/integrate/redis-data-integration/installation/install-vm.md#move-rdi-to-new-vms)
+  with a supported operating system. You install the new RDI version on the new VMs, instead of
+  upgrading your current VMs.
+
+### Prepare for the K3s upgrade
+
+- **From**: RDI 2.2.x or earlier
+- **When**: Before the upgrade
+- **Applies to**: VM installations, on each VM of an HA installation
+
+RDI upgrades K3s to version 1.37.2 before it upgrades its own components. While K3s restarts, the
+pipelines of the VM stop, so upgrade the VMs of an HA installation one at a time, as described in
+[Upgrading a VM installation with high availability](#upgrading-a-vm-installation-with-high-availability).
+
+RDI backs up K3s in the K3s installation directory, which is `/var/lib/rancher/k3s` unless you
+installed RDI with `--installation-dir`. The upgrade needs 11.5 GB of free space in that
+directory, plus the size of the files that RDI backs up, and another 1 GB in `/opt`. To show the
+size of those files, run this command, with your installation directory in place of
+`/var/lib/rancher/k3s` if you set one:
+
+```bash
+sudo du -csh /usr/local/bin/k3s /var/lib/rancher/k3s/agent/images \
+  /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/token
+```
+
+RDI checks the free space before it stops K3s, and if there isn't enough, it reports the space
+that the upgrade needs.
 
 ### Label the source and target secrets
 
@@ -263,6 +316,45 @@ and then restart the operator:
 kubectl rollout restart deployment/rdi-operator -n rdi
 ```
 
+### Replace the never snapshot mode of MySQL and MariaDB sources
+
+- **From**: RDI 2.2.x or earlier, with a MySQL or MariaDB source that sets `snapshot.mode: never`
+- **When**: Before the upgrade
+- **Applies to**: VM and Helm installations
+
+RDI 2.4.0 and later reject `snapshot.mode: never` for MySQL and MariaDB sources when you deploy
+the configuration, and the Debezium collector of a source already deployed with it fails at
+startup. Set
+`snapshot.mode` to another mode, such as `no_data`, which also skips the initial snapshot, and
+deploy the configuration:
+
+```yaml
+sources:
+  <source-name>:
+    advanced:
+      source:
+        snapshot.mode: no_data
+```
+
+See [Choose a snapshot mode](/content/integrate/redis-data-integration/data-pipelines/pipeline-config.md#choose-a-snapshot-mode)
+for more information.
+
+### Check the SQL Server jobs that read previous values
+
+- **From**: RDI 2.2.x or earlier, with a SQL Server source and a job that uses `row_format: full`
+  and reads `before`
+- **When**: Before the upgrade
+- **Applies to**: VM and Helm installations
+
+In RDI 2.4.0 and later, when an update leaves a `VARCHAR(MAX)`, `NVARCHAR(MAX)`, or
+`VARBINARY(MAX)` column unchanged, the Debezium collector sets the `before` field of the column
+to a placeholder, which is `__debezium_unavailable_value` by default. Check each job that reads
+`before` for these columns. Make it handle the placeholder separately from `null`, and deploy the
+configuration.
+
+See [SQL Server](/content/integrate/redis-data-integration/data-pipelines/supported-types.md#sql-server)
+for more information.
+
 ### Delete the operator Deployment
 
 - **From**: A version before 1.18.1, with `operator.leaderElection.enabled` set to `true`
@@ -274,6 +366,59 @@ Delete the operator Deployment, and run `helm upgrade` as soon as the command re
 ```bash
 kubectl delete deployment rdi-operator -n rdi --cascade=foreground
 ```
+
+### Update the database.ssl.mode values of MariaDB sources
+
+- **From**: RDI 2.2.x or earlier, with a MariaDB source
+- **When**: Before and after the upgrade
+- **Applies to**: VM and Helm installations
+
+Before the upgrade, check `database.ssl.mode` in the `advanced.source` section of each MariaDB source.
+In RDI 2.2.x and earlier, `preferred` was the default. It used Transport Layer Security (TLS)
+when the server supported it. RDI 2.4.0 has no equivalent mode. Its default, `disable`,
+turns off encryption.
+
+Prepare the new configuration before the upgrade. If the setting is missing or set to
+`preferred`, choose a mode that meets your encryption needs:
+
+- `verify-full` encrypts the connection and verifies the server certificate and hostname.
+- `verify-ca` encrypts the connection and verifies the server certificate.
+- `trust` encrypts the connection without verifying the server certificate.
+- Use `disable` only if you intend to connect without encryption.
+
+For other explicit values, use these replacements:
+
+| Value in RDI 2.2.x or earlier | Value in RDI 2.4.0 and later |
+| :-- | :-- |
+| `disabled` | `disable` |
+| `required` | `trust` |
+| `verify_ca` | `verify-ca` |
+| `verify_identity` | `verify-full` |
+
+If the setting is missing and the connection must stay encrypted throughout the upgrade,
+make sure MariaDB already requires TLS for the collector account. With this protection,
+MariaDB rejects the collector's unencrypted connection until you deploy the new TLS mode.
+
+As soon as the upgrade finishes, deploy the updated pipeline. A collector that still uses
+an old mode name fails to start.
+
+See
+[Connect over TLS or mTLS](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/my-sql-mariadb.md#7-connect-over-tls-or-mtls)
+for more information.
+
+### Replace the Oracle LogMiner batch properties
+
+- **From**: RDI 2.2.x or earlier, with an Oracle source that sets any of the Oracle properties
+  that RDI 2.4.0 ignores
+- **When**: After the upgrade
+- **Applies to**: VM and Helm installations
+
+RDI 2.4.0 and later ignore `log.mining.batch.size.*` and several other Oracle properties.
+Remove them, and set the log count properties in place of `log.mining.batch.size.*`. See
+[Tune LogMiner](/content/integrate/redis-data-integration/data-pipelines/prepare-dbs/oracle/_index.md#tune-logminer)
+to learn how to set them, and the
+[RDI 2.4.0 release notes](/content/integrate/redis-data-integration/release-notes/rdi-2-4-0.md)
+for the full list of properties.
 
 ### Validate your configurations before you redeploy them
 

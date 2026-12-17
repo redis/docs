@@ -218,7 +218,7 @@ Radar holds credentials for every cluster in your fleet, so treat the connection
 
 - **Encrypt the connection.** Redis Software connections always use HTTPS. For Redis Open Source, select **Use TLS** unless the instance is unencrypted and you accept that.
 - **Give Radar its own account on each cluster.** A dedicated account keeps Radar's access auditable and separate from any user's, and lets you limit what Radar can do.
-- **Protect the encryption key.** On a self-managed install, every credential Radar stores is encrypted with the key you supplied at install. Back that key up alongside the database and store the backup separately. See [Install Radar]({{< relref "/operate/radar/install#the-credential-encryption-key" >}}).
+- **Protect the encryption keys.** On a self-managed install, every credential Radar stores is protected by a key-encryption key (KEK). Back up the KEK alongside the database and store the backup separately. On an RPM install, also back up `/etc/mcm/mcm.env`. See [Install Radar]({{< relref "/operate/radar/install#credential-encryption-keys" >}}).
 
 ## Remove or reconnect a cluster
 

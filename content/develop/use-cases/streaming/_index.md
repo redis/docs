@@ -141,3 +141,4 @@ read the same stream at their own pace.
 * [Predis (PHP)](/content/develop/use-cases/streaming/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/streaming/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/streaming/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/streaming/ioredis/_index.md)

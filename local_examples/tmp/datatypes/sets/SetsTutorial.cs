@@ -221,6 +221,85 @@ public class SetsExample
         // REMOVE_END
 
 
+        // STEP_START member_expiration
+        db.KeyDelete("bikes:reserved");
+
+#pragma warning disable SER011 // Experimental in StackExchange.Redis 3.5.0
+        bool res32 = db.SetAdd("bikes:reserved", ["bike:1", "bike:2"], TimeSpan.FromSeconds(900));
+        Console.WriteLine(res32);   // >>> True
+
+        bool res33 = db.SetAdd("bikes:reserved", "bike:3");
+        Console.WriteLine(res33);   // >>> True
+
+        long[] res34 = db.SetMemberGetTimeToLive("bikes:reserved", ["bike:1", "bike:2", "bike:3"]);
+        Console.WriteLine(string.Join(", ", res34));    // >>> 899998, 899998, -1 (for example)
+        // STEP_END
+
+        // Tests for 'member_expiration' step.
+        // REMOVE_START
+        Assert.True(res32);
+        Assert.True(res33);
+        Assert.Equal(3, res34.Length);
+        Assert.InRange(res34[0], 895000, 900000);
+        Assert.InRange(res34[1], 895000, 900000);
+        Assert.Equal(-1, res34[2]);
+        db.KeyDelete("bikes:reserved");
+        // REMOVE_END
+
+
+        // STEP_START member_expiration_ms
+        db.KeyDelete("bikes:reserved");
+        db.SetAdd("bikes:reserved", ["bike:1", "bike:2"]);
+
+#pragma warning disable SER011 // Experimental in StackExchange.Redis 3.5.0
+        // A TTL that isn't a whole number of seconds is sent as SPEXPIRE.
+        ExpireResult[] res35 = db.SetMemberExpire("bikes:reserved", ["bike:1"], TimeSpan.FromMilliseconds(60500));
+        Console.WriteLine(string.Join(", ", res35));    // >>> Success
+
+        long[] res36 = db.SetMemberGetTimeToLive("bikes:reserved", ["bike:1", "bike:2"]);
+        Console.WriteLine(string.Join(", ", res36));    // >>> 60494, -1 (for example)
+
+        PersistResult[] res37 = db.SetMemberPersist("bikes:reserved", ["bike:1"]);
+        Console.WriteLine(string.Join(", ", res37));    // >>> Success
+
+        long[] res38 = db.SetMemberGetTimeToLive("bikes:reserved", ["bike:1"]);
+        Console.WriteLine(string.Join(", ", res38));    // >>> -1
+        // STEP_END
+
+        // Tests for 'member_expiration_ms' step.
+        // REMOVE_START
+        Assert.Equal([ExpireResult.Success], res35);
+        Assert.Equal(2, res36.Length);
+        Assert.InRange(res36[0], 55000, 60500);
+        Assert.Equal(-1, res36[1]);
+        Assert.Equal([PersistResult.Success], res37);
+        Assert.Equal([-1L], res38);
+        db.KeyDelete("bikes:reserved");
+        // REMOVE_END
+
+
+        // STEP_START member_expiration_at
+        db.KeyDelete("bikes:reserved");
+        db.SetAdd("bikes:reserved", ["bike:1", "bike:2"]);
+
+#pragma warning disable SER011 // Experimental in StackExchange.Redis 3.5.0
+        // 4102444800 is an example Unix time in the future (2100-01-01T00:00:00Z).
+        DateTime expiryTime = new(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        ExpireResult[] res39 = db.SetMemberExpire("bikes:reserved", ["bike:1"], expiryTime);
+        Console.WriteLine(string.Join(", ", res39));    // >>> Success
+
+        long[] res40 = db.SetMemberGetExpireDateTime("bikes:reserved", ["bike:1", "bike:2"]);
+        Console.WriteLine(string.Join(", ", res40));    // >>> 4102444800000, -1
+        // STEP_END
+
+        // Tests for 'member_expiration_at' step.
+        // REMOVE_START
+        Assert.Equal([ExpireResult.Success], res39);
+        Assert.Equal([4102444800000L, -1L], res40);
+        db.KeyDelete("bikes:reserved");
+        // REMOVE_END
+
+
         // HIDE_START
     }
 }

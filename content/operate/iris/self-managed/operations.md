@@ -37,7 +37,51 @@ The suite keeps no state in the cluster beyond Secrets. Data, agent keys, and qu
 
 Helm upgrades every component at the same time. Upgrade within one minor version, or from the last patch of the previous minor version to the new minor version. Don't skip a minor version.
 
-With `--atomic`, Helm returns to the previous revision by itself when the upgrade doesn't become ready. It reverts Kubernetes resources and Helm values, but it doesn't undo writes to Redis. A value that the new version refuses fails the render, names the field, and applies nothing.
+With `--atomic`, Helm returns to the previous revision by itself when the upgrade doesn't become ready. On Helm 4 the flag is `--rollback-on-failure`, and `--atomic` still works with a deprecation warning. It reverts Kubernetes resources and Helm values, but it doesn't undo writes to Redis. A value that the new version refuses fails the render, names the field, and applies nothing.
+
+With `global.iris.secrets.generate: true`, an upgrade fails while the Secrets the chart generated exist. [Hand them over](#hand-over-generated-credentials) before the first upgrade, and pass the handover overlay to every upgrade after it.
+
+### Hand over generated credentials
+
+The handover moves a release to `global.iris.secrets.generate: false` without changing any credential value. Do it once, after the install that generated the credentials, or before your first upgrade from `1.0.x`, whose installs created the same Secrets. It copies each service's data plane credential and internal token into two aggregate Secrets, `iris-dataplane-credentials` and `iris-internal-tokens`. The admin tokens, the control token, the session key, `gateway-keyring`, and `cluster-ca` stay where they are, and your references keep naming them.
+
+1. Get the script from the chart of the version you upgrade to:
+
+   ```bash
+   helm pull redis-ai/redis-iris --version <chart-version> --untar
+   ```
+
+1. Run it with every service you installed in `PRODUCTS`. It creates the aggregates and prints the values overlay:
+
+   ```bash
+   NAMESPACE=<namespace-name> PRODUCTS="memory playbook lens context-gateway intent" \
+     bash redis-iris/scripts/handover-credentials.sh > handover-values.yaml
+   ```
+
+1. Upgrade with your values and the overlay, then verify:
+
+   ```bash
+   helm upgrade iris redis-ai/redis-iris --version <chart-version> \
+     --namespace <namespace-name> -f iris-values.yaml -f handover-values.yaml
+   helm test iris --namespace <namespace-name> --logs
+   ```
+
+Keep `handover-values.yaml` with your values files. The script changes and deletes nothing that exists, and it passes values only through pipes, never on a command line. If a run stops partway, fix the cause and run it again. The per-service Secrets stay. Keep them while you might roll back to a revision from before the handover, which reads them again.
+
+To add a service later, add its `<service>-dp` and `<service>` keys to the two aggregates, and create its admin token Secret, before the upgrade that turns it on.
+
+### Upgrade from 1.0
+
+Upgrade to `1.1.1` from `1.0.1`, the last `1.0` patch.
+
+1. [Hand over the generated credentials](#hand-over-generated-credentials), and pass `handover-values.yaml` to the upgrade. Without it, the upgrade fails and lists the Secrets that `1.0` generated.
+1. For Agent Memory, `1.1.1` sets `memory.shared.license.license_path` to the mounted suite license, `/etc/redis-agent-memory/license`. Before you upgrade, check how Memory reads its license:
+   - With `license_key` in Memory's values, set `memory.shared.license.license_path: null`. The render fails until you do, because Memory refuses both.
+   - With `license_key` in a `memory.secrets` Secret (`secretName` or `additionalSecrets`), also set `memory.shared.license.license_path: null`. The chart can't see that key, so Memory refuses to start instead.
+   - With a custom `memory.license.mountDir` or `memory.license.fileName`, set `memory.shared.license.license_path` to the path they give.
+   - With a Memory configuration Secret you supply (`memory.config.existingSecret` or `memory.controlplane.config.existingSecret`), the chart renders no Memory configuration, so set `license.license_path` in that Secret.
+1. For Context Gateway, follow [Upgrade from 1.0](/content/operate/iris/context-gateway/self-managed/operations.md#upgrade-from-10).
+1. Upgrade the release as described in [Upgrade](#upgrade).
 
 ### Recover an interrupted upgrade
 
@@ -161,12 +205,12 @@ Restore into a namespace with the same name. Workload identity trusts the Servic
    kubectl -n <namespace-name> apply -f iris-secrets.json
    ```
 
-1. Install the same chart version with the same values. The chart finds its generated credentials and reuses them:
+1. Install the same chart version with the same values and the [handover overlay](#hand-over-generated-credentials), which uses the restored credentials. With `global.iris.secrets.generate: true`, the install refuses the restored Secrets:
 
    ```bash
    helm install iris ./redis-iris-<chart-version>.tgz \
      --namespace <namespace-name> \
-     -f iris-values.yaml \
+     -f iris-values.yaml -f handover-values.yaml \
      --wait --timeout 10m
    ```
 
@@ -250,7 +294,7 @@ The agent keys of a removed service stay in the Identity Service. [Revoke them](
    kubectl -n <namespace-name> get pods,serviceaccounts,roles,rolebindings,configmaps -l app.kubernetes.io/instance=iris
    ```
 
-   To reinstall later with the same credentials, stop here.
+   To reinstall later with the same credentials, stop here, and reinstall with the [handover overlay](#hand-over-generated-credentials). With `global.iris.secrets.generate: true`, the reinstall refuses these Secrets.
 
 1. To remove everything, delete it:
 

@@ -4,7 +4,7 @@ categories:
 - docs
 - develop
 - ai
-description: Store and retrieve a conversation, then recall long-term memory with Python, HTTP, or the Iris CLI.
+description: Store and retrieve a conversation, then recall long-term memory with Python, TypeScript, cURL, or the Iris CLI.
 hideListLinks: true
 linktitle: Quickstart
 title: Redis Agent Memory quickstart
@@ -39,8 +39,16 @@ Follow one tab throughout the page. The Python SDK and command-line interface (C
     ```bash
     python -m venv .venv
     source .venv/bin/activate
-    python -m pip install 'redis-iris>=1.0.0'
+    python -m pip install 'redis-iris>=1.4.0'
     ```
+
+1. For TypeScript, use Node.js 22 or later and install the Agent Memory SDK.
+
+    ```bash
+    npm install '@redis-iris/agent-memory@^1.5.0'
+    ```
+
+1. For cURL, install `curl` and `jq`.
 
 1. Open the Redis Agent Memory service in the Redis Cloud console. On the **Configuration** tab, copy the **Store ID** and the URL from the **URL List**. Save them with your API key in `.env`. Use the endpoint's base address, including `https://`, without the `/iris/data/v1/agent-memory/...` path.
 
@@ -56,7 +64,14 @@ Follow one tab throughout the page. The Python SDK and command-line interface (C
     set -a; source .env; set +a
     ```
 
-1. Expand an example to copy the complete program. Save it as `quickstart.py`, `quickstart.cli.sh`, or `quickstart.sh` (cURL), then run `python quickstart.py`, `bash quickstart.cli.sh`, or `bash quickstart.sh`.
+1. Expand an example to copy the complete program. Use the file name and command for your tab.
+
+    | Tab | File | Command |
+    |:----|:-----|:--------|
+    | Python | `quickstart.py` | `python quickstart.py` |
+    | TypeScript | `quickstart.mts` | `npx tsx quickstart.mts` |
+    | cURL | `quickstart.sh` | `bash quickstart.sh` |
+    | CLI | `quickstart.cli.sh` | `bash quickstart.cli.sh` |
 
 Keep `.env` out of source control and keys out of application logs and model prompts. Use [`iris.toml` profiles]({{< relref "/develop/ai/context-engine/sdk-and-cli" >}}) for several deployments.
 
@@ -67,7 +82,7 @@ For a self-managed service with ownership enforcement, use the authenticated cli
 
 `AgentMemory.from_env()` reads the connection values. Its `.client` property exposes every Agent Memory operation; the `conversation`, `recall`, `remember`, and `forget` methods cover the common agent tasks. Check that the overall status and each feature are `HEALTHY`.
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-connect" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-connect" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 <a id="1-build-conversation-context-with-session-memory"></a>
 
@@ -75,7 +90,7 @@ For a self-managed service with ownership enforcement, use the authenticated cli
 
 Session memory is the conversation transcript. Each message is an event, stored with the conversation's session ID and the sender's actor ID. Save a user's travel plans:
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-save" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-save" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Run the write once. Repeating it with a new idempotency key adds the same message again.
 
@@ -83,7 +98,7 @@ Run the write once. Repeating it with a new idempotency key adds the same messag
 
 Retrieve the session to check that the message was stored:
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-transcript" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-transcript" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 > [!NOTE]
 > **What to expect:** One `USER` event from `quickstart-user` with the travel message. Redis Agent Memory adds an event ID and timestamps, so the application can recover the conversation later using only the session ID.
@@ -94,7 +109,7 @@ Retrieve the session to check that the message was stored:
 
 Redis Agent Memory processes session events in the background and creates long-term memories for information that may be useful in later conversations. You configured the extraction cadence to one minute when you created the service. The examples search every 10 seconds until a memory appears; the CLI runs one search, so rerun it if the result is empty.
 
-{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-recall" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart" step="agent-memory-quickstart-recall" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 > [!NOTE]
 > **What to expect:** Results similar to `User is vegetarian` and `User prefers spicy food`. Your application did not create these memories directly. Redis Agent Memory derived them from the session event. The exact text and memory types can vary.
@@ -103,9 +118,9 @@ The extracted memory remains searchable after the session expires, subject to th
 
 ## Clean up
 
-Delete the quickstart session and every memory owned by `quickstart-user`. `forget` is the right-to-erasure operation and cannot be undone.
+Run cleanup only on the store and owner you used for the quickstart. The examples delete the quickstart session and memories owned by `quickstart-user`. The CLI also deletes that owner’s other sessions.
 
-{{< clients-example set="iris_agent_memory_quickstart_delete" step="agent-memory-quickstart-delete" description="" lang_filter="Python (Iris),CLI (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_quickstart_delete" step="agent-memory-quickstart-delete" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris),CLI (Iris)" footer="hide" />}}
 
 ## Next steps
 

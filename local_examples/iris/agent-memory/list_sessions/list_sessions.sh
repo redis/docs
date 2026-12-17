@@ -12,6 +12,16 @@ curl --fail-with-body --silent --show-error --get \
   --data-urlencode "ownerId=$OWNER_ID" | jq -r '.items[].sessionId'
 # STEP_END
 
+# STEP_START agent-memory-list-sessions-window
+END=$(date -u +%s)
+START=$((END - 7 * 24 * 60 * 60))
+curl --fail-with-body --silent --show-error --get "$MEMORY_API/sessions" -H "$AUTH" \
+  --data-urlencode "ownerId=$OWNER_ID" --data-urlencode 'limit=20' \
+  --data-urlencode "updatedAtGte=$(jq -nr --argjson time "$START" '$time | todateiso8601')" \
+  --data-urlencode "updatedAtLt=$(jq -nr --argjson time "$END" '$time | todateiso8601')" |
+  jq '.items[] | {sessionId, updatedAt}'
+# STEP_END
+
 # STEP_START agent-memory-list-sessions-sorted
 CURSOR=''
 while :; do

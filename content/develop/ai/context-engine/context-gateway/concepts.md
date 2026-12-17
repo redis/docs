@@ -91,7 +91,7 @@ The application programming interface (API) values for these modes are `FULL` an
 
 Caching and compression address different needs. Caching reuses results across repeated calls. Compression lets an agent work with a large result without receiving it all at once.
 
-Both features require a Redis database configured for the Gateway and must be enabled in both the deployment and the Gateway configuration. Caching and compression are disabled on Redis Cloud in this release.
+Both features require a Redis database configured for the Gateway and must be enabled in both the deployment and the Gateway configuration. On Redis Cloud, a Gateway created before caching and compression were available shows both as disabled until you enable them.
 
 ### Caching {#cache}
 

@@ -132,6 +132,20 @@ command. Replication is asynchronous, so a replica can return stale data.
 Console.WriteLine(db.StringGet("foo", CommandFlags.PreferReplica)); // prints bar
 ```
 
+From v3.5.0, the replica flags handle two cases that used to fail:
+
+-   A replica that replies `LOADING` is left out of replica selection for about 2 seconds.
+    A command with `PreferReplica` goes to the next replica, and then to the primary.
+    A command with `DemandReplica` has nowhere else to go, so the first call throws a
+    `RedisServerException` whose `Kind` is `RedisErrorKind.Loading`. For the next 2 seconds,
+    `DemandReplica` calls throw a `RedisConnectionException` with the failure type
+    `UnableToResolvePhysicalConnection`, even though the replica connections are up.
+    A loading primary still throws the `LOADING` error.
+-   A transaction that queues a primary-only command, such as a write, runs on the primary even
+    if you pass `PreferReplica`. Earlier versions sent the transaction to a replica, which rejected
+    the command. A transaction that queues only reads still follows the flags you pass.
+    `DemandReplica` is unchanged, so a transaction with a write still fails.
+
 ## Connect to your production Redis with TLS
 
 When you deploy your application, use TLS and follow the [Redis security](/content/operate/oss_and_stack/management/security/_index.md) guidelines.

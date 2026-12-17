@@ -140,7 +140,7 @@ For each specified member, apply the expiration only when the new expiration is 
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="sexpire" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Member expiration: Set a TTL in seconds on individual set members using SEXPIRE, with conditional options (NX, GT) when you need fine-grained control over member lifecycle" difficulty="intermediate" >}}
+{{< clients-example set="cmds_set_expiration" step="sexpire" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Member expiration: Set a TTL in seconds on individual set members using SEXPIRE, with conditional options (NX, GT) when you need fine-grained control over member lifecycle" difficulty="intermediate" >}}
 > SEXPIRE no-key 20 NX MEMBERS 2 member1 member2
 1) (integer) -2
 2) (integer) -2

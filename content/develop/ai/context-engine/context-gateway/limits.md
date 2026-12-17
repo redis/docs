@@ -57,7 +57,7 @@ See [compression configuration](/content/operate/iris/context-gateway/self-manag
 | --- | --- | --- |
 | Data model | Fixed maximum of 1 MiB of JSON. | Reduce the model before submitting it. |
 | Tool result page | Up to 100 records. | One page may not include every matching record. |
-| Records collected for a handle | 10,000 rows by default, configurable through `compression.max_surface_items`. | Eligible filter/text captures can continue across pages, subject to byte and time limits. Semantic/hybrid top-K results are not continued. |
+| Records collected for a handle | 10,000 rows by default, configurable through `compression.max_surface_items`. | Explicit `run_tool_as_handle` captures of eligible filter or text queries can continue across pages, subject to byte and time limits. Automatic captures hold only the returned page. Semantic and hybrid top-K results are not continued. |
 
 A successful search or capture can still be incomplete. Inspect `completeness`, `over`, and `warning` before treating counts of captured rows as totals for the source. Paging a handle does not retrieve records that were never captured. See [stored-result interpretation](/content/develop/ai/context-engine/context-gateway/mcp.md#inspect-retrieve-and-release).
 
@@ -120,6 +120,7 @@ The failure metadata contains `reason` and `completion`. For an Upstream failure
 | `handle_not_created` | An explicit capture could not create a handle for another reason, such as result size, format, or policy. Inspect `handleOutcome` and the explanation. | Resolve the capture problem and check `completion` before requesting capture again. |
 | `gateway_unavailable` | A handle tool could not read the Gateway database. | Retry the read with bounded backoff. Ask your administrator to check the Gateway database if failures persist. |
 | `embedding_unavailable` | A Context Surface semantic or hybrid search tool could not reach its embedding service. | Ask your administrator to check the embedding service before retrying the search. |
+| `embedding_model_unsupported` | The deployment does not serve the embedding model recorded for the Context Surface. The call was `not_dispatched`. | Use a tool that does not search by meaning, or ask your administrator to configure that embedding model. |
 
 ### Read raw Python MCP errors
 

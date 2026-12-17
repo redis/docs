@@ -386,7 +386,10 @@ For HTTP updates, send `databaseId: null`, `cache: "DISABLED"`, and `compression
 
 ### Compression database requirements
 
-Compression requires a reachable database with Redis JSON support and `maxmemory-policy noeviction`.
+Compression requires a reachable database with Redis JSON support and a `volatile-*` eviction policy or `noeviction`. A finite `maxmemory` with `volatile-ttl` is recommended.
+
+- On self-managed deployments, `noeviction` and a `maxmemory` of 0 still pass, with a deprecation warning. Releases before 1.1 accept only `noeviction`.
+- A Redis Cloud Gateway database must also be an active Pro or Essentials database with the default user enabled and a public endpoint, and cannot be Active-Active.
 
 | Situation | Behavior |
 | --- | --- |

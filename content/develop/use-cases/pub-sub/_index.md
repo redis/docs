@@ -126,3 +126,4 @@ Each guide includes a runnable interactive demo for each of the following client
 * [Predis (PHP)](/content/develop/use-cases/pub-sub/php/_index.md)
 * [redis-rb (Ruby)](/content/develop/use-cases/pub-sub/ruby/_index.md)
 * [redis-rs (Rust)](/content/develop/use-cases/pub-sub/rust/_index.md)
+* [ioredis (Node.js)](/content/develop/use-cases/pub-sub/ioredis/_index.md)

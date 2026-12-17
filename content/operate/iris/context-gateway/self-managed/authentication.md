@@ -15,20 +15,32 @@ hideListLinks: true
 
 | Credential | Who presents it to whom | Secret / key | Auto-generated? | What it unlocks |
 | --- | --- | --- | --- | --- |
-| Control Plane admin token | Operator → Control Plane (`:9100`) | The Secret in `controlplane.adminToken` / `token` | No | Gateway and Upstream management: `/iris/v1/context-gateway/gateways` |
-| Control Plane internal token | Identity Service → Control Plane | The Secret in `controlplane.internalToken` / `token` | No | Checking that the Gateway in a grant exists |
-| Data Plane runtime token | Data Plane → Identity Service | The Secret in `dataplane.runtimeToken` / `token` | No | Checking agent keys for `context-gateway` |
-| Identity Service control token | Operator → Identity Service (`:9200`) | Set on the Identity Service release. By default the Identity Service chart generates it (`control.autoGenerate: true`), so read it from the Secret the chart generates | Yes, by default | Creating, listing, rotating, and revoking agent keys |
+| Control Plane admin token | Operator → Control Plane (`:9100`) | `iris-context-gateway-admin-token` / `token`, the Secret `contextGateway.controlplane.adminToken.existingSecret` names | Yes, by default | Gateway and Upstream management: `/iris/v1/context-gateway/gateways` |
+| Control Plane internal token | Identity Service → Control Plane | `iris-context-gateway-internal-token` / `context-gateway` | Yes, by default | Checking that the Gateway in a grant exists |
+| Data Plane runtime token | Data Plane → Identity Service | `iris-context-gateway-dataplane-credential` / `context-gateway-dp` | Yes, by default | Checking agent keys for `context-gateway` |
+| Identity Service control token | Operator → Identity Service (`:9200`) | `iris-identity-service-control-token` / `token` | Yes, by default | Creating, listing, rotating, and revoking agent keys |
 | Agent key | Agent → Data Plane (`:8083`) | None. Returned once when minted or rotated | No | Listing and calling tools on the Gateways its grants name |
 | Identity provider access token | Agent → Data Plane (`:8083`) | None. Issued by your identity provider | No | With the `gateway_user` role, every Gateway in the tenant. Without it, none |
 
 The admin, internal, and runtime tokens must be distinct. An agent key gets `401` from the Control Plane. No credential that an agent presents is sent to an Upstream.
 
-The chart consumes externally created token files. Provision the admin, internal, and runtime Secrets before installing the release.
+How these tokens are provisioned depends on the suite's credential mode, `global.iris.secrets.generate`:
+
+- **Generated credentials (`true`, the default).** The first install creates the admin, internal, runtime, and control token Secrets with the names in the table. Don't create Secrets at those names yourself: the install refuses an existing Secret at a name it expects to generate. To use your own admin token, create it under another name and set `contextGateway.controlplane.adminToken.existingSecret` to it. Before the first upgrade, [hand the credentials over](/content/operate/iris/self-managed/operations.md#hand-over-generated-credentials).
+- **Supplied credentials (`false`).** Use this mode after a handover, or to provision every credential yourself, for example for a GitOps render. The chart generates nothing. Provision these Secrets before you install: the runtime token as key `context-gateway-dp` in the Secret `global.iris.secrets.dataplaneServiceCredentials.existingSecret` names, the internal token as key `context-gateway` in the Secret `global.iris.secrets.controlplaneInternalTokens.existingSecret` names, and the admin and control tokens at the names their references give. See [Credentials](/content/operate/iris/self-managed/_index.md#credentials).
+
+Read a generated token from its Secret, for example the admin token:
+
+```bash
+kubectl -n <namespace-name> get secret iris-context-gateway-admin-token \
+  -o jsonpath='{.data.token}' | base64 --decode
+```
+
+In Admin Token mode (`ui.sso.enabled: false`), the release notes print one command that outputs every installed service's admin token.
 
 ## Control Plane admin token
 
-The examples use the admin token in `Authorization: Bearer <token>` for Gateway and Upstream operations. Deployments that configure `controlplane.config.auth.oidc` can also authorize administrators with identity provider access tokens. The admin token remains available, and the health routes need no credential.
+The examples use the admin token in `Authorization: Bearer <token>` for Gateway and Upstream operations. Deployments that configure `controlplane.config.auth.oidc` can also authorize administrators with identity provider access tokens. The admin token remains available, and the health routes need no credential. In [multi-tenant mode](/content/operate/iris/context-gateway/self-managed/configuration.md#multi-tenant-mode), the Control Plane refuses the admin token, so use an identity provider access token with the tenant claim.
 
 Load the token from your Secret before you call the Control Plane:
 

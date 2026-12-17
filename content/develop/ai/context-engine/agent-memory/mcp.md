@@ -27,7 +27,9 @@ For the Python client, use Python 3.10 or later and install these dependencies:
 python -m pip install mcp==2.3.0 httpx2==2.13.1
 ```
 
-**HTTP**
+For TypeScript, run the complete `.mts` example with `npx tsx`. It uses the built-in `fetch` API.
+
+**cURL**
 
 ```bash
 curl --version
@@ -66,13 +68,19 @@ Call `tools/list` on an initialized connection to get the input schemas. Tool ar
 
 `edit_long_term_memory` and `upsert_long_term_memory` accept `expected_revision` to apply a change only when the memory's `revision` is current. The write tools accept `idempotency_key` so a retry replays the original result instead of writing twice.
 
+Semantic results can include a `score` between 0 and 1. For example, `"score": 0.87` indicates a higher similarity than `"score": 0.63`. Filter-only results omit it.
+
+Set `hybrid: true` with `text` to combine keyword and vector rankings. Results include `hybrid_score`. Omit `similarity_threshold` from hybrid requests. An unsupported database returns the tool error `hybrid_search_unsupported`. See [Combine keyword and semantic search](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#combine-keyword-and-semantic-search) for query limits and retry behavior.
+
+Call `search_long_term_memory` with `refresh_ttl: true` to refresh expiry for the returned memories. Document-managed memories keep their own expiry. Use a credential with store write permission. See [Refresh memory expiry on retrieval](/content/develop/ai/context-engine/agent-memory/long-term-memory.md#refresh-memory-expiry-on-retrieval) for the expiry rule.
+
 ## Connect a client
 
 This client connects, lists the tools, creates a memory, searches for it, and then deletes it.
 
 Copy the complete program and save it as `mcp_client.py` or `mcp_client.sh`. Run `python mcp_client.py` or `bash mcp_client.sh` with the connection values you exported.
 
-{{< clients-example set="iris_agent_memory_mcp_client" step="agent-memory-mcp-client" description="" lang_filter="Python (Iris),cURL (Iris)" footer="hide" />}}
+{{< clients-example set="iris_agent_memory_mcp_client" step="agent-memory-mcp-client" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
 Expect the tool names, followed by the created memory ID, a search result that contains the memory, and the deleted memory ID. A request or tool error stops the program with an error.
 

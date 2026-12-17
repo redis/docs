@@ -109,6 +109,58 @@
           "description": ""
         }
       }
+    ],
+    "nredisstack_sync": [
+      {
+        "signature": "KeyBless(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key to protect; the key must exist."
+          },
+          {
+            "name": "bless",
+            "type": "BlessFlags",
+            "description": "The flags to turn on."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "bool",
+          "description": "true if the key's flags changed; false if they were already set."
+        }
+      }
+    ],
+    "nredisstack_async": [
+      {
+        "signature": "KeyBlessAsync(RedisKey key, BlessFlags bless, CommandFlags flags = CommandFlags.None)",
+        "params": [
+          {
+            "name": "key",
+            "type": "RedisKey",
+            "description": "The key to protect; the key must exist."
+          },
+          {
+            "name": "bless",
+            "type": "BlessFlags",
+            "description": "The flags to turn on."
+          },
+          {
+            "name": "flags",
+            "type": "CommandFlags",
+            "description": "The flags to use for this operation."
+          }
+        ],
+        "returns": {
+          "type": "Task<bool>",
+          "description": "true if the key's flags changed; false if they were already set."
+        }
+      }
     ]
   }
 }

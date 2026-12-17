@@ -76,11 +76,14 @@ warnings.filterwarnings('ignore')
 from redisvl.extensions.cache.llm import SemanticCache
 from redisvl.utils.vectorize import HFTextVectorizer
 
+# embedding model, shared by every cache in this guide
+vectorizer = HFTextVectorizer("redis/langcache-embed-v2")
+
 llmcache = SemanticCache(
-    name="llmcache",                                          # underlying search index name
-    redis_url="redis://localhost:6379",                       # redis connection url string
-    distance_threshold=0.1,                                   # semantic cache distance threshold (Redis COSINE [0-2], lower is stricter)
-    vectorizer=HFTextVectorizer("redis/langcache-embed-v2"),  # embedding model
+    name="llmcache",                     # underlying search index name
+    redis_url="redis://localhost:6379",  # redis connection url string
+    distance_threshold=0.1,              # semantic cache distance threshold (Redis COSINE [0-2], lower is stricter)
+    vectorizer=vectorizer,
 )
 ```
 
@@ -521,6 +524,7 @@ Let's store multiple users' data in our cache with similar prompts and ensure we
 ```python
 private_cache = SemanticCache(
     name="private_cache",
+    vectorizer=vectorizer,
     filterable_fields=[{"name": "user_id", "type": "tag"}]
 )
 
@@ -536,12 +540,6 @@ private_cache.store(
     filters={"user_id": "def"},
 )
 ```
-
-    You try to use a model that was created with version 4.1.0, however, your version is 3.4.1. This might cause unexpected behavior or errors. In that case, try to update to the latest version.
-    
-    
-    
-
 
 
 
@@ -583,6 +581,7 @@ Multiple `filterable_fields` can be defined on a cache, and complex filter expre
 
 complex_cache = SemanticCache(
     name='account_data',
+    vectorizer=vectorizer,
     filterable_fields=[
         {"name": "user_id", "type": "tag"},
         {"name": "account_type", "type": "tag"},
@@ -611,12 +610,6 @@ complex_cache.store(
     filters={"user_id": "abc", "account_type": "checking"},
 )
 ```
-
-    You try to use a model that was created with version 4.1.0, however, your version is 3.4.1. This might cause unexpected behavior or errors. In that case, try to update to the latest version.
-    
-    
-    
-
 
 
 

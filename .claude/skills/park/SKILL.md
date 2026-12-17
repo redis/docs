@@ -92,6 +92,17 @@ gh api repos/<owner>/<repo>/issues/<n> \
   --jq '{state, state_reason, milestone: .milestone.title, updated_at, closed_at}'
 ```
 
+**Pin every file the page calls into, not only the headline files.** A blob-identity check at
+unpark ("both blobs unchanged, so no signature moved") discharges only what the manifest pinned.
+On DOC-6829 it missed a compile error, because the serializer classes the page's bean wiring used
+lived in files nobody pinned. Record the blob SHA of each file the page's snippets reference, and
+unpark re-pins them at the *release* tag, not an earlier milestone. A manifest's own correction
+notes are as fallible as the page they correct, so verify them before following them.
+
+For a project that rebases and closes PRs (Spring Data does), `merged` stays false forever. Write
+the trigger as a test on the release tag, such as the file existing at a non-prerelease tag, not
+as a PR state.
+
 Record URL + snapshot in the sources table, and the re-fetch command for unpark. Add a
 **confidence-tagged** summary of the API/behaviour the page assumes (LOW for docs written
 against an unmerged diff — and say *why* it's low, e.g. "signatures differed between two reads

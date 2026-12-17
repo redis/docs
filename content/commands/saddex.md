@@ -168,7 +168,7 @@ Retain the TTL of members that already exist in the set. New members are added w
 
 ## Examples
 
-{{< clients-example set="cmds_set_expiration" step="saddex" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,PHP,Ruby" description="Conditional add with expiration: Add set members with a TTL using SADDEX, with MNX and KEEPTTL to control what happens to existing members" difficulty="intermediate" >}}
+{{< clients-example set="cmds_set_expiration" step="saddex" lang_filter="Python,Node.js,ioredis,Java-Sync,Go,C#-Sync (SE.Redis),PHP,Ruby" description="Conditional add with expiration: Add set members with a TTL using SADDEX, with MNX and KEEPTTL to control what happens to existing members" difficulty="intermediate" >}}
 > SADDEX myset EX 300 MEMBERS 2 member1 member2
 (integer) 1
 > STTL myset MEMBERS 2 member1 member2

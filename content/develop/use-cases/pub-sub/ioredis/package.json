@@ -1,0 +1,16 @@
+{
+  "name": "redis-pub-sub-ioredis-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redis pub/sub demo with ioredis",
+  "main": "demo_server.js",
+  "scripts": {
+    "start": "node demo_server.js"
+  },
+  "dependencies": {
+    "ioredis": "^6.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

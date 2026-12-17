@@ -50,7 +50,7 @@ Include query parameters in a `GET` request to generate an optimized shard place
 |-------|------|-------------|
 | avoid_nodes | list of integers | Comma-separated list of cluster node IDs to avoid when placing the database’s shards and binding its endpoints (for example, `avoid_nodes=1,2`) |
 | memory_size | integer (default:&nbsp;0) | Database memory limit (0 is unlimited), expressed in bytes |
-| shards_count | integer, <nobr>(range: 1-512)</nobr> (default:&nbsp;1) | Number of database server-side shards |
+| shards_count | integer, <nobr>(range: 1-512)</nobr> (default:&nbsp;1) | Number of primary shards in the database. Doesn't include replica shards. |
 | shards_placement | `dense` <br />`sparse` | Control the density of shards <br /> `dense`: Shards reside on as few nodes as possible <br /> `sparse`: Shards reside on as many nodes as possible |
 | bigstore_ram_size | integer (default:&nbsp;0) | Memory size of bigstore RAM part, expressed in bytes |
 | replication | `enabled`<br />`disabled` | In-memory database replication mode |

@@ -180,8 +180,8 @@ Once the Prometheus and Grafana Docker containers are running, and Prometheus is
 
 Redis publishes preconfigured dashboards for Redis Cloud and Grafana:
 
-* The [subscription status dashboard](https://grafana.com/grafana/dashboards/18406-subscription-status-dashboard/) provides an overview of your Redis Cloud subscriptions.
-* The [database status dashboard](https://grafana.com/grafana/dashboards/18407-database-status-dashboard/) displays specific database metrics, including latency, memory usage, ops/second, and key count.
+* The [subscription status dashboard](https://github.com/redis-field-engineering/redis-enterprise-observability/blob/main/grafana/dashboards/grafana_v9-11/cloud/basic/redis-cloud-subscription-dashboard_v9-11.json) provides an overview of your Redis Cloud subscriptions. It is also available on [Grafana Labs](https://grafana.com/grafana/dashboards/18406-subscription-status-dashboard/).
+* The [database status dashboard](https://github.com/redis-field-engineering/redis-enterprise-observability/blob/main/grafana/dashboards/grafana_v9-11/cloud/basic/redis-cloud-database-dashboard_v9-11.json) displays specific database metrics, including latency, memory usage, ops/second, and key count. It is also available on [Grafana Labs](https://grafana.com/grafana/dashboards/18407-database-status-dashboard/).
 * The [Active-Active dashboard](https://github.com/redis-field-engineering/redis-enterprise-observability/blob/main/grafana/dashboards/grafana_v9-11/cloud/basic/redis-cloud-active-active-dashboard_v9-11.json) displays metrics specific to [Active-Active databases](/content/operate/rc/databases/active-active/_index.md).
 
 > [!NOTE]

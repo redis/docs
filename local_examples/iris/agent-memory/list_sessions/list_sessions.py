@@ -12,6 +12,18 @@ for session_id in memory.sessions(OWNER_ID):
     print(session_id)
 # STEP_END
 
+# STEP_START agent-memory-list-sessions-window
+from datetime import datetime, timedelta, timezone
+
+end = datetime.now(timezone.utc)
+start = end - timedelta(days=7)
+activity = memory.client.list_sessions(
+    owner_id=OWNER_ID, updated_at_gte=start, updated_at_lt=end, limit=20,
+)
+for item in activity.items:
+    print(item.session_id, item.updated_at)
+# STEP_END
+
 # STEP_START agent-memory-list-sessions-sorted
 cursor = None
 while True:

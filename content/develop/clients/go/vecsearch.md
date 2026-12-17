@@ -121,6 +121,19 @@ model:
 {{< clients-example set="home_query_vec" step="embedder" lang_filter="Go" description="Practical pattern: Initialize a feature extraction pipeline for generating text embeddings" difficulty="beginner" >}}
 {{< /clients-example >}}
 
+### Compress vectors with SQ8
+
+From Redis 8.12 and go-redis 9.24.0, an `HNSW` field can store its vectors with
+[SQ8](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-vector-compression),
+an 8-bit scalar quantization that uses less memory at some cost in search
+accuracy. To use it, set `Compression` to `"SQ8"` in the `FTHNSWOptions` of the field. You can also set `TrainingThreshold`.
+The training threshold is the number of vectors that the field
+keeps at full precision before Redis learns the quantization parameters.
+SQ8 supports only `FLOAT32` and `FLOAT16` vectors. The client doesn't check this, so the server rejects other types when you create the index.
+
+{{< clients-example set="hnsw_sq8" step="hnsw_sq8" lang_filter="Go" description="Vector compression: Create an HNSW vector field with SQ8 compression and a training threshold, then check the settings that FT.INFO reports" difficulty="intermediate" >}}
+{{< /clients-example >}}
+
 ## Add data
 
 You can now supply the data objects, which will be indexed automatically

@@ -29,6 +29,8 @@ For this use case the helper exposes:
 
 {{HELPER_API_SURFACE}}
 
+**State the client contract, not just the method names.** Say whether the client passed to the helper decodes responses, and what type each method returns (for example, "ids are `str`"). A helper written for a decoding client returns `bytes` ids on a default redis-py client, and it passes any test that only uses one client mode. In the matchmaking pilot, one of two otherwise identical builds failed three hidden tests for this reason alone, because the brief never said which client to expect.
+
 ### For ML / vector-search use cases — embedding library
 
 *(Skip this section if the use case doesn't involve embeddings.)*

@@ -42,6 +42,6 @@ If the vector passed in is an array of float convert it to a byte string.
 * **Return type:**
   *Self*
 
-#### `model_config: ClassVar[ConfigDict] = {}`
+#### `model_config: ClassVar[ConfigDict] = {'validate_assignment': True}`
 
 Configuration for the model, should be a dictionary conforming to [ConfigDict][pydantic.config.ConfigDict].

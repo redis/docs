@@ -111,6 +111,23 @@ for item in children.items:
     print(item.path, item.namespace_id, item.state)
 # STEP_END
 
+# STEP_START namespace-search
+cursor = None
+while True:
+    page = memory.client.search_namespaces(request={
+        "query": "jap",
+        "match": "PREFIX",
+        "filter_": {"parent_id": namespace_id},
+        "limit": 20,
+        "cursor": cursor,
+    })
+    for item in page.items:
+        print(item.namespace_id, item.path)
+    cursor = page.next_cursor
+    if not cursor:
+        break
+# STEP_END
+
 # STEP_START namespace-sort
 namespaces = memory.client.list_namespaces(
     scope=models.NamespaceScope.SHARED,
