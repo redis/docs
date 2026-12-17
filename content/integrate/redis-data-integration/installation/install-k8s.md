@@ -104,6 +104,10 @@ and `redis/rdi-monitor` images are not required.
 If you plan to use Spanner as a source for your pipeline, you'll also need
 [redis/rdi-flink-collector](https://hub.docker.com/r/redis/rdi-flink-collector).
 
+If you use an Azure Cosmos DB lease, also mirror
+[redis/rdi-cosmos-lease-sidecar](https://hub.docker.com/r/redis/rdi-cosmos-lease-sidecar)
+with the tag matching your RDI version.
+
 If you plan to use Snowflake as a source for any of your pipelines, you'll also need
 [riotx/riotx:v1.12.0](https://hub.docker.com/r/riotx/riotx):
 [RIOT-X](https://redis.github.io/riotx/), a data ingestion and replication tool for Redis.
