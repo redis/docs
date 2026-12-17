@@ -54,9 +54,12 @@ In applications serving multiple users or contexts, you often want separate cach
 
 ### Redis vs LangCache managed service
 
+> [!WARNING]
+> `LangCacheSemanticCache` is deprecated because the Redis LangCache service is approaching end of life, and it will be removed in a future release. For a managed replacement, use [Redis Iris Playbooks](https://redis.io/agent-playbooks/) through the [`redis-iris`](https://pypi.org/project/redis-iris/) SDK. To run the cache yourself, use `SemanticCache` with a Redis 8 database.
+
 `SemanticCache` stores data in your Redis deployment and uses RedisVL’s search index under the hood—you control sizing, networking, and advanced filtering with [FilterExpression]({{< relref "../api/filter" >}}).
 
-If you prefer a hosted semantic cache that is operated as a service you can use `LangCacheSemanticCache` (install `redisvl[langcache]`). It uses the LangCache API endpoint instead of Redis directly. While these are similar, they do not share all the same properties. Refer to [Cache LLM Responses]({{< relref "../user_guide/how_to_guides/llmcache" >}}) to see `SemanticCache` in detail, and [Use LangCache as the LLM Cache Backend]({{< relref "../user_guide/how_to_guides/langcache_semantic_cache" >}}) covers `LangCacheSemanticCache` in detail.
+`LangCacheSemanticCache` is the deprecated hosted alternative. It uses the LangCache API endpoint instead of Redis directly. While these are similar, they do not share all the same properties. Refer to [Cache LLM Responses]({{< relref "../user_guide/how_to_guides/llmcache" >}}) to see `SemanticCache` in detail, and [Use LangCache as the LLM Cache Backend]({{< relref "../user_guide/how_to_guides/langcache_semantic_cache" >}}) covers `LangCacheSemanticCache` in detail.
 
 ## Embeddings Cache
 

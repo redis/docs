@@ -41,7 +41,10 @@ Initialize the SemanticRouter.
     distance threshold is applied from this local list – and
     [add_route](#add_route) rewrites the stored config from that same list,
     so attaching with a partial set and then adding a route
-    truncates the config every other client reads. See
+    truncates the config every other client reads. The same holds
+    for [remove_route](#remove_route). [update_route_thresholds](#update_route_thresholds) and
+    [update_routing_config](#update_routing_config) change only their own fields of
+    the stored config. See
     [`SemanticCache`]({{< relref "cache/#semanticcache" >}}) for a worked
     example of the flag, and [Install RedisVL]({{< relref "../user_guide/installation" >}}) for the
     ACL details. Defaults to True.
@@ -392,19 +395,54 @@ Update the distance thresholds for each route.
 
 Thresholds follow the same rule as [Route](#route): a real number in
 (0, 2]. Every value is checked before any is applied, so an invalid
-one leaves all thresholds unchanged.
+one leaves all thresholds unchanged. Names that match no route are
+logged and skipped, in Redis as well as in this router, even if
+another client has saved a route by that name; reload the router with
+[from_existing](#from_existing) to update such a route.
+
+Only the named thresholds in the stored config are replaced: routes
+and settings that other clients saved are kept. The stored config is
+written before the thresholds are applied. If Redis refuses the write
+because the credential lacks permission (`NoPermissionError`) or the
+connection is to a read-only replica (`ReadOnlyError`), a warning is
+logged and the thresholds apply to this router object only. Any other
+Redis error is raised and this router is left unchanged. A call that
+names no existing route writes nothing.
 
 * **Parameters:**
   **route_thresholds** (*Dict* *[* *str* *,* *float* *]*) – Dictionary of route names and their distance thresholds.
 * **Raises:**
-  **pydantic.ValidationError** – If any threshold is not a real number in (0, 2].
+  * **pydantic.ValidationError** – If any threshold is not a real number in (0, 2].
+  * **redis.exceptions.RedisError** – If saving the config fails for any
+        reason other than those above.
 
 #### `update_routing_config(routing_config)`
 
-Update the routing configuration.
+Update the routing configuration and save it to Redis.
+
+The configuration is validated again, so an instance changed after
+construction cannot store invalid values. Only the routing
+configuration in the stored config is replaced: routes and settings
+that other clients saved are kept. The stored config is written
+before the change is applied. If Redis refuses the write because the
+credential lacks permission (`NoPermissionError`) or the connection
+is to a read-only replica (`ReadOnlyError`), a warning is logged and
+the change applies to this router object only. Any other Redis error
+is raised and this router is left unchanged.
 
 * **Parameters:**
-  **routing_config** ([RoutingConfig](#routingconfig)) – The new routing configuration.
+  **routing_config** ([RoutingConfig](#routingconfig) *|* *dict*) – The new routing
+  configuration, as a [RoutingConfig](#routingconfig) or a dict of its
+  fields. A dict replaces the whole configuration, so fields it
+  leaves out take their defaults, as in `RoutingConfig(**d)`.
+* **Raises:**
+  * **ValueError** – If a dict has a key that is not a field of
+        [RoutingConfig](#routingconfig).
+  * **pydantic.ValidationError** – If the configuration is invalid.
+  * **redis.exceptions.RedisError** – If saving the config fails for any
+        other reason.
+* **Return type:**
+  None
 
 #### `property aindex: `[`AsyncSearchIndex`]({{< relref "searchindex/#asyncsearchindex" >}})`  | None`
 

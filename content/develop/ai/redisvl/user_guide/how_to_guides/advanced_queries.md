@@ -393,12 +393,9 @@ warnings.filterwarnings("ignore", message=r".*is an experimental.*", category=Us
 
 from packaging.version import Version
 
-from redis import __version__ as _redis_py_version
-
-redis_py_version = Version(_redis_py_version)
 redis_version = Version(index.client.info()["redis_version"])
 
-HYBRID_SEARCH_AVAILABLE = redis_version >= Version("8.4.0") and redis_py_version >= Version("7.1.0")
+HYBRID_SEARCH_AVAILABLE = redis_version >= Version("8.4.0")
 print(HYBRID_SEARCH_AVAILABLE)
 
 ```
