@@ -22,6 +22,9 @@ The following diagram shows how this works.
 
 Data internode encryption is disabled by default for individual databases in order to optimize for performance.  Encryption adds latency and overhead; the impact is measurable and varies according to the database, its field types, and the details of the underlying use case. 
 
+> [!WARNING]
+> While data internode encryption is disabled, the database's internal password crosses the cluster network in cleartext. This happens on connections from the proxy to shards on other nodes, and from replica shards to their primary shards. Anyone who can observe this traffic can capture the password and get full read, write, and delete access to the database. If the network between your cluster nodes isn't fully trusted, [enable data internode encryption](#enable-data-internode-encryption).
+
 You can enable data internode encryption for a database by changing the database configuration settings.  This lets you choose when to favor performance and when to encrypt data.
 
 ## Prerequisites

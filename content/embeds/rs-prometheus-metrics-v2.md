@@ -12,6 +12,7 @@
 | <span class="break-all">endpoint_client_tracking_on_requests</span> | counter | count | Total number of `CLIENT TRACKING ON` requests |
 | <span class="break-all">endpoint_connections_rate</span> | gauge | connections/second | The rate of incoming connections. Computed as `n_accepted / N` for the last interval where `n_accepted` is the number of accepted connections in this interval, and `N` is the interval in seconds. |
 | <span class="break-all">endpoint_disconnected_cba_client</span> | counter | count | Number of certificate-based clients disconnected |
+| <span class="break-all">endpoint_disconnected_entraid_client</span> | counter | count | Number of Entra ID clients disconnected. Available as of Redis Software version 7.22.0. |
 | <span class="break-all">endpoint_disconnected_ldap_client</span> | counter | count | Number of LDAP clients disconnected |
 | <span class="break-all">endpoint_disconnected_user_password_client</span> | counter | count | Number of user&password clients disconnected |
 | <span class="break-all">endpoint_dispatch_failures</span> | counter | count | Number of clients closed due to failure to be dispatched to workers |
@@ -20,6 +21,7 @@
 | endpoint_egress_pending | counter | bytes | Number of send-pending bytes |
 | <span class="break-all">endpoint_egress_pending_discarded</span> | counter | bytes | Number of send-pending bytes that were discarded due to disconnection |
 | <span class="break-all">endpoint_failed_cba_authentication</span> | counter | count | Number of clients that failed certificate-based authentication |
+| <span class="break-all">endpoint_failed_entraid_authentication</span> | counter | count | Number of clients that failed Entra ID authentication. Available as of Redis Software version 7.22.0. |
 | <span class="break-all">endpoint_failed_ldap_authentication</span> | counter | count | Number of clients that failed LDAP authentication |
 | <span class="break-all">endpoint_failed_user_password_authentication</span> | counter | count | Number of clients that failed user password authentication |
 | endpoint_ingress | counter | bytes | Number of ingress bytes |
@@ -38,6 +40,7 @@
 | <span class="break-all">endpoint_read_requests_latency_histogram_bucket</span> | histogram | microseconds | Latency histograms for read commands. Can be used to represent different latency percentiles.<br />p99.9 example:<br /><span class="break-all">`histogram_quantile(0.999, sum(rate(endpoint_read_requests_latency_histogram_bucket{cluster="$cluster", db="$db"}[$__rate_interval]) ) by (le, db))`</span> |
 | endpoint_read_responses | counter | count | Number of read responses |
 | <span class="break-all">endpoint_successful_cba_authentication</span> | counter | count | Number of clients that successfully authenticated with certificate-based authentication |
+| <span class="break-all">endpoint_successful_entraid_authentication</span> | counter | count | Number of clients that successfully authenticated with Entra ID. Available as of Redis Software version 7.22.0. |
 | <span class="break-all">endpoint_successful_ldap_authentication</span> | counter | count | Number of clients that successfully authenticated with LDAP |
 | <span class="break-all">endpoint_successful_user_password_authentication</span> | counter | count | Number of clients that successfully authenticated with user&password |
 | endpoint_write_requests | counter | count | Number of write requests |
@@ -172,6 +175,12 @@
 | redis_server_sets_items_under_1M | gauge | count | Number of set keys with under 1 million elements |
 | redis_server_sets_items_1M_to_8M | gauge | count | Number of set keys with an element count between 1 million and 8 million |
 | redis_server_sets_items_over_8M | gauge | count | Number of set keys with over 8 million elements |
+| <span class="break-all">redis_server_slowlog_commands_count</span> | gauge | count | Total number of commands written to the [slow log](/content/operate/rs/clusters/logging/redis-slow-log.md), including entries the slow log no longer retains. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_commands_time_ms_sum</span> | gauge | milliseconds | Total execution time of all commands written to the slow log. To calculate the average execution time of a slow command, divide this value by <span class="break-all">redis_server_slowlog_commands_count</span>. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_commands_time_ms_max</span> | gauge | milliseconds | Longest execution time of a single command written to the slow log. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_count</span> | gauge | count | Number of times each command was written to the slow log. The `cmd` label identifies the command. Returned only for commands that were written to the slow log at least once. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_time_ms_sum</span> | gauge | milliseconds | Total execution time of each command's slow log entries. The `cmd` label identifies the command. <sup>[5](#tnote-5)</sup> |
+| <span class="break-all">redis_server_slowlog_command_time_ms_max</span> | gauge | milliseconds | Longest execution time of each command written to the slow log. The `cmd` label identifies the command. <sup>[5](#tnote-5)</sup> |
 | redis_server_repl_touch_bytes | gauge | bytes | Number of bytes sent to replicas as TOUCH commands by the shard as a result of a READ command that was processed; calculate the throughput for a time period by comparing the value at different times |
 | <span class="break-all">redis_server_total_commands_processed</span> | gauge | count | Number of commands processed by the shard; calculate the number of commands for a time period by comparing the value at different times |
 | <span class="break-all">redis_server_total_connections_received</span> | gauge | count | Number of connections received by the shard; calculate the number of connections for a time period by comparing the value at different times |
@@ -282,3 +291,4 @@
 2. <a name="tnote-2"></a> Available since RediSearch 2.8.
 3. <a name="tnote-3"></a> Available since RediSearch 2.10.
 4. <a name="tnote-4"></a> Available since RediSearch 8.0.
+5. <a name="tnote-5"></a> Available as of Redis Software version 8.2.6. Requires Redis database version 8.8 or later.

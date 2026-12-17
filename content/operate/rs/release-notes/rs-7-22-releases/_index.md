@@ -113,6 +113,17 @@ The existing [internal monitoring engine](/content/operate/rs/monitoring/v1_moni
 
 V1 Prometheus metrics are deprecated but still available. To transition to the new metrics stream engine, either migrate your existing dashboards using [this guide](/content/operate/rs/references/metrics/prometheus-metrics-v1-to-v2.md) now, or wait to use new preconfigured dashboards when they become available in a future release.
 
+### REST API changes
+
+| **Build** | **Object or request** | **Field** | **Change** | **Description** |
+|---|---|---|---|---|
+| [7.22.0-95](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-0-95.md#rest-api-changes) | [Node](/content/operate/rs/references/rest-api/objects/node.md) | `rack_id` | Change | Must start with a letter, end with a letter or digit, and contain only letters, digits, hyphens (`-`), and underscores (`_`). |
+| [7.22.0-95](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-0-95.md#rest-api-changes) | [Update database](/content/operate/rs/references/rest-api/requests/bdbs/_index.md#put-bdbs) | `shard_key_regex` | Change | Changing the hashing policy to or from standard hashing no longer requires the `flush` action. Changing from one custom hashing policy to another still requires it. |
+| [7.22.0-95](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-0-95.md#rest-api-changes) | [Upgrade database](/content/operate/rs/references/rest-api/requests/bdbs/upgrade.md#post-bdbs-upgrade) | | Change | Returns `409 Conflict` with the error code `object_modified` instead of `500 Internal Server Error` if the database changes while the upgrade starts. |
+| [7.22.2-20](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-2-20.md#rest-api-changes) | All `GET` requests | | Change | Fields that were never set are returned with their default values. Previously, these fields were left out of the response. |
+| [7.22.2-55](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-2-55.md#rest-api-changes) | [Update cluster certificates](/content/operate/rs/references/rest-api/requests/cluster/certificates/_index.md#put-cluster-certificates) | `ccs_internode_encryption`, `data_internode_encryption` | Change | Returns `400 Bad Request` with the error code `unsupported_certificate_public_key` if a certificate in the chain uses a key type other than RSA. |
+| [7.22.2-79](/content/operate/rs/release-notes/rs-7-22-releases/rs-7-22-2-79.md#rest-api-changes) | [Update cluster certificates](/content/operate/rs/references/rest-api/requests/cluster/certificates/_index.md#put-cluster-certificates) | `ccs_internode_encryption` | Change | Returns `400 Bad Request` if the leaf certificate doesn't include both the TLS client authentication and TLS server authentication extended key usages. |
+
 ### Supported platforms
 
 The following table provides a snapshot of supported platforms as of this Redis Software release. See the [supported platforms reference](/content/operate/rs/references/supported-platforms.md) for more details about operating system compatibility.

@@ -15,7 +15,7 @@ Cluster resources management policy
 | Name | Type/Value | Description |
 |------|------------|-------------|
 | acl_pubsub_default | `resetchannels`<br /> `allchannels` | Default pub/sub ACL rule for all databases in the cluster:<br />•`resetchannels` blocks access to all channels (restrictive)<br />•`allchannels` allows access to all channels (permissive) |
-| auto_recovery | boolean (default: false) | Defines whether to use automatic recovery after shard failure |
+| auto_recovery | boolean (default: true) | Defines whether to use automatic recovery after shard failure (deprecated; automatic recovery is always enabled) |
 | automatic_node_offload | boolean (default: true) | Defines whether the cluster will automatically migrate shards from a node, in case the node is overbooked |
 | <span class="break-all">bigstore_migrate_node_threshold</span> | integer | Minimum free memory (excluding reserved memory) allowed on a node before automatic migration of shards from it to free more memory |
 | <span class="break-all">bigstore_migrate_node_threshold_p</span> | integer | Minimum free memory (excluding reserved memory) allowed on a node before automatic migration of shards from it to free more memory |

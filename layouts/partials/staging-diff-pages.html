@@ -8,7 +8,9 @@
   build/staging_changed_pages.py). Each line is a status, a tab, and a file's
   path under content/. This partial looks up the page that Hugo builds from
   each file, publishes their addresses and titles as one JSON file, in the
-  order of the lines, and returns the address of that file. The file's name
+  order of the lines, and returns the address of that file. Each page's
+  entry also names its file, which is how the script on a page knows which
+  file's diff to open on GitHub. The file's name
   holds a hash of its content, so a new build never reads an old list from a
   cache.
 
@@ -32,7 +34,7 @@
         {{- if ne .Layout "apireference" -}}
           {{- /* A page that Hugo doesn't publish has no address. */ -}}
           {{- with .RelPermalink -}}
-            {{- $pages = $pages | append (dict "url" . "title" $title "status" $status) -}}
+            {{- $pages = $pages | append (dict "url" . "title" $title "status" $status "file" (print "content/" (index $line 1))) -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}

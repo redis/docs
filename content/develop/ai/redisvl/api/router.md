@@ -19,7 +19,12 @@ Initialize the SemanticRouter.
 * **Parameters:**
   * **name** (*str*) – The name of the semantic router.
   * **routes** (*List* *[*[Route](#route) *]*) – List of Route objects.
-  * **vectorizer** (*BaseVectorizer* *,* *optional*) – The vectorizer used to embed route references. Defaults to default HFTextVectorizer.
+  * **vectorizer** (*BaseVectorizer* *,* *optional*) – The vectorizer used to embed route references.
+    Pass one explicitly. Omitting it is deprecated: it falls back to
+    `HFTextVectorizer(model="sentence-transformers/all-mpnet-base-v2")`
+    with a `DeprecationWarning`, and a future major release will make it
+    required. Data already stored under the fallback only matches queries
+    embedded with that same model.
   * **routing_config** ([RoutingConfig](#routingconfig) *,* *optional*) – Configuration for routing behavior. Defaults to the default RoutingConfig.
   * **redis_client** (*Optional* *[* *SyncRedisClient* *]* *,* *optional*) – Redis client for connection. Defaults to None.
   * **redis_url** (*str* *,* *optional*) – The redis url. Defaults to redis://localhost:6379.
@@ -28,8 +33,9 @@ Initialize the SemanticRouter.
     for the redis client. Defaults to empty {}.
   * **create_index** (*bool* *,* *optional*) – Whether RedisVL creates and validates
     the index. When False the constructor issues no index command at
-    all and writes nothing: the index must already exist, already
-    hold the reference vectors for `routes`, and already have its
+    all and writes nothing: the index must already exist with a
+    COSINE vector field, since route thresholds are COSINE distances,
+    already hold the reference vectors for `routes`, and already have its
     stored config, since none of that is written or verified.
     `routes` must match what is indexed, because each route’s
     distance threshold is applied from this local list – and
@@ -340,7 +346,16 @@ Convert the SemanticRouter instance to a dictionary.
 
 ```python
 from redisvl.extensions.router import SemanticRouter
-router = SemanticRouter(name="example_router", routes=[], redis_url="redis://localhost:6379")
+from redisvl.utils.vectorize import HFTextVectorizer
+
+router = SemanticRouter(
+    name="example_router",
+    routes=[],
+    vectorizer=HFTextVectorizer(
+        model="sentence-transformers/all-mpnet-base-v2"
+    ),
+    redis_url="redis://localhost:6379",
+)
 router_dict = router.to_dict()
 ```
 
@@ -358,10 +373,15 @@ Write the semantic router to a YAML file.
 
 ```python
 from redisvl.extensions.router import SemanticRouter
+from redisvl.utils.vectorize import HFTextVectorizer
+
 router = SemanticRouter(
     name="example_router",
     routes=[],
-    redis_url="redis://localhost:6379"
+    vectorizer=HFTextVectorizer(
+        model="sentence-transformers/all-mpnet-base-v2"
+    ),
+    redis_url="redis://localhost:6379",
 )
 router.to_yaml("router.yaml")
 ```
@@ -370,8 +390,14 @@ router.to_yaml("router.yaml")
 
 Update the distance thresholds for each route.
 
+Thresholds follow the same rule as [Route](#route): a real number in
+(0, 2]. Every value is checked before any is applied, so an invalid
+one leaves all thresholds unchanged.
+
 * **Parameters:**
   **route_thresholds** (*Dict* *[* *str* *,* *float* *]*) – Dictionary of route names and their distance thresholds.
+* **Raises:**
+  **pydantic.ValidationError** – If any threshold is not a real number in (0, 2].
 
 #### `update_routing_config(routing_config)`
 
@@ -407,7 +433,7 @@ Get the list of route names.
 * **Return type:**
   List[str]
 
-#### `property route_thresholds: dict[str, float | None]`
+#### `property route_thresholds: dict[str, float]`
 
 Get the distance thresholds for each route.
 
@@ -474,13 +500,15 @@ self is explicitly positional-only to allow self as a field name.
 
 #### `distance_threshold: Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Strict(strict=True), Gt(gt=0), Le(le=2)])]`
 
-Maximum distance for matching the route, inclusive.
+Maximum COSINE distance for matching the route, inclusive. It is compared
+with the distance Redis reports, which on FLOAT16 and BFLOAT16 vectors can fall
+a little outside [0, 2], so 2 is not exact at the edge.
 
 #### `metadata: dict[str, Any]`
 
 Metadata associated with the route.
 
-#### `model_config: ClassVar[ConfigDict] = {}`
+#### `model_config: ClassVar[ConfigDict] = {'validate_assignment': True}`
 
 Configuration for the model, should be a dictionary conforming to [ConfigDict][pydantic.config.ConfigDict].
 

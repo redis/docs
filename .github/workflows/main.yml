@@ -13,6 +13,13 @@ jobs:
   # Discover versions and compute deployment paths. This job is intentionally
   # lightweight (checkout only) so the versioned matrix builds can start
   # without waiting for the full latest build.
+  #
+  # Each product has two lists. `<product>_versions` holds every older version
+  # that exists: the builds use it to take the other versions' folders out and
+  # to fill the version menu. `<product>_build` holds the versions that this run
+  # builds and deploys, and the matrix jobs run on it. The two are the same on
+  # main. On a staging branch, `<product>_build` holds only the versions that
+  # the branch changes (see "Choose the versions to build").
   discover_versions:
     name: Discover versions
     runs-on: ubuntu-latest
@@ -23,6 +30,10 @@ jobs:
       rs_versions: ${{ steps.discover.outputs.rs_versions }}
       rdi_versions: ${{ steps.discover.outputs.rdi_versions }}
       redisvl_versions: ${{ steps.discover.outputs.redisvl_versions }}
+      kubernetes_build: ${{ steps.choose.outputs.kubernetes_build }}
+      rs_build: ${{ steps.choose.outputs.rs_build }}
+      rdi_build: ${{ steps.choose.outputs.rdi_build }}
+      redisvl_build: ${{ steps.choose.outputs.redisvl_build }}
       hugo_root_path: ${{ steps.set-paths.outputs.hugo_root_path }}
       bucket_path: ${{ steps.set-paths.outputs.bucket_path }}
 
@@ -40,6 +51,13 @@ jobs:
 
     - name: Check the branch out
       uses: actions/checkout@v4
+      with:
+        # The whole history, without the contents of files that aren't checked
+        # out: "Choose the versions to build" needs the commit where the branch
+        # left main and the names of the files that changed since. That is about
+        # 16 MB more than the last commit alone.
+        fetch-depth: 0
+        filter: blob:none
 
     - name: Set paths
       id: set-paths
@@ -76,6 +94,46 @@ jobs:
         echo "  RS: ${rs_versions}"
         echo "  RDI: ${rdi_versions}"
         echo "  RedisVL: ${redisvl_versions}"
+
+    # A staging site is a preview of what a branch changes, so it gets an older
+    # version only when the branch changes that version, or changes the code
+    # that builds every version (build/versions_to_build.py has the rules). The
+    # older versions are about a hundred of this workflow's jobs, and most
+    # branches change none of them.
+    #
+    # Everything is built on main, which is the live site, on a `-build` branch,
+    # and on a staging branch when the choice can't be made: the commit where
+    # the branch left main isn't found, or the script fails. Main doesn't run
+    # the script at all, so a mistake in it can't stop a deploy of the live site.
+    - name: Choose the versions to build
+      id: choose
+      env:
+        BUCKET_PATH: ${{ steps.set-paths.outputs.bucket_path }}
+        KUBERNETES_VERSIONS: ${{ steps.discover.outputs.kubernetes_versions }}
+        RS_VERSIONS: ${{ steps.discover.outputs.rs_versions }}
+        RDI_VERSIONS: ${{ steps.discover.outputs.rdi_versions }}
+        REDISVL_VERSIONS: ${{ steps.discover.outputs.redisvl_versions }}
+      run: |
+        build_all() {
+          echo "kubernetes_build=${KUBERNETES_VERSIONS}"
+          echo "rs_build=${RS_VERSIONS}"
+          echo "rdi_build=${RDI_VERSIONS}"
+          echo "redisvl_build=${REDISVL_VERSIONS}"
+        }
+
+        if [[ "$BUCKET_PATH" != staging/* ]]; then
+          echo "Building every older version: this isn't a staging branch."
+          build_all > versions-to-build
+        elif ! merge_base=$(git merge-base HEAD origin/main); then
+          echo "::warning::Building every older version: the commit where this branch left main wasn't found."
+          build_all > versions-to-build
+        elif ! python3 build/versions_to_build.py "$merge_base" > versions-to-build; then
+          echo "::warning::Building every older version: build/versions_to_build.py failed."
+          build_all > versions-to-build
+        fi
+
+        cat versions-to-build
+        cat versions-to-build >> "$GITHUB_OUTPUT"
 
   # Build the latest docs
   setup_and_build_latest:
@@ -156,6 +214,14 @@ jobs:
             # the script fails there is no file, and the bar has no page
             # buttons.
             python3 build/staging_changed_pages.py "$merge_base" > staging-changed-pages || rm -f staging-changed-pages
+
+            # List the lines that this branch changes in the files that
+            # pages are made from (content, code examples, data). With the
+            # list, a click on a change on a staging page opens the branch's
+            # diff on GitHub at the line that made the change
+            # (layouts/partials/staging-diff-lines.html reads the file). If
+            # the script fails there is no file, and a click does nothing.
+            python3 build/staging_changed_lines.py "$merge_base" > staging-changed-lines.json || rm -f staging-changed-lines.json
           fi
         fi
 
@@ -197,14 +263,14 @@ jobs:
   build_kubernetes:
     name: Build Kubernetes ${{ matrix.version }}
     needs: discover_versions
-    if: ${{ needs.discover_versions.outputs.kubernetes_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.kubernetes_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.kubernetes_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.kubernetes_build) }}
 
     steps:
     - name: Install Hugo
@@ -302,14 +368,14 @@ jobs:
   build_rs:
     name: Build RS ${{ matrix.version }}
     needs: discover_versions
-    if: ${{ needs.discover_versions.outputs.rs_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.rs_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.rs_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.rs_build) }}
 
     steps:
     - name: Install Hugo
@@ -401,14 +467,14 @@ jobs:
   build_rdi:
     name: Build RDI ${{ matrix.version }}
     needs: discover_versions
-    if: ${{ needs.discover_versions.outputs.rdi_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.rdi_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.rdi_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.rdi_build) }}
 
     steps:
     - name: Install Hugo
@@ -500,14 +566,14 @@ jobs:
   build_redisvl:
     name: Build RedisVL ${{ matrix.version }}
     needs: discover_versions
-    if: ${{ needs.discover_versions.outputs.redisvl_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.redisvl_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.redisvl_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.redisvl_build) }}
 
     steps:
     - name: Install Hugo
@@ -707,7 +773,7 @@ jobs:
       # so the destructive latest sync always completes before we write versioned
       # content into the same tree.
       - deploy_latest
-    if: ${{ needs.discover_versions.outputs.kubernetes_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.kubernetes_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -715,7 +781,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.kubernetes_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.kubernetes_build) }}
     env:
       PROD_PROJECT_ID: ${{ secrets.GCP_PROJECT_PROD }}
       PROD_SERVICE_ACCOUNT: ${{ secrets.PROD_SERVICE_ACCOUNT }}
@@ -800,7 +866,7 @@ jobs:
       # See deploy_kubernetes: gate on deploy_latest so its destructive mirror
       # runs before versioned content is written into the same tree.
       - deploy_latest
-    if: ${{ needs.discover_versions.outputs.rs_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.rs_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -808,7 +874,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.rs_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.rs_build) }}
     env:
       PROD_PROJECT_ID: ${{ secrets.GCP_PROJECT_PROD }}
       PROD_SERVICE_ACCOUNT: ${{ secrets.PROD_SERVICE_ACCOUNT }}
@@ -888,7 +954,7 @@ jobs:
       # See deploy_kubernetes: gate on deploy_latest so its destructive mirror
       # runs before versioned content is written into the same tree.
       - deploy_latest
-    if: ${{ needs.discover_versions.outputs.rdi_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.rdi_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -896,7 +962,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.rdi_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.rdi_build) }}
     env:
       PROD_PROJECT_ID: ${{ secrets.GCP_PROJECT_PROD }}
       PROD_SERVICE_ACCOUNT: ${{ secrets.PROD_SERVICE_ACCOUNT }}
@@ -976,7 +1042,7 @@ jobs:
       # See deploy_kubernetes: gate on deploy_latest so its destructive mirror
       # runs before versioned content is written into the same tree.
       - deploy_latest
-    if: ${{ needs.discover_versions.outputs.redisvl_versions != '[]' }}
+    if: ${{ needs.discover_versions.outputs.redisvl_build != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -984,7 +1050,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJson(needs.discover_versions.outputs.redisvl_versions) }}
+        version: ${{ fromJson(needs.discover_versions.outputs.redisvl_build) }}
     env:
       PROD_PROJECT_ID: ${{ secrets.GCP_PROJECT_PROD }}
       PROD_SERVICE_ACCOUNT: ${{ secrets.PROD_SERVICE_ACCOUNT }}
@@ -1079,19 +1145,21 @@ jobs:
       # deploy_latest mirrors public -> docs/<path> with `-d`, which would delete
       # this file. Same gating reason as the versioned deploy jobs.
       - deploy_latest
-    # A build job is skipped when its product has no version directories (RDI has
-    # none today), and a skipped `needs` would skip this job too -- hence
+    # A build job is skipped when it has no version to build: its product has no
+    # version directories, or this is a staging branch that changes none of
+    # them. A skipped `needs` would skip this job too -- hence
     # `!cancelled()` rather than a plain dependency. Only deploy_latest is
     # load-bearing; the rest contribute artifacts when they run. The last clause
-    # stands the job down entirely when nothing is versioned, so that an empty
-    # artifact set is a no-op instead of a failed merge.
+    # stands the job down entirely when no version is built, so that an empty
+    # artifact set is a no-op instead of a failed merge. The site then keeps the
+    # latest build's own sitemap.
     if: >-
       ${{ !cancelled()
       && needs.deploy_latest.result == 'success'
-      && !(needs.discover_versions.outputs.kubernetes_versions == '[]'
-           && needs.discover_versions.outputs.rs_versions == '[]'
-           && needs.discover_versions.outputs.rdi_versions == '[]'
-           && needs.discover_versions.outputs.redisvl_versions == '[]') }}
+      && !(needs.discover_versions.outputs.kubernetes_build == '[]'
+           && needs.discover_versions.outputs.rs_build == '[]'
+           && needs.discover_versions.outputs.rdi_build == '[]'
+           && needs.discover_versions.outputs.redisvl_build == '[]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -1125,15 +1193,16 @@ jobs:
         mkdir -p sitemaps/latest
         cp latest-build/sitemap.xml sitemaps/latest/sitemap.xml
 
-        # One sitemap per discovered version, plus the latest build's. Fewer means a
-        # matrix build failed or dropped its artifact, and overwriting the published
-        # file with a partial one would silently drop those pages from search again --
-        # the exact regression this job exists to prevent.
+        # One sitemap per version that this run builds (every version, on main), plus
+        # the latest build's. Fewer means a matrix build failed or dropped its
+        # artifact, and overwriting the published file with a partial one would
+        # silently drop those pages from search again -- the exact regression this
+        # job exists to prevent.
         expected=$( (
-          echo '${{ needs.discover_versions.outputs.kubernetes_versions }}'
-          echo '${{ needs.discover_versions.outputs.rs_versions }}'
-          echo '${{ needs.discover_versions.outputs.rdi_versions }}'
-          echo '${{ needs.discover_versions.outputs.redisvl_versions }}'
+          echo '${{ needs.discover_versions.outputs.kubernetes_build }}'
+          echo '${{ needs.discover_versions.outputs.rs_build }}'
+          echo '${{ needs.discover_versions.outputs.rdi_build }}'
+          echo '${{ needs.discover_versions.outputs.redisvl_build }}'
         ) | jq -s 'map(length) | add')
         expected=$((expected + 1))
         echo "Expecting ${expected} sitemaps (versions + latest)"

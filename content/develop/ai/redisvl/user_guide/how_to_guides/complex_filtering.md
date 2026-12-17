@@ -203,16 +203,18 @@ result_print(index.query(v))
 <table><tr><th>vector_distance</th><th>user</th><th>credit_score</th><th>age</th><th>job</th><th>office_location</th><th>last_updated</th></tr><tr><td>0</td><td>john</td><td>high</td><td>18</td><td>engineer</td><td>-122.4194,37.7749</td><td>1741627789</td></tr><tr><td>0.109129190445</td><td>tyler</td><td>high</td><td>100</td><td>engineer</td><td>-122.0839,37.3861</td><td>1742232589</td></tr><tr><td>0.158808887005</td><td>tim</td><td>high</td><td>12</td><td>dermatologist</td><td>-122.0839,37.3861</td><td>1739644189</td></tr><tr><td>0.266666650772</td><td>nancy</td><td>high</td><td>94</td><td>doctor</td><td>-122.4194,37.7749</td><td>1710696589</td></tr><tr><td>0.653301358223</td><td>joe</td><td>medium</td><td>35</td><td>dentist</td><td>-122.0839,37.3861</td><td>1742232589</td></tr></table>
 
 
-What about scenarios where you might want to dynamically generate a list of tags? Have no fear. RedisVL allows you to do this gracefully without having to check for the **empty case**. The **empty case** is when you attempt to run a Tag filter on a field with no defined values to match:
+What about scenarios where you might want to dynamically generate a list of tags? Redis has no syntax for an empty set of tags, so RedisVL treats one as selecting nothing: a Tag filter built from an empty list **matches no documents**:
 
 `Tag("credit_score") == []`
 
-An empty filter like the one above will yield a `*` Redis query filter which implies the base case -- there is no filter here to use.
+This is deliberate. When the list holds permitted values, such as a user's groups, an empty list must not widen the query. Combined with other filters, an empty list still matches nothing: `(Tag("tenant") == "acme") & (Tag("groups") == [])` returns no documents, and in a `|` it adds nothing to the other side's matches.
+
+To mean "no constraint", pass `None` instead, which yields a `*` Redis query filter -- there is no filter here to use. Use `!= []` to exclude nothing.
 
 
 ```python
-# gracefully fallback to "*" filter if empty case
-empty_case = Tag("credit_score") == []
+# None means no constraint, and falls back to the "*" filter
+empty_case = Tag("credit_score") == None
 
 v.set_filter(empty_case)
 result_print(index.query(v))
@@ -340,10 +342,10 @@ result_print(index.query(v))
 
 Text filters are filters that are applied to text fields. These filters are applied to the entire text field. For example, if you have a text field that contains the text "The quick brown fox jumps over the lazy dog", a text filter of "quick" will match this text field.
 
-A value passed to `==` or `!=` is matched as a literal phrase, so a `"` or a
-`\` inside it is insignificant rather than interpreted. The `%` operator is the
-opposite: its value is a raw pattern, so pass it only patterns your own code
-composes.
+A value passed to `==` or `!=` is matched as a literal phrase, read the way the
+document's own text was indexed, so a `"` or a `\` inside it is never interpreted
+as query syntax. The `%` operator is the opposite: its value is a raw pattern, so
+pass it only patterns your own code composes.
 
 
 ```python
@@ -414,8 +416,8 @@ result_print(index.query(v))
 
 
 ```python
-# gracefully fallback to "*" filter if empty case
-empty_case = Text("job") % ""
+# None means no constraint, and falls back to the "*" filter
+empty_case = Text("job") % None
 
 v.set_filter(empty_case)
 result_print(index.query(v))
@@ -600,11 +602,12 @@ result_print(index.query(v))
 
 There are often situations where you may or may not want to use a filter in a
 given query. As shown above, filters will except the ``None`` type and revert
-to a wildcard filter essentially returning all results.
+to a wildcard filter essentially returning all results. An empty list is not
+``None``: it means "in the empty set" and matches nothing.
 
 The same goes for filter combinations which enables rapid reuse of filters in
 requests with different parameters as shown below. This removes the need for
-a number of "if-then" conditionals to test for the empty case.
+a number of "if-then" conditionals to test for ``None``.
 
 
 

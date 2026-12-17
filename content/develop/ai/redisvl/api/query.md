@@ -689,8 +689,9 @@ Set the distance threshold for the query.
 * **Parameters:**
   **distance_threshold** (*float*) – Vector distance threshold.
 * **Raises:**
-  * **TypeError** – If distance_threshold is not a float or int
-  * **ValueError** – If distance_threshold is negative
+  * **TypeError** – If distance_threshold is not a real number, or is a bool
+  * **ValueError** – If distance_threshold is negative or NaN, or above 1
+        when normalize_vector_distance is True
 
 #### `set_epsilon(epsilon)`
 

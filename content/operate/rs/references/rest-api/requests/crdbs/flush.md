@@ -37,8 +37,8 @@ PUT /v1/crdbs/552bbccb-99f3-4142-bd17-93d245f0bc79/flush
 
 | Key | Value | Description |
 |-----|-------|-------------|
-| X-Task-ID | string | Specified task ID |
-| X-Result-TTL | integer | Time (in seconds) to keep task result |
+| X-Task-ID | string | Specified task ID, in UUID format |
+| X-Result-TTL | string | Time (in seconds) to keep task result, as a whole number from 1 to 604800 |
 
 #### URL parameters
 

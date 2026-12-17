@@ -43,7 +43,7 @@ The following fields don't break replication if they differ between instances, b
 | <span class="break-all">oss_cluster_api_preferred_ip_type</span> | 'internal'<br />'external' | Indicates preferred IP type in OSS cluster API |
 | proxy_policy | 'single'<br />'all-master-shards'<br />'all-nodes' | The policy used for proxy binding to the endpoint |
 | rack_aware | boolean (default: false) | Require the database to be always replicated across multiple racks |
-| shards_count | integer (range: 1-512) (default: 1) | Number of database shards |
+| shards_count | integer (range: 1-512) (default: 1) | Number of primary shards in the database. Doesn't include replica shards. |
 | shards_placement | 'dense'<br />'sparse' | Control the density of shards<br />Values:<br />**'dense'**: Shards reside on as few nodes as possible <br /> **'sparse'**: Shards reside on as many nodes as possible |
 
 ### Recommended `default_db_config`

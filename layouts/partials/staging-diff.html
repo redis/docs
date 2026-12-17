@@ -20,6 +20,17 @@
   data-pages is the address of the list of pages that the branch changes (see
   staging-diff-pages.html). With it, the bar has buttons that go to the next
   and the previous changed page. It is optional too.
+
+  data-lines is the address of the list of lines that the branch changes (see
+  staging-diff-lines.html). With it, a click on a change opens the branch's
+  diff on GitHub at the line that made the change. The script also needs the
+  repository (data-repo) and the branch (data-branch), and it takes the
+  page's own file from the list of pages: this partial is cached, so it
+  can't say anything about one page. The branch is the part of the baseURL
+  after /docs/staging/, and a build that isn't at that address can name it
+  in the stagingbranch param. data-pr is the number of the branch's pull
+  request, for a build that knows it (the stagingpr param). Without it the
+  script asks GitHub.
 */ -}}
 {{- if in site.BaseURL "/docs/staging/" -}}
   {{- /* ?v= is a hash of the file, so a reload never runs a stale cached copy. */ -}}
@@ -28,5 +39,7 @@
     {{- $v = merge $v (dict . (substr (md5 (os.ReadFile (print "static/" .))) 0 10)) -}}
   {{- end }}
 <link rel="stylesheet" href="{{ "css/staging-diff.css" | relURL }}?v={{ index $v "css/staging-diff.css" }}">
-<script src="{{ "js/staging-diff.js" | relURL }}?v={{ index $v "js/staging-diff.js" }}"{{ with site.Params.stagingbase }} data-base="{{ . }}"{{ end }}{{ with partial "staging-diff-pages.html" . }} data-pages="{{ . }}"{{ end }}></script>
+  {{- $branch := site.Params.stagingbranch | default (strings.TrimSuffix "/" (index (split site.BaseURL "/docs/staging/") 1)) }}
+<script src="{{ "js/staging-diff.js" | relURL }}?v={{ index $v "js/staging-diff.js" }}"{{ with site.Params.stagingbase }} data-base="{{ . }}"{{ end }}{{ with partial "staging-diff-pages.html" . }} data-pages="{{ . }}"{{ end }}
+  {{- with partialCached "staging-diff-lines.html" . }} data-lines="{{ . }}" data-repo="{{ site.Params.gitHubRepo }}" data-branch="{{ $branch }}"{{ with site.Params.stagingpr }} data-pr="{{ . }}"{{ end }}{{ end }}></script>
 {{- end -}}

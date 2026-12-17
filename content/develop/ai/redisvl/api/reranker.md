@@ -166,7 +166,10 @@ in a manner that is potentially more relevant to the query’s context.
 * **Parameters:**
   * **query** (*str*) – The user’s search query.
   * **docs** (*Union* *[* *List* *[* *Dict* *[* *str* *,* *Any* *]* *]* *,* *List* *[* *str* *]* *]*) – The list of documents to be ranked,
-    either as dictionaries or strings.
+    either as dictionaries or strings. Dictionaries are ranked on their
+    "content" value.
+* **Raises:**
+  **ValueError** – If a dictionary document has no "content" key.
 * **Returns:**
   The reranked list of documents and optionally associated scores.
 * **Return type:**
@@ -194,7 +197,10 @@ in a manner that is potentially more relevant to the query’s context.
 * **Parameters:**
   * **query** (*str*) – The user’s search query.
   * **docs** (*Union* *[* *List* *[* *Dict* *[* *str* *,* *Any* *]* *]* *,* *List* *[* *str* *]* *]*) – The list of documents to be ranked,
-    either as dictionaries or strings.
+    either as dictionaries or strings. Dictionaries are ranked on their
+    "content" value.
+* **Raises:**
+  **ValueError** – If a dictionary document has no "content" key.
 * **Returns:**
   The reranked list of documents and optionally associated scores.
 * **Return type:**

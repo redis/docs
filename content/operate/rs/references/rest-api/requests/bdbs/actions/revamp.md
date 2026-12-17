@@ -39,7 +39,7 @@ You can include the following parameters in the request JSON body to update thei
 | bigstore_ram_size | integer | Memory size of bigstore RAM part. |
 | memory_size | integer (default: 0) | Database memory limit in bytes. 0 is unlimited. |
 | replication | boolean | If `true`, enable in-memory database replication mode. |
-| shards_count | integer, (range: 1-512) (default: 1) | Number of database server-side shards. |
+| shards_count | integer, (range: 1-512) (default: 1) | Number of primary shards in the database. Doesn't include replica shards. |
 | shards_placement | "dense"<br />"sparse" | Control the density of shards. Values:<br />**dense**: Shards reside on as few nodes as possible.<br />**sparse**: Shards reside on as many nodes as possible. |
 
 #### Example HTTP request

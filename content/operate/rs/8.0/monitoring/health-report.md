@@ -139,5 +139,5 @@ GET https://<host>:<port>/v4/cluster/health
 [Database health report](/content/operate/rs/8.0/references/rest-api/api-reference.md#tag/Database/operation/cluster_database_health_report) REST API requests provide detailed health information for a specific database:
 
 ```sh
-GET https://<host>:<port>/v4/bdb/<database_id>/health
+GET https://<host>:<port>/v4/db/<database_id>/health
 ```

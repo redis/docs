@@ -164,7 +164,7 @@ share_labels:
 Query the enriched metric in Datadog:
 
 ```text
-sum:rdse.redis_server_used_memory{*} by {env,team}
+sum:rdse2.redis_server_used_memory{*} by {env,team}
 ```
 
 ### New Relic
