@@ -372,7 +372,7 @@ You can then deny all other traffic from and to other namespaces.
 | API, operator, pipeline components | `app: rdi-api`, `app: rdi-operator`, `app.kubernetes.io/name: pipeline` | Egress to the RDI database | The RDI database port | |
 | Pipeline components | `app.kubernetes.io/name: pipeline` | Egress to the source databases | The source database ports | Google Cloud Spanner and Snowflake use port 443. |
 | Pipeline components | `app.kubernetes.io/name: pipeline` | Egress to the target databases | The target database ports | |
-| Operator | `app: rdi-operator` | Egress to DynamoDB, GCS, or Cosmos DB | 443 | Only with leader election using a DynamoDB, GCS, or Cosmos DB lease. A Cosmos DB lease also uses the TCP ports 10000 to 20000, unless `cosmosLease.connectionMode` is `gateway`. |
+| Operator | `app: rdi-operator` | Egress to DynamoDB, GCS, or Cosmos DB | 443 | Only with leader election using a DynamoDB, GCS, or Cosmos DB lease. For Cosmos DB Direct mode, also allow the ports in [Allow network access](/content/integrate/redis-data-integration/installation/disaster-recovery/cosmos.md#allow-network-access), including the private endpoint port range when using Private Link. |
 | All components | All pods of the namespace | Egress to the cluster DNS | 53, UDP and TCP | |
 
 The rows for the pipeline components select all pods of the pipelines with one label, so the

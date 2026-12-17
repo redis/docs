@@ -143,9 +143,9 @@ your saved `rdi-values.yaml` for that version. This will restore your previous w
 
 ## Upgrading and downgrading HA and DR setups
 
-An HA installation and a DR setup each have two RDI instances that use leader election. Only the
-leader runs the pipelines. Upgrade the leader first, and finish upgrading both instances before
-you create a pipeline other than `default`.
+These procedures cover an HA installation with two VMs, or a DR setup with two sites, one
+RDI instance per site, and a single lease. Only the leader runs the pipelines. Upgrade the leader first,
+and finish upgrading both instances before you create a pipeline other than `default`.
 
 ### Upgrading a VM installation with high availability
 

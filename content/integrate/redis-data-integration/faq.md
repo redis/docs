@@ -68,11 +68,10 @@ they need no other lease mechanism. This is how high availability (HA) works for
 installations. See
 [Installing with High Availability](/content/integrate/redis-data-integration/installation/install-vm.md#installing-with-high-availability).
 
-In a DR setup, each site runs its own RDI instance against its local instance of the
-Active-Active RDI database, so leader election needs an external lease. RDI supports Google
-Cloud Storage (GCS) and Amazon DynamoDB leases for Helm installations. See
+In a DR setup, each site runs RDI against its local instance of the Active-Active RDI
+database, so leader election needs an external lease. See
 [Disaster recovery (DR)](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md)
-for the supported setup and configuration steps.
+for the supported lease stores, installation types, and configuration steps.
 
 Each site captures from the source database named in its pipeline configuration, which can be
 the active source database or a replica of it. Configure the source database and its replicas
