@@ -1270,14 +1270,13 @@ SELECT * FROM MY_APP.CUSTOMERS;
 XStream tablespaces (NEW):
 ```sql
 -- XStream metadata (in XSTREAM_ADM_TBS)
-SELECT capture_name, status, start_scn, checkpoint_scn 
+SELECT capture_name, status, start_scn, max_checkpoint_scn
 FROM dba_capture;
 -- Returns: dbzxout_capture, ENABLED, 12345678, 12345690
 
 -- XStream queue (in XSTREAM_TBS)
-SELECT queue_name, enqueue_time, dequeue_time, state
+SELECT name, queue_table, enqueue_enabled, dequeue_enabled
 FROM dba_queues;
--- Returns: dbzxout_queue, <timestamp>, <timestamp>, READY
 ```
 
 #### Size Comparison
