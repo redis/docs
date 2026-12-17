@@ -211,9 +211,10 @@ port 443 to the Cosmos DB account endpoint, its regional endpoints, and
 `login.microsoftonline.com` for Microsoft Entra authentication. Allow both RDI sites
 through the account's network access rules.
 
-RDI connects to Cosmos DB in Direct mode, which PPAF requires. Also allow
-outbound Transmission Control Protocol (TCP) ports 10000 to 20000 for public or service
-endpoints. See [Cosmos DB connection modes](https://learn.microsoft.com/en-us/azure/cosmos-db/sdk-connection-modes).
+RDI connects to Cosmos DB in Direct mode. Also allow outbound Transmission Control
+Protocol (TCP) ports 10000 to 20000 for public or service endpoints. See
+[Cosmos DB connection modes](https://learn.microsoft.com/en-us/azure/cosmos-db/sdk-connection-modes)
+for more information.
 
 For private-only access, [configure Azure Private Link](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-configure-private-endpoints)
 and disable public network access. Allow outbound TCP ports 0 to 65535 to the Cosmos DB
