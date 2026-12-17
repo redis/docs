@@ -264,11 +264,22 @@ RDI 2.4.0 and later report these metrics. The RIOT-X Snowflake collector reports
 for each table of the source. Every `riot_cdc_*` metric has these labels:
 
 - `connector`: always `snowflake`
-- `source`: the source name from `config.yaml`
+- `source`: the source name reported by the collector
 - `table`: the table name, qualified with its database and schema, such as `MYDB.PUBLIC.ORDERS`
 
-To get an aggregated value for the whole source, combine the tables in your query, for example
-`max by (source) (riot_cdc_source_lag_seconds)`.
+Select one RDI instance and pipeline before combining a source's tables:
+
+```promql
+max by (source) (
+  riot_cdc_source_lag_seconds{namespace="<rdi-namespace>", pipeline="<pipeline>"}
+)
+```
+
+With a Helm `ServiceMonitor`, select the `namespace` and `pipeline` labels. For an
+external ingress scrape, replace the `namespace` selector with a `job` selector that uniquely
+identifies the collector's scrape job. If you collect metrics from several Kubernetes clusters,
+also filter by the cluster label that distinguishes your RDI instances. Use the collector's emitted
+`source` label value in queries for one source.
 
 The following table lists the Snowflake collector metrics and their descriptions:
 
@@ -484,7 +495,7 @@ These are the only alerts that require immediate action:
 **Snowflake collector alerts:**
 - `riot_cdc_source_connected = 0` for more than 10 polling intervals, which is 30 seconds with the default `poll` of 3 seconds: The collector can't reach Snowflake. Keep the threshold below 5 minutes, since the collector stops when its checks have failed for 5 minutes.
 - `riot_cdc_source_last_probe_age_seconds > 120 and riot_cdc_snapshot_running == 0`: The collector has stopped reading a table. If 10 polling intervals are longer than 2 minutes, use them as the threshold. The alert can fire once while the collector fetches a very large batch of changes.
-- `absent(riot_cdc_source_connected{pipeline="<pipeline>"})` for more than 5 minutes: The collector reports no table metrics, for example because it fails each time it starts.
+- `absent(riot_cdc_source_connected{namespace="<rdi-namespace>", pipeline="<pipeline>", source="<source>"})` for more than 5 minutes: The collector reports no table metrics, for example because it fails each time it starts. [Scope the selector to one RDI instance](#snowflake-collector-metrics).
 - On a Helm installation with [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics), `increase(kube_pod_container_status_restarts_total{namespace="<rdi-namespace>", container="riotx"}[15m]) > 2`: The collector keeps restarting, including when it fails only after it has run for a while.
 
 When a Snowflake collector keeps failing, the pipeline status in
