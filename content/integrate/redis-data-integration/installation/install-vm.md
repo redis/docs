@@ -317,9 +317,9 @@ to prepare the RDI database, source, and target at both sites.
 
 ### Set the store on a VM
 
-Run these commands with `sudo` on the VM, as you ran the installer. To change the store of
-an existing HA pair, follow [Change the store of an HA pair](#change-the-store-of-an-ha-pair)
-instead.
+Run these commands as the user who ran the installer. Use `sudo --preserve-env=HOME` so
+RDI uses that user's saved database connection. To change the store of an existing HA pair,
+follow [Change the store of an HA pair](#change-the-store-of-an-ha-pair) instead.
 
 Before each store or credentials change, record the operator's current revision:
 
@@ -331,7 +331,7 @@ sudo k3s kubectl -n rdi get deployment rdi-operator \
 To use GCS with a service account key file in JavaScript Object Notation (JSON) format:
 
 ```bash
-sudo redis-di configure-rdi --lease-type gcs \
+sudo --preserve-env=HOME redis-di configure-rdi --lease-type gcs \
   --gcs-lease-bucket "<lease-bucket>" \
   --gcs-lease-object "<lease-object>" \
   --lease-credentials "<absolute-path-to-service-account-key.json>"
@@ -341,7 +341,7 @@ To use DynamoDB with an Amazon Web Services (AWS) shared credentials file contai
 `[default]` profile:
 
 ```bash
-sudo redis-di configure-rdi --lease-type dynamodb \
+sudo --preserve-env=HOME redis-di configure-rdi --lease-type dynamodb \
   --dynamodb-lease-region "<table-replica-region>" \
   --dynamodb-lease-table "<lease-table>" \
   --dynamodb-lease-key "<lease-item-key>" \
@@ -354,7 +354,7 @@ bucket or table for several DR setups, follow
 
 RDI stores a copy of the credentials file, so keep the file readable only by the
 installation administrator. To replace the credentials, run
-`sudo redis-di configure-rdi --lease-credentials "<new-credentials-file>"`.
+`sudo --preserve-env=HOME redis-di configure-rdi --lease-credentials "<new-credentials-file>"`.
 
 You can omit `--lease-credentials` when the operator can obtain credentials from its cloud
 provider's default credential chain. The identity must be available inside the operator pod;
@@ -363,7 +363,7 @@ logging in to a cloud CLI in your shell does not supply it to the operator.
 To use the RDI database again:
 
 ```bash
-sudo redis-di configure-rdi --lease-type redsync
+sudo --preserve-env=HOME redis-di configure-rdi --lease-type redsync
 ```
 
 With `--lease-type`, RDI replaces all stored lease settings, so pass every setting that you
