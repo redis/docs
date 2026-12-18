@@ -45,7 +45,7 @@ Get metrics from Redis Software:
   - job_name: "redis-enterprise"
     scrape_interval: 30s
     scrape_timeout: 30s
-    metrics_path: /
+    metrics_path: /  # For v2, use /v2
     scheme: https
     tls_config:
       insecure_skip_verify: true
@@ -54,6 +54,8 @@ Get metrics from Redis Software:
       # Replace REDIS_ENTERPRISE_HOST with your cluster's hostname.
       - targets: ["REDIS_ENTERPRISE_HOST:8070"]
 ```
+
+To scrape the v2 metrics, set `metrics_path` to `/v2`. For details, see [Transition from Prometheus v1 to Prometheus v2](/content/operate/rs/references/metrics/prometheus-metrics-v1-to-v2.md).
 
 Write them to New Relic:
 
