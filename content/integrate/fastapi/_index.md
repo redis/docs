@@ -48,6 +48,10 @@ Rate limiting uses the atomic `INCREX` command when the server supports it (Redi
 or later). On earlier servers, it uses an equivalent Lua script with the same
 guarantees, so you don't need to configure anything.
 
+Listing, counting, and revoking [sessions](#sessions) by user, and searching sessions by
+attribute, need [Redis Search](/content/develop/ai/search-and-query/_index.md), which is
+part of Redis 8.0 and later. Everything else works on Redis 7.4.
+
 You also need a running Redis server. You can run one locally with
 [Redis Open Source](/content/operate/oss_and_stack/install/archive/install-redis/_index.md),
 use [Docker](https://hub.docker.com/_/redis), or connect to
@@ -119,7 +123,7 @@ The most commonly used variables are described in the table below:
 | `REDIS_SSL` | `false` | Enable TLS (or use a `rediss://` URL) |
 | `REDIS_CLUSTER` | `false` | Enable [OSS Cluster mode](#cluster-mode) |
 | `REDIS_SENTINEL` | `false` | Enable [Sentinel mode](#sentinel-mode) |
-| `REDIS_PREFIX` | `redis:fastapi` | Global prefix applied to all keys |
+| `REDIS_PREFIX` | `rf` | Global prefix applied to all keys |
 | `REDIS_DEFAULT_TTL` | `0` | Default cache TTL in seconds (`0` = no expiry) |
 | `REDIS_MAX_CONNECTIONS` | - | Maximum pooled connections |
 
@@ -244,6 +248,16 @@ whole body before it can store it, so the client receives nothing until the stre
 If Redis is unreachable, `cache()` logs the error and still returns the endpoint's
 response.
 
+### Cache keys
+
+A cache key consists of the prefix, a short `c` segment, the eviction group in braces, the
+percent-encoded path, and the sorted query parameters. For example, `GET /items?z=2&a=1`
+in the `products` group builds `rf:c:{products}:items:a=1&z=2`. Two requests that the
+router can tell apart never share a key: `/items/page=2` and `/items?page=2` build
+different keys, as do `/items/a:b` and `/items/a/b`. Repeated query parameters keep their
+order. The SDK escapes glob characters in an eviction group name, so evicting the group
+`a*` removes only that group.
+
 ### CacheBackend for full control
 
 For conditional caching, cascade invalidation, dynamic TTLs, or caching intermediate
@@ -330,6 +344,12 @@ also works, so code written for Starlette's `SessionMiddleware` runs unchanged. 
 timeouts, sign-out everywhere, CSRF (cross-site request forgery) protection, and
 encryption.
 
+Each session attribute is its own field in a Redis hash. To expire one attribute before
+the session ends, call `session.set(name, value, ttl=<seconds>)`. To list, count, or
+revoke sessions, use methods such as `list_for_subject`, `list_active`, `revoke_all`, and
+`revoke_idle`. These methods need [Redis Search](#requirements). On Redis 7.4 they raise
+`SessionSearchUnavailableError`.
+
 Sessions have two constraints to plan for:
 
 - **Eviction policy:** A session store isn't a cache. Under the `allkeys-lru`,
@@ -342,6 +362,46 @@ Sessions have two constraints to plan for:
 If Redis is unreachable, a failed session read returns an empty session, so the user
 will appear to be signed out. A failed write raises `SessionStoreError`. Set
 `session_fail_closed=True` to fail reads with an error as well.
+
+## Redis Streams and agent tasks
+
+Add `.streams()` to the builder chain to serve any [Redis Stream](/content/develop/data-types/streams/_index.md)
+as a server-sent events (SSE) response. The producer is anything that runs `XADD`, in any
+language, and the SDK never trims the stream. Each event's `id:` is its stream entry ID.
+A client that reconnects with `Last-Event-ID` receives only the entries it missed. Inject
+`StreamsDep` and return `sse()`:
+
+```python
+from fastapi import FastAPI, Request
+from redis_fastapi import FastAPIRedis, StreamsDep
+
+app = FastAPI()
+FastAPIRedis(app).lifespan().streams()
+
+@app.get("/users/{user_id}/notifications")
+async def notifications(user_id: str, request: Request, streams: StreamsDep):
+    # Check that the caller may read this user's stream first.
+    return await streams.sse(
+        streams.key("notify", user_id), request=request,
+        start="last", if_missing="wait",
+    )
+```
+
+A worker then writes entries with `XADD rf:x:notify:<user-id> * event mention data '{"from":"ana"}'`.
+The SDK has no access control, so authorize the stream key yourself before you return `sse()`.
+
+Add `.tasks()` for an agent task that streams its output, survives a client disconnect,
+can be canceled from any process, and can pause for user input. `TasksDep` provides
+`send()`, `sse()`, `get_task()`, and `cancel()`. Task events use the data model of the
+[Agent2Agent (A2A)](https://a2a-protocol.org/latest/specification/) protocol, but the SDK
+doesn't implement A2A's endpoints. See the
+[SDK streams guide](https://redis.github.io/fastapi-redis-sdk/latest/guide/streams/) and
+[SDK agent tasks guide](https://redis.github.io/fastapi-redis-sdk/latest/guide/tasks/)
+for readers, cursors, cancellation, and agent SDK recipes.
+
+Streams and tasks work on Redis 7.4 and later, on standalone, Cluster, and Sentinel
+deployments. The SDK uses newer commands when the server supports them: `HGETEX` on
+Redis 8.0, `XADD ... IDMP` on Redis 8.6, and `XREAD ... MAXSIZE` on Redis 8.10.
 
 ## Test your app
 
@@ -400,6 +460,23 @@ redis-py's low-level command spans and connection-pool metrics, set
 `REDIS_OTEL_REDIS_ENABLED=true`. See the
 [SDK configuration guide](https://redis.github.io/fastapi-redis-sdk/latest/guide/configuration/#opentelemetry)
 for the full list of spans and metrics that are emitted.
+
+## Upgrade to 0.10.0
+
+Version 0.10.0 changes the layout of the keys that the SDK builds. It doesn't read keys
+that an earlier version stored, so an upgrade has these effects:
+
+- The default prefix changes from `redis:fastapi` to `rf`, and each kind of key gets a
+  short segment: `rf:c:` for cache entries, `rf:r:` for rate-limit counters, `rf:s:` for
+  sessions. Setting `REDIS_PREFIX=redis:fastapi` doesn't restore the old keys, because
+  the segments changed as well.
+- Sessions use a new layout, so users are signed out.
+- Rate-limit counters restart, and the cache starts cold.
+- Cache entries that an earlier version stored with `ttl=0` never expire. Delete them
+  with `redis-cli --scan --pattern 'redis:fastapi:*' | xargs redis-cli unlink`.
+
+The cache key fixes also change the keys for some paths and query strings, so those
+entries miss once after the upgrade.
 
 ## More information
 
