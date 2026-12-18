@@ -24,7 +24,7 @@ legacy pages as they are unless updating them is the task.
 - **`ai/redisvl/` is synced daily from `redis/redis-vl-python`** by
   `build/redisvl_docs_sync.py`. Each run replaces `api/`, `user_guide/`, `overview/`, and
   `concepts/`, at the root and in the recent version folders, so fix those pages
-  upstream. `_index.md`, `install.md`, and `interactive-demo.md` are written by hand.
+  upstream. `_index.md` and `interactive-demo.md` are written by hand.
 - **`reference/modules/modules-api-ref.md` is generated from the Redis source.** Do not
   edit its body.
 - **`data/examples.json` is built by `build/make.py`**, and `data/command-api-mapping.json`

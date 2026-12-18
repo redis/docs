@@ -3,6 +3,8 @@ linkTitle: Install RedisVL
 title: Install RedisVL
 aliases:
 - /integrate/redisvl/user_guide/installation
+- /develop/ai/redisvl/install
+- /integrate/redisvl/install
 ---
 
 
