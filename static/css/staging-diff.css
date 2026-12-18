@@ -947,13 +947,7 @@ html.sdiff-embed .sdiff-above-footer {
   cursor: pointer;
 }
 
-.sdiff-fold-toggle:not(:disabled):hover { color: #fff; }
-
-/* Off while "Side by side" is up, where it has nothing to fold. */
-.sdiff-fold-toggle:disabled {
-  opacity: .45;
-  cursor: default;
-}
+.sdiff-fold-toggle:hover { color: #fff; }
 
 /* The switch is its words, or an icon where the bar has no room for them
    (the script's fit() says so). */
@@ -1065,7 +1059,7 @@ tr.sdiff-fold > td {
 
 body.iris-dark .sdiff-folds { background: rgba(9, 26, 35, .1); }
 body.iris-dark .sdiff-fold-toggle { color: #33474F; }
-body.iris-dark .sdiff-fold-toggle:not(:disabled):hover { color: var(--sdiff-ink); }
+body.iris-dark .sdiff-fold-toggle:hover { color: var(--sdiff-ink); }
 
 body.iris-dark .sdiff-fold-toggle[aria-pressed="true"] {
   background: var(--sdiff-ink);
