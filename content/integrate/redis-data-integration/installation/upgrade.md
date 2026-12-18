@@ -96,7 +96,9 @@ installation keeps the K3s version that the upgrade installed.
 Follow the steps below to upgrade an existing
 [Kubernetes](/content/integrate/redis-data-integration/installation/install-k8s.md)
 installation of RDI. In a DR setup, do them at the leader's site first, and then at the other
-site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
+site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup). In a cluster with several
+RDI installations, upgrade the `rdi-crds` chart first if needed, as described in
+[Upgrade](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md#upgrade).
 
 1.  If you are using a private registry, pull the new versions of all images listed in 
     [Using a private image registry](/content/integrate/redis-data-integration/installation/install-k8s.md#using-a-private-image-registry)
@@ -121,7 +123,7 @@ site, as described in [Upgrading a DR setup](#upgrading-a-dr-setup).
     and then run the `helm upgrade` command:
     
     ```bash
-    helm upgrade --install rdi rdi-<tag>.tar.gz -f rdi-values.yaml -n rdi
+    helm upgrade --install rdi rdi-<tag>.tgz -f rdi-values.yaml -n rdi
     ```
 
 1.  Do the upgrade steps for a Kubernetes installation whose **When** is after the upgrade.
@@ -143,9 +145,9 @@ your saved `rdi-values.yaml` for that version. This will restore your previous w
 
 ## Upgrading and downgrading HA and DR setups
 
-An HA installation and a DR setup each have two RDI instances that use leader election. Only the
-leader runs the pipelines. Upgrade the leader first, and finish upgrading both instances before
-you create a pipeline other than `default`.
+These procedures cover an HA installation with two VMs, or a DR setup with two sites, one
+RDI instance per site, and a single lease. Only the leader runs the pipelines. Upgrade the leader first,
+and finish upgrading both instances before you create a pipeline other than `default`.
 
 ### Upgrading a VM installation with high availability
 

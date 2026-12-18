@@ -68,11 +68,10 @@ they need no other lease mechanism. This is how high availability (HA) works for
 installations. See
 [Installing with High Availability](/content/integrate/redis-data-integration/installation/install-vm.md#installing-with-high-availability).
 
-In a DR setup, each site runs its own RDI instance against its local instance of the
-Active-Active RDI database, so leader election needs an external lease. RDI supports Google
-Cloud Storage (GCS) and Amazon DynamoDB leases for Helm installations. See
+In a DR setup, each site runs RDI against its local instance of the Active-Active RDI
+database, so leader election needs an external lease. See
 [Disaster recovery (DR)](/content/integrate/redis-data-integration/installation/disaster-recovery/_index.md)
-for the supported setup and configuration steps.
+for the supported lease stores, installation types, and configuration steps.
 
 Each site captures from the source database named in its pipeline configuration, which can be
 the active source database or a replica of it. Configure the source database and its replicas
@@ -81,11 +80,11 @@ so that RDI can resume capture after a failover. See
 
 ## Can I run multiple RDI installations in the same Kubernetes cluster?
 
-No. Only one RDI installation is supported per Kubernetes cluster, even if
-you install into different namespaces. If you need more than one RDI
-deployment, use separate Kubernetes clusters. See
-[Install on Kubernetes](/content/integrate/redis-data-integration/installation/install-k8s.md)
-for installation details.
+Yes, with RDI 2.4.0 or later. First, install the RDI custom resource definitions (CRDs)
+once per cluster with the `rdi-crds` Helm chart. All installations in the cluster share
+them. Then install each RDI installation in its own namespace, with its own RDI database. See
+[Multiple RDI installations in one Kubernetes cluster](/content/integrate/redis-data-integration/installation/multiple-installations-k8s.md)
+for more information.
 
 ## Can one pipeline capture from several source databases?
 
