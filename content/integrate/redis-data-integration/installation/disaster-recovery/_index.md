@@ -248,6 +248,9 @@ startup and catch-up add to the recovery time.
 
 ## Install RDI at both sites
 
+For VM installations, see
+[Configure the leader-election store on VMs](/content/integrate/redis-data-integration/installation/install-vm.md#configure-the-leader-election-store).
+
 Install the same RDI version in separate Kubernetes clusters after preparing both sites.
 
 ### Choose a failover mode
