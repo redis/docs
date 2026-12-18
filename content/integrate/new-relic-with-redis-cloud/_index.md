@@ -52,7 +52,7 @@ Get metrics from Redis Cloud:
   - job_name: "redis-cloud"
     scrape_interval: 30s
     scrape_timeout: 30s
-    metrics_path: /
+    metrics_path: /  # For v2, use /v2
     scheme: https
     tls_config:
       insecure_skip_verify: true
@@ -61,6 +61,8 @@ Get metrics from Redis Cloud:
       # Replace REDIS_CLOUD_HOST with your cluster's hostname.
       - targets: ["REDIS_CLOUD_HOST:8070"]
 ```
+
+To scrape the v2 metrics, set `metrics_path` to `/v2`. For details, see [Transition from Prometheus v1 to Prometheus v2](/content/operate/rs/references/metrics/prometheus-metrics-v1-to-v2.md).
 
 Replace `REDIS_CLOUD_HOST` with the [Prometheus endpoint for your database](/content/operate/rc/databases/monitor-performance.md#connect-to-prometheus), which you can get from the [Redis Cloud console](https://cloud.redis.io/). 
 

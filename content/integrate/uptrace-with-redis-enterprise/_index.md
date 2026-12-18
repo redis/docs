@@ -58,12 +58,14 @@ Redis Software cluster exposes a Prometheus scraping endpoint on `http://localho
 prometheus_simple/cluster1:
   collection_interval: 10s
   endpoint: "localhost:8070" # Redis Cluster endpoint
-  metrics_path: "/"
+  metrics_path: "/"  # For v2, use "/v2"
   tls:
     insecure: false
     insecure_skip_verify: true
     min_version: "1.0"
 ```
+
+To scrape the v2 metrics, set `metrics_path` to `"/v2"`. For details, see [Transition from Prometheus v1 to Prometheus v2](/content/operate/rs/references/metrics/prometheus-metrics-v1-to-v2.md).
 
 Next, you can export the collected metrics to Uptrace using OpenTelemetry protocol (OTLP):
 
