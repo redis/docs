@@ -39,6 +39,12 @@ The table must have a single string partition key named `id`, with no sort key. 
 Time to Live (TTL), which MRSC tables do not support. See
 [DynamoDB consistency modes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html).
 
+An MRSC table needs three Regions because a write succeeds only when a majority of them,
+two of three, accept it. With two Regions, a network split leaves neither side able to tell
+whether the other failed or is only unreachable. The third Region, the witness, decides which
+side keeps a majority. That side can still update the lease, and the isolated side can't, so
+only one site leads.
+
 1. Choose three supported AWS Regions: two for replicas and one for a witness. Each RDI site
    uses a replica endpoint it can reach. The witness cannot serve reads or writes. For
    example, you can use `us-east-1` and `us-east-2` for replicas and `us-west-2` for the witness.
