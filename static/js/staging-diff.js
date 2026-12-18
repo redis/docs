@@ -1339,13 +1339,17 @@
 
   /* "Hide unchanged" (see "hiding what didn't change"): whether it is on,
      its button, the stretches of the page that are folded away, and the
-     blocks that the reader has brought back. The choice lasts for the tab,
-     as the mode does. It is for the page itself: the two frames of "Side by
-     side" show whole pages, and the switch is off while they are up. */
+     blocks that the reader has brought back, which stay until the switch is
+     turned on again (`touched`: there are some). The choice lasts for the tab,
+     as the mode does. A frame of "Side by side" takes it from the page
+     around it, and folds with it (see sideFold()). `told` is on while the
+     frame does what that page tells it, and has nothing to tell it back. */
   var FOLD_KEY = 'sdiff-fold', FOLD_ATTR = 'data-sdiff-fold';
   var FOLD_TITLE = 'Hide unchanged: show only the changes and the text around them';
-  var fold = { on: false, btn: null, runs: [], byEl: new WeakMap(), open: new WeakSet(), laid: false, blind: false, plain: null, target: null, trail: null };
-  if (!SIDE) {
+  var fold = { on: false, btn: null, runs: [], byEl: new WeakMap(), open: new WeakSet(), laid: false, blind: false, plain: null, target: null, trail: null, told: false, touched: false };
+  if (SIDE) {
+    fold.on = EMBED.folded();
+  } else {
     try {
       fold.on = sessionStorage.getItem(FOLD_KEY) === 'on';
     } catch (e) { /* storage is blocked: it stays off */ }
@@ -1660,11 +1664,6 @@
       if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', m === mode && !side.on ? 'true' : 'false');
     });
     if (sideBtn) sideBtn.setAttribute('aria-pressed', side.on ? 'true' : 'false');
-    /* "Hide unchanged" is for the page, not for the frames. */
-    if (fold.btn) {
-      fold.btn.disabled = side.on;
-      fold.btn.title = side.on ? 'Hide unchanged: not in "Side by side"' : FOLD_TITLE;
-    }
   }
 
   function button(cls, label, html) {
@@ -1946,6 +1945,7 @@
       var on = !fold.on;
       remember(FOLD_KEY, on ? 'on' : 'off');
       if (all.on) allFold(on);
+      else if (side.on) sideFold(on);
       else setFold(on, true);
     });
     folds.appendChild(fold.btn);
@@ -4146,7 +4146,7 @@
      it didn't have: a picture that turns out to be new, the comments that
      GitHub sends. What the reader is looking at stays where it is. */
   function layFolds() {
-    if (api.state !== 'changed' || SIDE) return;
+    if (api.state !== 'changed') return;
     var root = document.documentElement, shows = root.hasAttribute(FOLD_ATTR), place = null;
     if (shows) {
       anchor(false);
@@ -4176,41 +4176,50 @@
     if (shows) {
       keepAt(place);
       anchor(true);
-      if (EMBED) EMBED.grown();
-      else trimRoom();
+      lessRoom();
     }
+    /* The other frame of "Side by side" folds the same blocks (see
+       matchFolds()). */
+    if (SIDE && !fold.told) EMBED.folds();
   }
 
-  /* Brings a stretch back. With `still`, its first block goes where its
-     strip was, so nothing above the strip moves. */
+  /* Brings a stretch back. With `still`, nothing above the strip moves: the
+     block before it is held where it is. (The stretch's first block can be
+     a pixel or two from where the strip was, where the two keep another
+     distance from that block.) A strip with nothing before it gives its
+     place to the stretch's first block. */
   function openRun(run, still) {
     if (!run.strip.isConnected) return;
-    var was = 0, first = null, i;
+    var was = 0, hold = null, i;
     closeCard();
     if (tip) tip.hidden = true;
     if (still) {
       anchor(false);
-      was = run.strip.getBoundingClientRect().top + view.off();
+      for (hold = run.strip.previousElementSibling; hold && hold.getBoundingClientRect().height < 1; hold = hold.previousElementSibling) { /* doesn't show */ }
+      was = (hold || run.strip).getBoundingClientRect().top + view.off();
     }
     run.els.forEach(function (el) {
       el.classList.remove('sdiff-folded');
       fold.open.add(el);
       fold.byEl.delete(el);
     });
+    fold.touched = true;
     run.strip.remove();
     fold.runs.splice(fold.runs.indexOf(run), 1);
     if (fitBox) fitBox();
     if (EMBED) EMBED.fit();
     if (still) {
-      for (i = 0; i < run.els.length && !first; i++) if (run.els[i].getClientRects().length) first = run.els[i];
-      if (first) view.by(first.getBoundingClientRect().top + view.off() - was);
+      for (i = 0; i < run.els.length && !hold; i++) if (run.els[i].getClientRects().length) hold = run.els[i];
+      if (hold) view.by(hold.getBoundingClientRect().top + view.off() - was);
       anchor(true);
     }
     trail = null;
     fold.trail = null;
     /* A longer page needs less room. */
-    if (EMBED) EMBED.grown();
-    else trimRoom();
+    lessRoom();
+    /* The other frame of "Side by side" brings the same stretch back (see
+       sameOpen()). */
+    if (SIDE && !fold.told) EMBED.opened(run.els);
   }
 
   /* Brings back the stretch that `el` is in, when it is folded away: a
@@ -4236,8 +4245,10 @@
      space as it takes to leave the window where it is, with no more of the
      footer in view than there was. The room goes again as the reader
      scrolls up, and when the switch is turned off. Only the page that owns
-     the window has it, not a page in a frame. */
+     the window has it: not a page in a frame, unless the frame scrolls
+     itself, as the two of "Side by side" do. */
   var room = { el: null, h: 0, allow: 0 };
+  var OWN = !EMBED || !!SIDE;
 
   /* How far the window can go before the footer shows, without the room. */
   function roomless() {
@@ -4265,14 +4276,27 @@
   /* Before the page changes: how much of the footer shows now, and plenty
      of room for a page that is about to get shorter. */
   function roomBefore(shorter) {
-    if (EMBED) return;
+    if (!OWN) return;
     room.allow = Math.max(0, window.pageYOffset - roomless());
     if (shorter) setRoom(room.h + document.documentElement.scrollHeight);
   }
 
-  /* No more room than the window needs where it is. */
+  /* No more room than the window needs where it is. A page that is shorter
+     than the window has to be longer than its footer says, to go this far
+     down: a frame of "Side by side" is tall for its page. (The page's own
+     length is its length now less the room, while it has room to scroll.) */
   function trimRoom() {
-    if (room.h) setRoom(Math.min(room.h, window.pageYOffset - roomless() - room.allow));
+    if (!room.h) return;
+    var y = window.pageYOffset, tall = document.documentElement.scrollHeight, h = y - roomless() - room.allow;
+    if (tall > window.innerHeight) h = Math.max(h, y + window.innerHeight - (tall - room.h));
+    setRoom(Math.min(room.h, h));
+  }
+
+  /* The page has just become longer. With all the pages on one, the page
+     that shows them has the room. */
+  function lessRoom() {
+    if (OWN) trimRoom();
+    else EMBED.grown();
   }
 
   /* How tall the page is, not counting the room. */
@@ -4285,15 +4309,31 @@
      stays is held where it is. A reader in the middle of unchanged text has
      no such block, and gets the strip that takes its place, where the
      arrows put a change. On and off again with no scroll in between ends
-     where it began. */
+     where it began.
+     The switch starts over each time: turned on, it folds every stretch
+     again, the ones that the reader brought back with "Show" too. */
   function setFold(on, lead) {
     var root = document.documentElement, was = root.hasAttribute(FOLD_ATTR);
     /* With all the pages on one, the page that shows them looks after the
        room (see allFold()). */
-    var own = !EMBED && !all.on;
+    var own = OWN && !all.on;
     fold.on = on;
     if (fold.btn) fold.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (api.state !== 'changed') return;
+    if (on && !was && fold.touched) {
+      fold.open = new WeakSet();
+      fold.touched = false;
+      if (fold.laid && !fold.blind) {
+        /* Worked out again while the page is whole, and not shown yet. The
+           page around a frame of "Side by side" asked for this, and compares
+           the two frames afterwards (see sideFold()). */
+        fold.on = false;
+        fold.told = true;
+        layFolds();
+        fold.told = false;
+        fold.on = true;
+      }
+    }
     /* Laid out while the page had no layout: once more, now that it has. */
     if (!fold.laid || fold.blind) {
       layFolds();
@@ -4313,7 +4353,10 @@
     if (!lead) {
       if (own) roomBefore(on);
       turn();
-      if (own) trimRoom();
+      /* A page that isn't being read doesn't hold its window, and the whole
+         page needs no room. */
+      if (own && on) trimRoom();
+      else if (own) setRoom(0);
       fold.trail = null;
       jump.index = -1;
       return;
@@ -4731,6 +4774,53 @@
     },
     /* "Hide unchanged", on or off. `lead` as for the mode. */
     fold: function (on, lead) { setFold(on, !!lead); },
+    /* For the page around a frame of "Side by side", which keeps the two
+       frames folded alike (see matchFolds() and sameOpen()).
+       - keep(): these blocks show on the other side, so they stay here too.
+       - show(): the stretches that these blocks are in come back.
+       - showBetween(): every stretch between two blocks comes back. */
+    keep: function (els) {
+      var more = false;
+      els.forEach(function (el) {
+        for (var p = el; p && p !== liveRoot; p = p.parentElement) {
+          if (!fold.open.has(p)) {
+            fold.open.add(p);
+            more = true;
+          }
+        }
+      });
+      if (!more) return;
+      fold.touched = true;
+      fold.told = true;
+      layFolds();
+      fold.told = false;
+    },
+    show: function (els) {
+      fold.told = true;
+      els.forEach(reveal);
+      fold.told = false;
+    },
+    /* Scrolls the frame's window, for the frame that follows the other. A
+       folded page that is too short to go that far gets the room (see
+       "room" in "hiding what didn't change"). */
+    to: function (y) {
+      var root = document.documentElement;
+      var tight = root.hasAttribute(FOLD_ATTR) && y > root.scrollHeight - window.innerHeight;
+      if (tight) roomBefore(true);
+      window.scrollTo({ top: y, behavior: 'instant' });
+      if (tight) trimRoom();
+    },
+    showBetween: function (a, b) {
+      fold.told = true;
+      fold.runs.slice().forEach(function (run) {
+        var s = run.strip;
+        if (!s.isConnected) return;
+        if (a && !(a.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+        if (b && !(b.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_PRECEDING)) return;
+        openRun(run, false);
+      });
+      fold.told = false;
+    },
     comments: commentsNow,
     stepComment: function (dir) { return stepComment(dir, true); },
     enterComment: function (dir) {
@@ -4800,7 +4890,12 @@
     if (el && el.isConnected) reveal(el);
     var r = el && el.isConnected ? el.getClientRects()[0] : null;
     if (!r) return false;
+    /* A folded page may be too short to go that far (see "room" in "hiding
+       what didn't change"). */
+    var tight = OWN && !all.on && document.documentElement.hasAttribute(FOLD_ATTR);
+    if (tight) roomBefore(true);
     view.by(r.top + view.off() - rec.top);
+    if (tight) trimRoom();
     if (api.state === 'changed') {
       var list = changes();
       if (rec.stop >= 0 && rec.stop < list.length) {
@@ -6219,6 +6314,8 @@
         p.remote = r;
         p.state = 'ready';
         side.pairs = side.spots = null;
+        r.fold(fold.on, false);
+        matchFolds();
         landSide();
         followSoon();
         showSide();
@@ -6231,7 +6328,13 @@
       },
       escape: function () {},
       open: openFromPane,
-      picked: function (box, key) { samePick(p, box, key); }
+      picked: function (box, key) { samePick(p, box, key); },
+      /* "Hide unchanged" (see "the two frames, folded"): whether it is on,
+         the frame has worked out again what it folds away, and the reader
+         has brought a stretch back in the frame. */
+      folded: function () { return fold.on; },
+      folds: matchSoon,
+      opened: function (els) { sameOpen(p, els); }
     };
   }
 
@@ -6397,11 +6500,14 @@
       a = x;
       b = y;
     }
+    var nf = foldedIn(N), of = foldedIn(O);
     pairs().forEach(function (pr) {
+      /* A row that is folded away has a box, and doesn't show. */
+      if ((nf && pr.n.closest('.sdiff-folded')) || (of && pr.o.closest('.sdiff-folded'))) return;
       var r = pr.n.getClientRects()[0], s = pr.o.getClientRects()[0];
       if (r && s) add(r.top + ny, s.top + oy);
     });
-    add(Math.max(a + 1, nw.document.documentElement.scrollHeight), Math.max(b + 1, ow.document.documentElement.scrollHeight));
+    add(Math.max(a + 1, endOf(N)), Math.max(b + 1, endOf(O)));
     side.spots = out;
     return out;
   }
@@ -6424,8 +6530,9 @@
   function follow(p) {
     var o = side.panes[p.which === 'old' ? 'new' : 'old'], m = spots();
     if (!m || !p.frame || !o.frame) return;
-    var y = across(p.which, o.which, p.frame.contentWindow.pageYOffset + m.line) - m.line;
-    o.frame.contentWindow.scrollTo({ top: Math.max(0, Math.round(y)), behavior: 'instant' });
+    var y = Math.max(0, Math.round(across(p.which, o.which, p.frame.contentWindow.pageYOffset + m.line) - m.line));
+    if (o.remote) o.remote.to(y);
+    else o.frame.contentWindow.scrollTo({ top: y, behavior: 'instant' });
   }
 
   var followTimer = 0;
@@ -6435,6 +6542,118 @@
       followTimer = 0;
       if (side.on && side.panes[side.lead].frame) follow(side.panes[side.lead]);
     });
+  }
+
+  /* ---- the two frames, folded ----
+     "Hide unchanged" folds both frames, and the page under them. Each frame
+     folds its own page by the one rule (see "hiding what didn't change"),
+     and both have every change marked, the ones that only the other side
+     shows too, so they mostly fold alike. Where they don't, the page around
+     them makes them: a block that shows on one side shows on the other.
+     - A review comment keeps a block of the branch's page. A table that the
+       branch made a row longer is long enough to fold on one side only.
+       The side that hides such a block is told to keep it (matchFolds()).
+     - A stretch that the reader brings back on one side comes back on the
+       other (sameOpen()). */
+
+  function otherPane(p) {
+    return side.panes[p.which === 'old' ? 'new' : 'old'];
+  }
+
+  /* Whether a frame's page shows folded now. */
+  function foldedIn(p) {
+    return !!p.frame && p.frame.contentDocument.documentElement.hasAttribute(FOLD_ATTR);
+  }
+
+  /* How long a frame's page is, without the room after it (see "room"). */
+  function endOf(p) {
+    var doc = p.frame.contentDocument, more = doc.querySelector('.sdiff-room');
+    return doc.documentElement.scrollHeight - (more ? more.offsetHeight : 0);
+  }
+
+  /* Makes the two frames fold the same blocks. Keeping a block on one side
+     can leave too little beside it to fold there, which shows more blocks,
+     so the two are compared again: a few times at most, and what a side
+     keeps only grows. */
+  function matchFolds() {
+    var N = side.panes['new'], O = side.panes.old, round, keepN, keepO;
+    if (!side.on || !N.remote || !O.remote || !N.loaded || !O.loaded) return;
+    function gather(pr) {
+      var a = !!pr.n.closest('.sdiff-folded'), b = !!pr.o.closest('.sdiff-folded');
+      if (a && !b) keepN.push(pr.n);
+      else if (b && !a) keepO.push(pr.o);
+    }
+    for (round = 0; round < 4 && foldedIn(N) && foldedIn(O); round++) {
+      keepN = [];
+      keepO = [];
+      pairs().forEach(gather);
+      if (!keepN.length && !keepO.length) break;
+      if (DEBUG) api.kept = [(api.kept ? api.kept[0] : 0) + keepN.length, (api.kept ? api.kept[1] : 0) + keepO.length];
+      if (keepN.length) N.remote.keep(keepN);
+      if (keepO.length) O.remote.keep(keepO);
+    }
+    side.spots = null;
+    followSoon();
+  }
+
+  if (DEBUG) {
+    api.sidePairs = function () {
+      return side.on && side.panes['new'].loaded && side.panes.old.loaded ? pairs() : [];
+    };
+  }
+
+  var matchTimer = 0;
+  function matchSoon() {
+    if (matchTimer || !side.on) return;
+    matchTimer = requestAnimationFrame(function () {
+      matchTimer = 0;
+      matchFolds();
+    });
+  }
+
+  /* The reader has brought a stretch back in the frame of `p`: `els` are
+     its blocks. The other frame brings back the stretches that hold the
+     same blocks. A stretch with no block that both sides are known to have
+     (a picture, say) is found by the blocks around it: what the other side
+     folds between those comes back. */
+  function sameOpen(p, els) {
+    var o = otherPane(p);
+    if (!side.on || !o.remote || !o.loaded || !p.loaded) return;
+    var mine = p.which === 'old' ? 'o' : 'n', theirs = p.which === 'old' ? 'n' : 'o';
+    var first = els[0], last = els[els.length - 1], hit = [], before = null, after = null;
+    pairs().forEach(function (pr) {
+      var el = pr[mine];
+      if (first.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) {
+        before = pr[theirs];
+      } else if (last.contains(el) || (last.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) {
+        hit.push(pr[theirs]);
+      } else if (!after) {
+        after = pr[theirs];
+      }
+    });
+    if (hit.length) o.remote.show(hit);
+    else o.remote.showBetween(before, after);
+    side.spots = null;
+    matchFolds();
+  }
+
+  /* The switch, side by side. The frame that the reader scrolls keeps its
+     place, as the page does (see setFold()), and the other follows it. The
+     page under the frames folds too, and is no longer where the reader left
+     it (see closeSide()). */
+  function sideFold(on) {
+    var L = side.panes[side.lead], O = otherPane(L), N = side.panes['new'];
+    var win = N.frame ? N.frame.contentWindow : null;
+    var there = side.at >= 0 && !!win && Math.abs(win.pageYOffset - side.y) < 3;
+    if (L.remote) L.remote.fold(on, true);
+    if (O.remote) O.remote.fold(on, false);
+    setFold(on, false);
+    side.rec = null;
+    side.spots = null;
+    matchFolds();
+    if (L.frame && L.loaded) follow(L);
+    if (there) side.y = win.pageYOffset;
+    else side.at = -1;
   }
 
   /* Scrolls a frame, and the other one with it. The frame leads from then
@@ -6512,6 +6731,11 @@
     paintModes();
     sizeSide();
     loadPanes();
+    /* Frames that were up before: the switch may have been pressed since. */
+    ['old', 'new'].forEach(function (k) {
+      if (side.panes[k].remote) side.panes[k].remote.fold(fold.on, false);
+    });
+    matchFolds();
     landSide();
     showSide();
     paintSide();
@@ -6536,21 +6760,19 @@
     if (pinBar) pinBar(false);
     remember(SIDE_KEY, 'off');
     paintModes();
-    /* With "Hide unchanged" on, the frame showed text that is folded away
-       here, and the block that the reader was on there may be one of those.
-       - The reader didn't move in the frame: the block that this page was on
-         is as high in the frame as it landed. The page under the frames is
-         where the reader left it, and stays there.
-       - Else the page takes the reader's place whole, and then folds again
-         around it, as it does when the switch is turned on there (see
-         setFold()). */
+    /* With "Hide unchanged" on:
+       - The reader didn't move in the frame, and didn't press the switch
+         there: the block that this page was on is as high in the frame as
+         it landed. The page under the frames is where the reader left it,
+         and stays there.
+       - Else the page goes to the block that the reader was on in the
+         frame. A stretch that the reader brought back there, and is in,
+         comes back here too (see goPlace()). */
     if (rec && !still) {
       rec.stop = there ? side.at : -1;
       rec.shown = shown;
       anchor(false);
-      if (folded) hideFolds();
       goPlace(rec);
-      if (folded) setFold(true, true);
       anchor(true);
     }
     if (fitBox) fitBox();
