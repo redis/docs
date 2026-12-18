@@ -1340,19 +1340,21 @@
   /* "Hide unchanged" (see "hiding what didn't change"): whether it is on,
      its button, the stretches of the page that are folded away, and the
      blocks that the reader has brought back, which stay until the switch is
-     turned on again (`touched`: there are some). The choice lasts for the tab,
-     as the mode does. A frame of "Side by side" takes it from the page
-     around it, and folds with it (see sideFold()). `told` is on while the
-     frame does what that page tells it, and has nothing to tell it back. */
+     turned on again (`touched`: there are some). It is on when a page opens,
+     so a review starts on the changes. Turned off, it stays off for the tab,
+     as the mode lasts for the tab. A frame of "Side by side" takes it from
+     the page around it, and folds with it (see sideFold()). `told` is on
+     while the frame does what that page tells it, and has nothing to tell
+     it back. */
   var FOLD_KEY = 'sdiff-fold', FOLD_ATTR = 'data-sdiff-fold';
   var FOLD_TITLE = 'Hide unchanged: show only the changes and the text around them';
-  var fold = { on: false, btn: null, runs: [], byEl: new WeakMap(), open: new WeakSet(), laid: false, blind: false, plain: null, target: null, trail: null, told: false, touched: false };
+  var fold = { on: true, btn: null, runs: [], byEl: new WeakMap(), open: new WeakSet(), laid: false, blind: false, plain: null, target: null, trail: null, told: false, touched: false };
   if (SIDE) {
     fold.on = EMBED.folded();
   } else {
     try {
-      fold.on = sessionStorage.getItem(FOLD_KEY) === 'on';
-    } catch (e) { /* storage is blocked: it stays off */ }
+      fold.on = sessionStorage.getItem(FOLD_KEY) !== 'off';
+    } catch (e) { /* storage is blocked: it stays on */ }
   }
 
   /* ----------------------------------------------------- keeping the place --
