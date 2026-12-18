@@ -391,7 +391,7 @@ A worker then writes entries with `XADD rf:x:notify:<user-id> * event mention da
 The SDK has no access control, so authorize the stream key yourself before you return `sse()`.
 
 Add `.tasks()` for an agent task that streams its output, survives a client disconnect,
-can be cancelled from any process, and can pause for user input. `TasksDep` provides
+can be canceled from any process, and can pause for user input. `TasksDep` provides
 `send()`, `sse()`, `get_task()`, and `cancel()`. Task events use the data model of the
 [Agent2Agent (A2A)](https://a2a-protocol.org/latest/specification/) protocol, but the SDK
 doesn't implement A2A's endpoints. See the
