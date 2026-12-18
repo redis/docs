@@ -38,6 +38,10 @@ an LLM chat using instructions and questions like the following:
 To manage Redis Cloud subscriptions and databases without installing anything,
 use the [Redis Cloud remote MCP server](/content/integrate/redis-mcp/remote-cloud-mcp.md).
 
+To connect a database, register this server with your coding agent, and install
+the Redis agent skills in one step, see
+[Set up a project with one command](/content/develop/setup/build-with-an-agent.md#set-up-a-project-with-one-command).
+
 See the other pages in this section to learn how to set up and use Redis MCP.
 See also the [GitHub repository](https://github.com/redis/mcp-redis) for
 the latest changes.

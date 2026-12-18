@@ -49,6 +49,8 @@ is an extension that allows you to connect to your Redis databases from within M
 
 Install via Homebrew, Cargo, or download a binary release from the [GitHub repository](https://github.com/redis/redisctl).
 
+To set up a project and your coding agent for Redis, run `npx @redis/redisctl init`. See [Set up a project with one command](/content/develop/setup/build-with-an-agent.md#set-up-a-project-with-one-command).
+
 ## Third-party tools
 
 The tools above are maintained by Redis. The tools below are maintained by their authors, who are responsible for supporting them.
