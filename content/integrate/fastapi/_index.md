@@ -250,7 +250,7 @@ response.
 
 ### Cache keys
 
-A cache key is the prefix, a short `c` segment, the eviction group in braces, the
+A cache key consists of the prefix, a short `c` segment, the eviction group in braces, the
 percent-encoded path, and the sorted query parameters. For example, `GET /items?z=2&a=1`
 in the `products` group builds `rf:c:{products}:items:a=1&z=2`. Two requests that the
 router can tell apart never share a key: `/items/page=2` and `/items?page=2` build
