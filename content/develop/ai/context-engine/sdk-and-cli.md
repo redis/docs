@@ -69,8 +69,7 @@ iris --json --profile suite agent-playbooks faqs sync ./faqs --publish changed
 
 `--json` prints one JSON value, `--no-input` never prompts, and `--profile` selects a configuration profile. Run `iris <service> <noun> <verb> --help` for each command's options.
 
-`iris --help` lists every service group, and `--help` at any level lists its commands, so the CLI is its own reference.
-<!-- TODO: link a public CLI reference when one exists. The redis-iris repository is not public. -->
+`iris --help` lists every service group, and `--help` at any level lists its commands. The [CLI reference](/content/develop/ai/context-engine/cli-reference.md) lists every command on one page, with the credentials each one needs.
 
 ## Set up on Redis Cloud
 
