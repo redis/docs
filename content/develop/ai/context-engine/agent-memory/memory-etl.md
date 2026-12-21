@@ -19,7 +19,9 @@ Use [session extraction](/content/develop/ai/context-engine/agent-memory/session
 
 ## Prepare the service
 
-MemoryETL is available in Redis Cloud and enabled in self-managed deployments. For a self-managed service's model, processing limits, and worker settings, see [Configure document ingestion](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-document-ingestion).
+In Redis Cloud, use the [MemoryETL tab](/content/operate/iris/agent-memory/view-service.md#memoryetl-tab) to create an extractor, upload a document, and inspect the results. For a self-managed service's model, processing limits, and worker settings, see [Configure document ingestion](/content/operate/iris/agent-memory/self-managed/configuration.md#enable-document-ingestion).
+
+If your Cloud account has access to ingestion webhooks, you can [subscribe to document completion notifications](/content/develop/ai/context-engine/agent-memory/ingestion-webhooks.md#receive-memoryetl-completion-notifications).
 
 {{< embed-md "agent-memory-continue-from-quickstart.md" >}}
 
@@ -27,7 +29,7 @@ The examples save memories for `quickstart-user`. In your application, use the a
 
 ## Create an extractor
 
-Ask your operator to [register a memory type and create a document extractor](/content/operate/iris/agent-memory/self-managed/api-examples.md#create-an-extractor). Add the returned extractor ID to `.env` as `EXTRACTOR_ID`. Applications use their Data Plane credential to submit documents.
+Ask your operator to create a custom memory type and an extractor in the [Redis Cloud console](/content/operate/iris/agent-memory/view-service.md#memoryetl-tab) or through the [self-managed Control Plane API](/content/operate/iris/agent-memory/self-managed/api-examples.md#create-an-extractor). Add the extractor ID to `.env` as `EXTRACTOR_ID`. Applications use their Data Plane credential to submit documents.
 
 ```dotenv
 EXTRACTOR_ID='<extractor-id>'
