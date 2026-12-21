@@ -1033,14 +1033,24 @@ def read_aliases(path: Path) -> list[str]:
             for line in lines[key + 1:end]]
 
 
-def merge_aliases(path: Path, extra: list[str]) -> None:
-    """Append any of ``extra`` the page does not already declare."""
+def merge_aliases(path: Path, extra: list[str], *, create: bool = False) -> None:
+    """Append any of ``extra`` the page does not already declare.
+
+    Latest-version pages always carry a computed alias, so a page without an
+    aliases block is an error there. Versioned pages carry none, so ``create``
+    adds the block at the end of the frontmatter.
+    """
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     block = _alias_block(lines)
     if block is None:
-        raise ValueError(f"{path}: no aliases block to merge into")
-    key, end = block
+        close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if not create or not lines or lines[0].strip() != "---" or close is None:
+            raise ValueError(f"{path}: no aliases block to merge into")
+        lines[close:close] = ["aliases:"]
+        key, end = close, close + 1
+    else:
+        key, end = block
     present = set(read_aliases(path))
     missing = [a for a in extra if a not in present]
     if not missing:
@@ -1074,10 +1084,11 @@ def collect_existing_aliases(staging: Path, dest: Path) -> dict[Path, list[str]]
     return found
 
 
-def restore_aliases(found: dict[Path, list[str]], dest: Path) -> None:
+def restore_aliases(found: dict[Path, list[str]], dest: Path, *,
+                    create: bool = False) -> None:
     for rel, aliases in found.items():
         try:
-            merge_aliases(dest / rel, aliases)
+            merge_aliases(dest / rel, aliases, create=create)
         except ValueError as exc:
             print(f"  ! {exc}; its aliases are not preserved", flush=True)
 
@@ -1099,6 +1110,7 @@ def write_to_destination(staging: Path, repo_dir: Path, version: str, *, is_late
         return
 
     versioned = CONTENT_BASE / version
+    preserved = collect_existing_aliases(staging, versioned)
     for sub in ("api", "user_guide", "overview", "concepts"):
         target = versioned / sub
         if target.exists():
@@ -1108,11 +1120,9 @@ def write_to_destination(staging: Path, repo_dir: Path, version: str, *, is_late
     root_index = CONTENT_BASE / "_index.md"
     if root_index.exists():
         shutil.copy2(root_index, versioned / "_index.md")
-    root_install = CONTENT_BASE / "install.md"
-    if root_install.exists():
-        shutil.copy2(root_install, versioned / "install.md")
     archiver = BUILD_HELPER_DIR / "version_archiver.py"
     run([sys.executable, str(archiver), "redisvl", version, "--skip-archive"])
+    restore_aliases(preserved, versioned, create=True)
 
 
 _UNICODE_QUOTES = re.compile(r"[\u201C\u201D]")

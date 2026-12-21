@@ -2,6 +2,8 @@
 linkTitle: Install RedisVL
 title: Install RedisVL
 url: '/develop/ai/redisvl/0.27.0/user_guide/installation/'
+aliases:
+- /develop/ai/redisvl/0.27.0/install/
 ---
 
 

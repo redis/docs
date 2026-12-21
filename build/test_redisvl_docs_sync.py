@@ -111,6 +111,23 @@ def test_merge_refuses_a_page_without_aliases(tmp_path):
         merge_aliases(path, MOVED)
 
 
+def test_versioned_page_gains_an_aliases_block(tmp_path):
+    # Versioned pages are generated without aliases, so a redirect added by
+    # hand has no block to merge into after a sync.
+    versioned = page(None)
+    with_alias = page(None).replace("weight:", "aliases:\n- /old/0.6.0/install/\nweight:")
+    rel = "user_guide/installation.md"
+    staging, dest = tmp_path / "staging", tmp_path / "dest"
+    write(staging, rel, versioned)
+    write(dest, rel, with_alias)
+    found = collect_existing_aliases(staging, dest)
+    write(dest, rel, versioned)
+    restore_aliases(found, dest, create=True)
+    assert read_aliases(dest / rel) == ["/old/0.6.0/install/"]
+    restore_aliases(found, dest, create=True)
+    assert read_aliases(dest / rel) == ["/old/0.6.0/install/"]
+
+
 def read_aliases_from(tmp_path: Path, text: str) -> list[str]:
     return read_aliases(write(tmp_path, "check.md", text))
 

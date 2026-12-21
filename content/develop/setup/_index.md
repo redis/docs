@@ -244,7 +244,7 @@ To connect to your Redis deployment in an application, you can use one of the of
 
    -tab-sep-
 
-   Create a project directory and [install RedisVL](/content/develop/ai/redisvl/install.md):
+   Create a project directory and [install RedisVL](/content/develop/ai/redisvl/user_guide/installation.md):
 
    ```sh
    mkdir redisvl-quickstart
