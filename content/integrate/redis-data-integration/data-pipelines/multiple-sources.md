@@ -304,8 +304,9 @@ Note that while the sources are independent of each other in the data they captu
 pipeline status is not broken down per source. RDI reports the whole pipeline in an error state when a
 single source fails, so you should use the `Components` section to find out which one has failed.
 
-Each Debezium collector has its own metric collection, named after the collector, such as
-`collector-mysql_metrics`. The Flink and RIOT-X collectors don't have metric collections.
+Each Debezium collector and each RIOT-X Snowflake collector has its own metric collection,
+named after the collector, such as `collector-mysql_metrics` or
+`riotx-collector-snowflake_metrics`. The Flink collector doesn't have a metric collection.
 
 In Prometheus, you can break the per-stream record counters down per source, since the stream
 name contains the source name. With the
