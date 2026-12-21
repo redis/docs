@@ -20,6 +20,10 @@ aliases:
 
 Build the memory for a travel assistant: save a conversation, retrieve it, and recall the user’s food preferences in a later conversation.
 
+To see the Python steps run before you start, watch the walkthrough.
+
+{{< agent-memory-quickstart-walkthrough >}}
+
 ## Before you begin
 
 To complete this quickstart, you need:
