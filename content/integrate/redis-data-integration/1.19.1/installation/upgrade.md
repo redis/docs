@@ -138,7 +138,7 @@ installation of RDI:
 1.  Run the `helm upgrade` command:
     
     ```bash
-    helm upgrade --install rdi rdi-<tag>.tar.gz -f rdi-values.yaml -n rdi
+    helm upgrade --install rdi rdi-<tag>.tgz -f rdi-values.yaml -n rdi
     ```
 
 Note that you don't need to

@@ -278,7 +278,7 @@ also use mTLS, you must set the client certificate and private key contents in
     the content of your certificate files as follows:
 
     ```bash
-    helm upgrade --install rdi rdi-<tag>.tar.gz -f rdi-values.yaml -n rdi --create-namespace \
+    helm upgrade --install rdi rdi-<tag>.tgz -f rdi-values.yaml -n rdi --create-namespace \
       --set connection.ssl.enabled=true \
       --set-file connection.ssl.cacert=<path-to-CA-certificate> \
       --set-file connection.ssl.cert=<path-to-client-certificate> \
