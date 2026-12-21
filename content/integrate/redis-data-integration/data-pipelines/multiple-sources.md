@@ -21,8 +21,7 @@ own collector, its own credentials, and its own set of Redis streams to ensure i
 is independent of the other sources.
 
 > [!NOTE]
-> You must use RDI API v2 to manage a pipeline with several sources. RDI API v1 supports only
-> single-source pipelines. See the
+> Use RDI API v2 to manage a pipeline with several sources. See the
 > [RDI API migration guide](/content/integrate/redis-data-integration/reference/api-migration.md) for more information.
 
 ## Name your sources
