@@ -15,8 +15,6 @@ type: integration
 weight: 110
 ---
 
-<!-- TODO(human-friendly, since 2026-11-12): AI-readable; needs a human readability review. -->
-
 Redis Data Integration (RDI) can run across two or more sites so that another site takes over
 when the active site fails. Each site runs its own RDI installation, an *instance*, in a
 separate Kubernetes cluster. The instances use an external lease to elect one of them, the
@@ -39,6 +37,11 @@ election. Use an HA pair to survive the failure of one RDI instance, and DR to s
 loss of a site.
 
 ## Understand the topology
+
+For two RDI instances in each region, see
+[Fail over within and across regions](/content/integrate/redis-data-integration/installation/disaster-recovery/hierarchical-leases.md).
+With a hierarchical lease, RDI 2.4.0 and later select a region and one instance within it.
+The examples in this guide use a single lease and one instance per site.
 
 ![Site A has the source primary and the RDI leader, which captures from it. Source changes replicate to a source replica at site B, where RDI pipelines are in standby. After a takeover, site B's RDI captures from the source at site B. Both sites share an external lease. RDI database endpoints and example target endpoints use Active-Active replication.](/images/rdi/disaster-recovery.svg)
 
@@ -463,6 +466,8 @@ site B is the destination.
      redis-di --context site-b list-secrets --pipeline "<pipeline>"
      ```
 
+     If site A is unreachable, compare site B's keys with your deployment records.
+
    - Site B's instances of the RDI database and the target are in sync. On Redis Software,
      check the replication lag of each database with the
      [database availability API](/content/operate/rs/monitoring/db-availability.md#lag-aware):
@@ -473,6 +478,10 @@ site B is the destination.
      ```
 
      A `200 OK` response means that the lag is within the tolerance, 100 milliseconds by default.
+
+     If site A is unreachable, use the latest replication status from your monitoring to
+     assess possible lag. See [Source databases and data after a failover](#source-databases-and-data-after-a-failover)
+     for more information.
 
    To check that site B can reach the source and target, move leadership to site B and back
    during a maintenance window.
