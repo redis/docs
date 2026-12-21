@@ -897,11 +897,11 @@ DECLARE
   schemas DBMS_UTILITY.UNCL_ARRAY;
 BEGIN
   tables(1)  := NULL;
-  schemas(1) := 'C##DBZUSER';
+  schemas(1) := 'CHINOOK';
   
   DBMS_XSTREAM_ADM.CREATE_OUTBOUND(
     server_name           => 'dbzxout',
-    source_container_name => 'XEPDB1',
+    source_container_name => 'ORCLPDB1',
     table_names           => tables,
     schema_names          => schemas
   );
@@ -933,8 +933,8 @@ PROMPT =====================================================
 PROMPT XStream Outbound Server Created Successfully!
 PROMPT =====================================================
 PROMPT Server name: dbzxout
-PROMPT Schema: C##DBZUSER
-PROMPT PDB: XEPDB1
+PROMPT Schema: CHINOOK
+PROMPT PDB: ORCLPDB1
 PROMPT =====================================================
 ```
 
@@ -1089,7 +1089,11 @@ custom image:
           tag: 3.7.1.Final-rdi.2 # Change this to `3.7.1.Final-rdi.2-xstream`
 ```
 
-Save the configmap. Once it is saved, the operator will restart automatically and will apply the changes.
+Save the configmap, and then restart the operator to apply the changes:
+
+```bash
+kubectl rollout restart deployment/rdi-operator -n rdi
+```
 
 > [!NOTE]
 > After upgrading to another RDI version,
@@ -1362,14 +1366,13 @@ SELECT * FROM MY_APP.CUSTOMERS;
 XStream tablespaces (NEW):
 ```sql
 -- XStream metadata (in XSTREAM_ADM_TBS)
-SELECT capture_name, status, start_scn, checkpoint_scn 
+SELECT capture_name, status, start_scn, max_checkpoint_scn
 FROM dba_capture;
 -- Returns: dbzxout_capture, ENABLED, 12345678, 12345690
 
 -- XStream queue (in XSTREAM_TBS)
-SELECT queue_name, enqueue_time, dequeue_time, state
+SELECT name, queue_table, enqueue_enabled, dequeue_enabled
 FROM dba_queues;
--- Returns: dbzxout_queue, <timestamp>, <timestamp>, READY
 ```
 
 #### Size Comparison
@@ -1509,4 +1512,4 @@ With an XStream outbound server:
 - Debezium/RDI uses Oracle’s supported XStream API.
 - Transactions are preserved and grouped correctly.
 - Offsets/positions allow clean resume after restarts.
-- Multiple consumers can be attached to the same outbound server if needed.
+- Attach one client session at a time to an outbound server. Use a separate outbound server for each independent consumer.
