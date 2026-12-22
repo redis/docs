@@ -46,7 +46,7 @@ adk-redis reached it with `backend="opensource-agent-memory"`, an
 dependency.
 
 A handful of capabilities existed only on this backend: auto-summarization,
-extraction strategies, recency-boosted search, and an MCP endpoint. They are
+extraction strategies, and recency-boosted search. They are
 configured through `model_name`, `context_window_max`, `extraction_strategy`,
 `extraction_strategy_config`, and `recency_boost`, none of which have any effect
 with `redis-agent-memory`. See the
@@ -107,7 +107,7 @@ Three examples in the adk-redis repository have not yet moved:
 [travel_agent_memory_hybrid](https://github.com/redis-developer/adk-redis/tree/main/examples/travel_agent_memory_hybrid),
 and
 [fitness_coach_mcp](https://github.com/redis-developer/adk-redis/tree/main/examples/fitness_coach_mcp)
-(which uses the MCP endpoint this backend alone provides).
+(which uses this backend's MCP endpoint).
 
 For a supported starting point, use
 [managed_memory_quickstart](/content/integrate/google-adk/examples.md#managed_memory_quickstart).

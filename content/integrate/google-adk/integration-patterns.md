@@ -32,9 +32,9 @@ self-managed. See
 for the deployment options.
 
 > [!NOTE]
-> A third approach, MCP memory tools, is only available on the deprecated
-> [Agent Memory Server](/content/integrate/google-adk/agent-memory-server.md)
-> backend.
+> Redis Agent Memory stores also serve a Model Context Protocol (MCP) endpoint,
+> which adk-redis doesn't wrap. To connect an MCP client to a store, see
+> [Connect with MCP](/content/develop/ai/context-engine/agent-memory/mcp.md).
 
 ## 1. ADK services (framework-managed)
 
