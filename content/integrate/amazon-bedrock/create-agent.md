@@ -50,7 +50,7 @@ Before you begin this guide, you will need:
 
 1. In the **Action groups** section, you may specify any tasks you would like the agent to perform. Select **Next** to continue.
 
-1. Select the [knowledge base](#create-a-knowledge-base) you created and summarize the information in the knowledge base in the **Knowledge base instructions for Agent** form. Select **Add another knowledge base** if you would like to add multiple knowledge bases. 
+1. Select the [knowledge base](/content/integrate/amazon-bedrock/create-knowledge-base.md) you created and summarize the information in the knowledge base in the **Knowledge base instructions for Agent** form. Select **Add another knowledge base** if you would like to add multiple knowledge bases. 
 
      ![The Add another knowledge base button.](/images/rc/bedrock-aws-button-add-knowledge-base.png)
      {width="400px"}

@@ -53,7 +53,7 @@ Redis Flex is ideal when your:
 - average key size is smaller than average value size (all key names are stored in RAM)
 - most recent data is the most frequently used (high RAM hit rate)
 
-See [Create a Redis Flex database](/content/operate/rc/databases/create-database/create-flex-database.md) to learn more about Redis Flex, and see [Redis Flex plans](/content/operate/rc/subscriptions/view-essentials-subscription/essentials-plan-details.md#redis-flex-plans) for a list of available plans.
+See [Create a Redis Flex database](/content/operate/rc/databases/create-database/create-flex-database.md) to learn more about Redis Flex, and see [Redis Flex plans](/content/operate/rc/subscriptions/view-essentials-subscription/essentials-plan-details.md#redis-cloud-essentials-plans-with-redis-flex) for a list of available plans.
 
 - [View and upgrade Essentials or Flex plan](/content/operate/rc/subscriptions/view-essentials-subscription/_index.md)
 

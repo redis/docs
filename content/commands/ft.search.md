@@ -379,7 +379,7 @@ limits results to those having numeric values ranging between `min` and `max`, i
 <summary><code>GEOFILTER {geo_attribute} {lon} {lat} {radius} m|km|mi|ft</code></summary>
 
 filter the results to a given `radius` from `lon` and `lat`. Radius is given as a number and units. See [`GEORADIUS`](/content/commands/georadius.md) for more details.
-**Deprecated since v2.6**: [Query dialect 3](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-3) explains the query syntax for geospatial fields that replaces this argument.
+**Deprecated since v2.6**: [Query dialect 3](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-3-deprecated) explains the query syntax for geospatial fields that replaces this argument.
 </details>
 
 <details open>

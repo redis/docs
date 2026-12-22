@@ -72,7 +72,7 @@ title: FCALL_RO
 ---
 This is a read-only variant of the [`FCALL`](/content/commands/fcall.md) command that cannot execute commands that modify data.
 
-For more information about when to use this command vs [`FCALL`](/content/commands/fcall.md), please refer to [Read-only scripts](/content/develop/programmability/_index.md#read-only_scripts).
+For more information about when to use this command vs [`FCALL`](/content/commands/fcall.md), please refer to [Read-only scripts](/content/develop/programmability/_index.md#read-only-scripts).
 
 For more information please refer to [Introduction to Redis Functions](/content/develop/programmability/functions-intro.md).
 

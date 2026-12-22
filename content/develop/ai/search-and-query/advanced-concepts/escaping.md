@@ -62,7 +62,7 @@ separately in the
 
 [Tag fields](/content/develop/ai/search-and-query/advanced-concepts/tags.md) interpret
 a text field as a list of *tags* delimited by a
-[separator](/content/develop/ai/search-and-query/advanced-concepts/tags.md#creating-a-tag-field)
+[separator](/content/develop/ai/search-and-query/advanced-concepts/tags.md#create-a-tag-field)
 character (which is a comma "," by
 default). The tokenizer simply splits the text wherever it finds the separator and so most
 punctuation marks and whitespace are valid characters within each tag token. The only

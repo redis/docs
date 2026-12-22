@@ -171,7 +171,7 @@ Simple syntax is supported for complex queries that can be combined together to 
 * Selection of specific fields using the syntax `@field:hello world`.
 * Numeric Range matches on numeric fields with the syntax `@field:[{min} {max}]`.
 * Geo radius matches on geo fields with the syntax `@field:[{lon} {lat} {radius} {m|km|mi|ft}]`
-* Tag field filters with the syntax `@field:{tag | tag | ...}`. See the [full documentation on tag fields](/content/develop/ai/search-and-query/query/_index.md#tag-filters).
+* Tag field filters with the syntax `@field:{tag | tag | ...}`. See the [full documentation on tag fields](/content/develop/ai/search-and-query/advanced-concepts/tags.md).
 * Optional terms or clauses: `foo ~bar` means bar is optional but documents with bar in them will rank higher. 
 
 ### Complex query examples

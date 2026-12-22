@@ -79,7 +79,7 @@ This is the simplest model possible; however, there are some exceptions:
 * [Protected mode](/content/operate/oss_and_stack/management/security/_index.md#protected-mode).
   Connections opened from a non-loopback address to a Redis while in protected mode are denied and terminated by the server.
   Before terminating the connection, Redis unconditionally sends a `-DENIED` reply, regardless of whether the client writes to the socket.
-* The [RESP3 Push type](#resp3-pushes).
+* The [RESP3 Push type](#pushes).
   As the name suggests, a push type allows the server to send out-of-band data to the connection.
   The server may push data at any time, and the data isn't necessarily related to specific commands executed by the client.
   

@@ -80,7 +80,7 @@ List the aliases for `idx:bicycle`
 
 One of the following:
 
-* An [array](/content/develop/reference/protocol-spec.md#array) of [bulk strings](/content/develop/reference/protocol-spec.md#bulk-strings), the names of existing index aliases, or an empty array if no aliases exist.
+* An [array](/content/develop/reference/protocol-spec.md#arrays) of [bulk strings](/content/develop/reference/protocol-spec.md#bulk-strings), the names of existing index aliases, or an empty array if no aliases exist.
 * A [simple error](/content/develop/reference/protocol-spec.md#simple-errors) when the provided index doesn't exist.
 
 -tab-sep-

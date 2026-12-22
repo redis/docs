@@ -59,7 +59,7 @@ Redis Search offers several configurable parameters that influence query results
 - Purpose: specifies the default query dialect used by [`FT.SEARCH`](/content/commands/ft.search.md) and [`FT.AGGREGATE`](/content/commands/ft.aggregate.md) commands.
 - Default: [Dialect 1](/content/develop/ai/search-and-query/advanced-concepts/dialects.md).
 - Recommendations:
-  - Update the default to [**Dialect 4**](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-4) for better performance and access to advanced features.
+  - Update the default to [**Dialect 4**](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-4-deprecated) for better performance and access to advanced features.
   - Individual commands can override this parameter if necessary, but setting a higher default ensures consistent performance across queries.
 
 ## Testing

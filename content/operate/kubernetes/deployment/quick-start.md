@@ -59,7 +59,7 @@ Redis Enterprise for Kubernetes bundle is published as a container image. A list
 The operator [definition and reference materials](https://github.com/RedisLabs/redis-enterprise-k8s-docs) are available on GitHub. The operator definitions are [packaged as a single generic YAML file](https://github.com/RedisLabs/redis-enterprise-k8s-docs/blob/master/bundle.yaml).
 
 > [!NOTE]
-> If you do not pull images from DockerHub or another public registry, you need to use a [private container registry](/content/operate/kubernetes/deployment/container-images.md#manage-image-sources).
+> If you do not pull images from DockerHub or another public registry, you need to use a [private container registry](/content/operate/kubernetes/deployment/container-images.md#create-a-private-container-registry).
 
 ### Download the operator bundle
 

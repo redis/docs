@@ -31,7 +31,7 @@ Here, you'll learn how to use the [Redis Cloud Terraform Provider](/content/inte
     - Set `REDISCLOUD_ACCESS_KEY` to your API account key.
     - Set `REDISCLOUD_SECRET_KEY` to your API user key.
 
-1. Set a [payment method](/content/operate/rc/billing-and-payments/_index.md#add-payment-method).
+1. Set a [payment method](/content/operate/rc/billing-and-payments/_index.md#add-credit-card).
 
 ## Install the Redis Cloud provider
 

@@ -29,7 +29,7 @@ Every instance of an Active-Active database can receive write operations, and al
 
 - Two or more machines with the same version of Redis Software installed
 - Network connectivity and cluster FQDN name resolution between all participating clusters
-- [Network time service](/content/operate/rs/databases/active-active/_index.md#network-time-service-ntp-or-chrony) listener (ntpd) configured and running on each node in all clusters
+- [Network time service](/content/operate/rs/databases/active-active/planning.md#network-time-service) listener (ntpd) configured and running on each node in all clusters
 
 ## Create an Active-Active database
 

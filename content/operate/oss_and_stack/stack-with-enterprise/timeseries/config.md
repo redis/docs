@@ -13,7 +13,7 @@ weight: 30
 
 ## Configure time series in Redis Software
 
-[Redis Software](/content/operate/rs/_index.md) lets you manually change any [RedisTimeSeries configuration setting](/content/develop/data-types/timeseries/configuration.md#redistimeseries-configuration-parameters).
+[Redis Software](/content/operate/rs/_index.md) lets you manually change any [RedisTimeSeries configuration setting](/content/develop/data-types/timeseries/configuration.md#time-series-configuration-parameters).
 
 To change RedisTimeSeries configuration using the Redis Software Cluster Manager UI:
 

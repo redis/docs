@@ -18,7 +18,7 @@ To create a role that grants database access privileges and allows access to the
 
 ## Define Redis ACLs
 
-You can use the [Cluster Manager UI](#define-acls-ui) or the [REST API](#define-acls-rest-api) to define Redis ACL rules that you can assign to roles.
+You can use the Cluster Manager UI or the REST API to define Redis ACL rules that you can assign to roles.
 
 {{< multitabs id="define-redis-acls" 
 tab1="Cluster Manager UI"

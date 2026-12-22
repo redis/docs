@@ -29,7 +29,7 @@ To import data into a database using the Cluster Manager UI:
 1. Select **Import**.
 1. Select the tab that corresponds to your storage location type and enter the location details.
 
-    See [Supported storage locations](#supported-storage-locations) for more information about each storage location type.
+    See [Supported storage locations](#supported-storage-services) for more information about each storage location type.
 1. Select **Import**.
 
 ### REST API method

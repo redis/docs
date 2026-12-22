@@ -19,6 +19,6 @@ and let applications stay current with cluster topology changes, including add n
 
 For more about working with the OSS Cluster API in Redis Software, see [Enable OSS Cluster API](/content/operate/rs/databases/configure/oss-cluster-api.md). 
 
-To learn how to enable OSS Cluster API in Redis Cloud, see [Clustering Redis databases](/content/operate/rc/databases/configuration/clustering.md#cluster-api).
+To learn how to enable OSS Cluster API in Redis Cloud, see [Clustering Redis databases](/content/operate/rc/databases/configuration/clustering.md#oss-cluster-api).
 
 To enable OSS Cluster API in Kubernetes, see [Enable cluster-aware clients (OSS Cluster API)](/content/operate/kubernetes/networking/cluster-aware-clients.md).

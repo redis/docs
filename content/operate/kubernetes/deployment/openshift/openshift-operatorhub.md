@@ -20,7 +20,7 @@ To see which version of Redis Enterprise for Kubernetes supports your OpenShift 
 ## Install the Redis Enterprise operator
 
 > [!WARNING]
->  If using version 6.2.18-41 or earlier, [Install the security context constraint](#install-security-context-constraint) before installing the operator. 
+>  If using version 6.2.18-41 or earlier, [Install the security context constraint](#security-context-constraints) before installing the operator. 
 
 1. Select **Operators > OperatorHub**.
 

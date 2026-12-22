@@ -124,7 +124,7 @@ is (double) numeric data value of the sample. The double number should follow [R
 <note><b>Notes:</b>
 - When specified key does not exist, a new time series is created.
 
-  if a [COMPACTION_POLICY](/content/develop/data-types/timeseries/configuration.md#compaction_policy) configuration parameter is defined, compacted time series would be created as well.
+  if a [COMPACTION_POLICY](/content/develop/data-types/timeseries/configuration.md#compaction_policy--ts-compaction-policy) configuration parameter is defined, compacted time series would be created as well.
 
 - If `timestamp` is older than the retention period compared to the maximum existing timestamp, the sample is discarded and an error is returned.
 - When adding a sample to a time series for which compaction rules are defined:
@@ -168,7 +168,7 @@ Use it only if you are creating a new time series. It is ignored if you are addi
 
 <details open><summary><code>ON_DUPLICATE policy_ovr</code></summary> 
 
-is overwrite key and database configuration for [DUPLICATE_POLICY](/content/develop/data-types/timeseries/configuration.md#duplicate_policy), the policy for handling samples with identical timestamps.
+is overwrite key and database configuration for [DUPLICATE_POLICY](/content/develop/data-types/timeseries/configuration.md#duplicate_policy--ts-duplicate-policy), the policy for handling samples with identical timestamps.
 This override is effective only for this single command and does not set the time series duplication policy (which can be set with [`TS.ALTER`](/content/commands/ts.alter.md)).
 
 `policy_ovr` can be one of the following values:
@@ -196,7 +196,7 @@ is the policy for handling duplicate samples. A new sample is considered a dupli
  
 where `max_timestamp` is the timestamp of the sample with the largest timestamp in the time series, and `value_at_max_timestamp` is the value at `max_timestamp`.
 
-When not specified: set to the global [IGNORE_MAX_TIME_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff-and-ignore_max_val_diff) and [IGNORE_MAX_VAL_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff-and-ignore_max_val_diff), which are, by default, both set to 0.
+When not specified: set to the global [IGNORE_MAX_TIME_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff--ts-ignore-max-time-diff-and-ignore_max_val_diff--ts-ignore-max-val-diff) and [IGNORE_MAX_VAL_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff--ts-ignore-max-time-diff-and-ignore_max_val_diff--ts-ignore-max-val-diff), which are, by default, both set to 0.
 
 These parameters are used when creating a new time series to set the per-key parameters, and are ignored when called with an existing time series (the existing per-key configuration parameters is used).
 

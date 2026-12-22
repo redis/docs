@@ -24,7 +24,7 @@ As the documents in your database change, the index automatically processes thes
 
 With indexes, you can do:
 - Language-aware [fuzzy matching](/content/develop/ai/search-and-query/advanced-concepts/query_syntax.md#fuzzy-matching)
-- Fast [auto-complete](/content/develop/ai/search-and-query/administration/overview.md#auto-complete)
+- Fast [auto-complete](/content/develop/ai/search-and-query/administration/overview.md#autocomplete)
 - [Exact phrase matching](/content/develop/ai/search-and-query/advanced-concepts/query_syntax.md)
 - [Numeric filtering](/content/develop/ai/search-and-query/advanced-concepts/query_syntax.md#numeric-filters-in-query)
 - [Geo-radius queries](/content/develop/ai/search-and-query/advanced-concepts/query_syntax.md#geo-filters)

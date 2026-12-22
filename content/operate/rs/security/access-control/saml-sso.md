@@ -74,7 +74,7 @@ To set up SAML single sign-on for a Redis Software cluster:
 
 ### Upload SP certificate
 
-1. Create a service provider certificate for Redis Software. See [Create certificates ](/content/operate/rs/security/certificates/create-certificates.md#create-certificates) for instructions.
+1. Create a service provider certificate for Redis Software. See [Create certificates ](/content/operate/rs/security/certificates/create-certificates.md) for instructions.
 
 1. Upload the service provider certificate and key to the Redis Software cluster:
 
@@ -394,7 +394,7 @@ If you change certain metadata or configuration settings after you set up SSO, s
 
 1. [Update the SAML SSO configuration](#configure-idp-metadata) with the new values.
 
-1. [Download the updated service provider metadata](#download-sp) and use it to update the Redis Software service provider app.
+1. [Download the updated service provider metadata](#download-sp-metadata) and use it to update the Redis Software service provider app.
 
 ### Change SP address
 

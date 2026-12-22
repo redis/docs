@@ -481,7 +481,7 @@ You can use the following flags and instruct the server to treat the scripts' ex
     However, note that the server will return an error if the script attempts to call a write command.
     Also note that currently [`PUBLISH`](/content/commands/publish.md), [`SPUBLISH`](/content/commands/spublish.md) and [`PFCOUNT`](/content/commands/pfcount.md) are also considered write commands in scripts, because they could attempt to propagate commands to replicas and AOF file.
 
-    For more information please refer to [Read-only scripts](/content/develop/programmability/_index.md#read-only_scripts)
+    For more information please refer to [Read-only scripts](/content/develop/programmability/_index.md#read-only-scripts)
 
 * `allow-oom`: use this flag to allow a script to execute when the server is out of memory (OOM).
 

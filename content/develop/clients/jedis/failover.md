@@ -77,7 +77,7 @@ compileOnly 'io.github.resilience4j:resilience4j-retry:1.7.1'
 ```
 
 In your source file, create some simple configuration for the client and
-[connection pool](/content/develop/clients/jedis/connect.md#connect-with-a-connection-pool),
+[connection pool](/content/develop/clients/jedis/connect.md#configure-a-connection-pool),
 as you would for a standard connection.
 
 ```java

@@ -203,7 +203,7 @@ Paths within the filter condition use the dot notation with either `@` to denote
 
 From version v2.4.2 onward, you can use the comparison operator `=~` to match a path of a string value on the left side against a regular expression pattern on the right side. For more information, see the [supported regular expression syntax docs](https://docs.rs/regex/latest/regex/#syntax).
 
-Non-string values do not match. A match can only occur when the left side is a path of a string value and the right side is either a hard-coded string, or a path of a string value. See [examples](#json-filter-examples) below.
+Non-string values do not match. A match can only occur when the left side is a path of a string value and the right side is either a hard-coded string, or a path of a string value. See [examples](#filter-examples) below.
 
 The regex match is partial, meaning a regex pattern like `"foo"` matches a string such as `"barefoots"`.
 To make the match exact, use the regex pattern `"^foo$"`.

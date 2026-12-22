@@ -120,7 +120,7 @@ redis> EVAL "return { KEYS[1], KEYS[2], ARGV[1], ARGV[2], ARGV[3] }" 2 key1 key2
 ```
 
 **Note:**
-as can been seen above, Lua's table arrays are returned as [RESP2 array replies](/content/develop/reference/protocol-spec.md#resp-arrays), so it is likely that your client's library will convert it to the native array data type in your programming language.
+as can been seen above, Lua's table arrays are returned as [RESP2 array replies](/content/develop/reference/protocol-spec.md#arrays), so it is likely that your client's library will convert it to the native array data type in your programming language.
 Please refer to the rules that govern [data type conversion](/content/develop/programmability/lua-api.md#data-type-conversion) for more pertinent information.
 
 ## Interacting with Redis from a script

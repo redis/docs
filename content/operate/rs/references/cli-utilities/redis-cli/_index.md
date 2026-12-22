@@ -112,7 +112,7 @@ In `redis-cli` [interactive mode](/content/develop/tools/cli.md#interactive-mode
 
 - Run any `redis-cli` command without prefacing it with `redis-cli`.
 - Enter `?` for more information about how to use the `HELP` command and [set `redis-cli` preferences](/content/develop/tools/cli.md#preferences).
-- Enter [`HELP`](/content/develop/tools/cli.md#showing-help-about-redis-commands) followed by the name of a command for more information about the command and its options.
+- Enter [`HELP`](/content/develop/tools/cli.md#show-online-help-for-redis-commands) followed by the name of a command for more information about the command and its options.
 - Press the `Tab` key for command completion.
 - Enter `exit` or `quit` or press `Control+D` to exit interactive mode and return to the terminal prompt.
 
@@ -146,7 +146,7 @@ Scan the database for big keys:
 redis-cli -h <endpoint> -p <port> --bigkeys
 ```
 
-See [Scanning for big keys](/content/develop/tools/cli.md#scanning-for-big-keys) for more information.
+See [Scanning for big keys](/content/develop/tools/cli.md#scan-for-big-keys-and-memory-usage) for more information.
 
 ## More info
 

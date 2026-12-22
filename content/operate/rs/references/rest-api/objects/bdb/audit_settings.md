@@ -16,8 +16,8 @@ Configures per-database connection and command (CRUD) auditing
 | Name | Type/Value | Description |
 |---|---|---|
 | audit_mode | string; Values: `'disabled'`, `'connection'`, `'connection_and_crud'`; default: `'disabled'` | Per-database auditing mode. `'disabled'`: no audit records are generated. `'connection'`: audits connection and AUTH events only. `'connection_and_crud'`: audits connection, AUTH, and CRUD command events. Cannot be set to `'connection_and_crud'` without connection auditing also active. |
-| username_filter | [complex object](#username_filter); default: disabled | Filters which client usernames are included in or excluded from CRUD audit records. |
-| source_ip_filter | [complex object](#source_ip_filter); default: disabled | Filters which client source IPs are included in or excluded from CRUD audit records. |
+| username_filter | [complex object](#username_filter-object); default: disabled | Filters which client usernames are included in or excluded from CRUD audit records. |
+| source_ip_filter | [complex object](#source_ip_filter-object); default: disabled | Filters which client source IPs are included in or excluded from CRUD audit records. |
 | max_total_key_bytes | integer (range: 0+) ; default: `131072` | Maximum total key bytes captured in a single command audit record. |
 
 Filter changes take effect for new client connections only. Existing connections continue to be audited according to the filters that were active when the connection was established.

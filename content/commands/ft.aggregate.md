@@ -830,7 +830,7 @@ In this example:
     tab2="RESP3" >}}
 
 One of the following:
-* [Array reply](/content/develop/reference/protocol-spec.md#arrays) where each row is an array reply representing a single aggregate result. The [integer reply](/content/develop/reference/protocol-spec.md#resp-integers) at position `1` does not represent a valid value.
+* [Array reply](/content/develop/reference/protocol-spec.md#arrays) where each row is an array reply representing a single aggregate result. The [integer reply](/content/develop/reference/protocol-spec.md#integers) at position `1` does not represent a valid value.
 * [Simple error reply](/content/develop/reference/protocol-spec.md#simple-errors) in these cases: incorrect number of arguments, non-existent index, invalid query syntax.
 
 -tab-sep-

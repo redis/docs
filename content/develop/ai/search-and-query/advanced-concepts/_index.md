@@ -50,9 +50,9 @@ Redis Open Source supports the following Redis Search features. This article pro
 
 ## Full-text search features
 
-* [Prefix-based searches](/content/develop/ai/search-and-query/query/_index.md#prefix-matching)
+* [Prefix-based searches](/content/develop/ai/search-and-query/advanced-concepts/query_syntax.md#prefix-matching)
 * Field weights
-* [Auto-complete](/content/develop/ai/search-and-query/administration/overview.md#auto-complete) and fuzzy prefix suggestions
+* [Auto-complete](/content/develop/ai/search-and-query/administration/overview.md#autocomplete) and fuzzy prefix suggestions
 * [Stemming](/content/develop/ai/search-and-query/advanced-concepts/stemming.md)-based query expansion for [many languages](/content/develop/ai/search-and-query/advanced-concepts/stemming.md#supported-languages) using [Snowball](http://snowballstem.org/)
 * Support for custom functions for query expansion and scoring (see [Extensions](/content/develop/ai/search-and-query/administration/extensions.md))
 * Unicode support (UTF-8 input required)

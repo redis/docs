@@ -12,7 +12,7 @@ weight: 39
 
 The Redis Cloud cost report gives you a detailed breakdown of your Redis Cloud subscription usage and associated charges. You can use it to track, audit, and optimize your Redis Cloud spending across Essentials and Pro subscription plans.
 
-You can download the cost report from the [**Billing and payments**](/content/operate/rc/billing-and-payments/_index.md) and [**Usage reports**](/content/operate/rc/logs-reports/usage-reports.md) pages. You can also use the [Redis Cloud REST API](#rest-api) to get a cost report in [FOCUS](https://focus.finops.org/) format.
+You can download the cost report from the [**Billing and payments**](/content/operate/rc/billing-and-payments/_index.md) and [**Usage reports**](/content/operate/rc/logs-reports/usage-reports.md) pages. You can also use the [Redis Cloud REST API](#get-focus-format-using-rest-api) to get a cost report in [FOCUS](https://focus.finops.org/) format.
 
 {{< embed-md "rc-cost-report-csv.md" >}}
 

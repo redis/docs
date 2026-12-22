@@ -181,7 +181,7 @@ Once you remove all of your Private Service Connect endpoints and deactivate it,
 
 Private Service Connect has the following limitations in Redis Cloud:
 
-- Although Redis Cloud supports using Private Service Connect with Enterprise clustering, you cannot use the [Cluster API](/content/operate/rc/databases/create-database/_index.md#oss-cluster-api) with Private Service Connect enabled.
+- Although Redis Cloud supports using Private Service Connect with Enterprise clustering, you cannot use the [Cluster API](/content/operate/rc/databases/configuration/clustering.md#oss-cluster-api) with Private Service Connect enabled.
 - The pre-handoff feature of [Smart client handoffs](/content/develop/clients/sch.md#redis-cloud) is not currently supported with Private Service Connect, but relaxed timeouts are available and enabled by default.
 
 ## Continue learning with Redis University
