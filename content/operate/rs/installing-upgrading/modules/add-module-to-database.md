@@ -55,7 +55,7 @@ In the Redis Software Cluster Manager UI, follow these steps to add modules to a
 1. Configure additional database settings.
 
     > [!NOTE]
-    > Depending on the [features supported by an enabled module](/content/operate/oss_and_stack/stack-with-enterprise/enterprise-capabilities.md#module-feature-support), certain database configuration fields may not be available.
+    > Depending on the [features supported by an enabled module](/content/operate/oss_and_stack/stack-with-enterprise/enterprise-capabilities.md#feature-compatibility), certain database configuration fields may not be available.
     >     
 
 1. Select **Create**.

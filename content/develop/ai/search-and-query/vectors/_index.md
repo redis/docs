@@ -34,7 +34,7 @@ To quickly get started, check out the [Redis vector quickstart guide](/content/d
 1. [**Create a vector index**](/content/develop/ai/search-and-query/vectors/_index.md#create-a-vector-index): Redis maintains a secondary index over your data with a defined schema (including vector fields and metadata). Redis supports [`FLAT`](/content/develop/ai/search-and-query/vectors/_index.md#flat-index), [`HNSW`](/content/develop/ai/search-and-query/vectors/_index.md#hnsw-index) and [`SVS-VAMANA`](/content/develop/ai/search-and-query/vectors/_index.md#svs-vamana-index) vector index types.
 1. [**Store and update vectors**](/content/develop/ai/search-and-query/vectors/_index.md#store-and-update-vectors): Redis stores vectors and metadata in hashes or JSON objects.
 1. [**Search with vectors**](/content/develop/ai/search-and-query/vectors/_index.md#search-with-vectors): Redis supports several advanced querying strategies with vector fields including k-nearest neighbor ([KNN](/content/develop/ai/search-and-query/vectors/_index.md#knn-vector-search)), [vector range queries](/content/develop/ai/search-and-query/vectors/_index.md#vector-range-queries), and [metadata filters](/content/develop/ai/search-and-query/vectors/_index.md#filters).
-1. [**Configure vector queries at runtime**](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-params).
+1. [**Configure vector queries at runtime**](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-parameters).
 1. [**Vector search examples**](/content/develop/ai/search-and-query/vectors/_index.md#vector-search-examples): Explore several vector search examples that cover different use cases and techniques.
 
 ## Create a vector index
@@ -322,7 +322,7 @@ FT.SEARCH <index_name>
 | `top_k` | Number of nearest neighbors to fetch from the index.  |
 | `vector_field`  | Name of the vector field to search against.  |
 | `vector_blob_param`  | The query vector, passed in as a blob of raw bytes. The blob's byte size must match the vector field's dimensions and type.  |
-| `vector_query_params` (optional) | An optional section for marking one or more vector query parameters passed through the `PARAMS` section. Valid parameters should be provided as key-value pairs. See which [runtime query params](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-params) are supported for each vector index type.  |
+| `vector_query_params` (optional) | An optional section for marking one or more vector query parameters passed through the `PARAMS` section. Valid parameters should be provided as key-value pairs. See which [runtime query params](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-parameters) are supported for each vector index type.  |
 | `distance_field` (optional) | The optional distance field name used in the response and/or for sorting. By default, the distance field name is `__<vector_field>_score` and it can be used for sorting without using `AS <distance_field>` in the query.  |
 | `vector_query_params_count` | The number of vector query parameters.  |
 | `vector_query_param_name` | The name of the vector query parameter.  |
@@ -369,7 +369,7 @@ FT.SEARCH <index_name>
 | `vector_field`  | Name of the vector field in the index. |
 | `radius` or `radius_param` | The maximum semantic distance allowed between the query vector and indexed vectors. You can provide the value directly in the query, passed to the `PARAMS` section, or as a query attribute.
 | `vector_blob_param`  | The query vector, passed in as a blob of raw bytes. The blob's byte size must match the vector field's dimensions and type. |
-| `vector_query_params` (optional) | An optional section for marking one or more vector query parameters passed through the `PARAMS` section. Valid parameters should be provided as key-value pairs. See which [runtime query params](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-params) are supported for each vector index type.  |
+| `vector_query_params` (optional) | An optional section for marking one or more vector query parameters passed through the `PARAMS` section. Valid parameters should be provided as key-value pairs. See which [runtime query params](/content/develop/ai/search-and-query/vectors/_index.md#runtime-query-parameters) are supported for each vector index type.  |
 | `vector_query_params_count` | The number of vector query parameters.  |
 | `vector_query_param_name` | The name of the vector query parameter.  |
 | `vector_query_param_value` | The value of the vector query parameter.  |

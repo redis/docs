@@ -130,7 +130,7 @@ syntax_fmt: "SORT key [BY\_pattern] [LIMIT\_offset count] [GET\_pattern [GET pat
   \  ...]] [ASC | DESC] [ALPHA] [STORE\_destination]"
 title: SORT
 ---
-Returns or stores the elements contained in the [list](/content/develop/data-types/_index.md#lists), [set](/content/develop/data-types/_index.md#set) or
+Returns or stores the elements contained in the [list](/content/develop/data-types/_index.md#lists), [set](/content/develop/data-types/_index.md#sets) or
 [sorted set](/content/develop/data-types/_index.md#sorted-sets) at `key`.
 
 There is also the [`SORT_RO`](/content/commands/sort_ro.md) read-only variant of this command.

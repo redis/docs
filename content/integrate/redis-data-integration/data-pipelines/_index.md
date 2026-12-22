@@ -36,7 +36,7 @@ By default, RDI transforms the source data into
 [hashes](/content/develop/data-types/hashes.md) or
 [JSON objects](/content/develop/data-types/json/_index.md) for the target with a
 standard data mapping and a standard format for the key.
-However, you can also provide your own custom transformation [jobs](#job-files)
+However, you can also provide your own custom transformation [jobs](#3-create-job-files-optional)
 for each source table, using your own data mapping and key pattern. You specify these
 jobs declaratively with YAML configuration files that require no coding.
 

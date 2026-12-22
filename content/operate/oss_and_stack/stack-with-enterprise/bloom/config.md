@@ -13,7 +13,7 @@ weight: 30
 
 ## Configure probabilistic data structures in Redis Software
 
-[Redis Software](/content/operate/rs/_index.md) lets you manually change any [RedisBloom configuration setting](/content/develop/data-types/probabilistic/configuration.md#redisbloom-configuration-parameters).
+[Redis Software](/content/operate/rs/_index.md) lets you manually change any [RedisBloom configuration setting](/content/develop/data-types/probabilistic/configuration.md#redis-probabilistic-data-structure-configuration-parameters).
 
 To change the RedisBloom configuration using the Redis Software Cluster Manager UI:
 

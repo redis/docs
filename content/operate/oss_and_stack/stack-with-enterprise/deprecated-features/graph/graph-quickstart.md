@@ -217,7 +217,7 @@ Alex's updated friend count: [[1]]
 
 You can use the [Redis Insight](/content/develop/tools/insight/_index.md) workbench to visualize the relationships between the nodes of your graph.
 
-1. Connect to your database with Redis Insight. You can [connect manually](/content/develop/tools/insight/_index.md#add-a-standalone-redis-database) or use the [auto-discovery](/content/develop/tools/insight/_index.md#auto-discovery-for-redis-cloud-databases) feature.
+1. Connect to your database with Redis Insight. You can [connect manually](/content/develop/tools/insight/_index.md#connection-management) or use the [auto-discovery](/content/develop/tools/insight/_index.md#connection-management) feature.
 
 1. Select the **Workbench** button.
 

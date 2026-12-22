@@ -104,7 +104,7 @@ PUT /v1/bdbs/<database-id>
 
 ### Active-Active databases
 
-The OSS Cluster API setting applies to all instances of the Active-Active database across participating clusters. To enable the OSS Cluster API for Active-Active databases, use the [Cluster Manager UI](#cluster-manager-ui) or the [`crdb-cli`](/content/operate/rs/references/cli-utilities/crdb-cli/_index.md) utility.
+The OSS Cluster API setting applies to all instances of the Active-Active database across participating clusters. To enable the OSS Cluster API for Active-Active databases, use the [Cluster Manager UI](#enable-oss-cluster-api-support) or the [`crdb-cli`](/content/operate/rs/references/cli-utilities/crdb-cli/_index.md) utility.
 
 {{< multitabs id="enable-oss-cluster-api-active-active" 
 tab1="Cluster Manager UI"

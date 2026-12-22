@@ -97,7 +97,7 @@ In the **Pipeline Management** pane, click the `+` next to the **Transform and V
 
 Next, click the job name you just created. You can either begin manually editing your transformation job or you can select **Insert template**, which will populate a sample, non-functional job template in the editor.
 
-The [RDI documentation](/content/integrate/redis-data-integration/data-pipelines/transform-examples/_index.md) has several examples of transformation jobs that can help get you started. Note: RDI uses a very specific YAML format for job files. See [here](/content/integrate/redis-data-integration/data-pipelines/_index.md#job-files) for more information.
+The [RDI documentation](/content/integrate/redis-data-integration/data-pipelines/transform-examples/_index.md) has several examples of transformation jobs that can help get you started. Note: RDI uses a very specific YAML format for job files. See [here](/content/integrate/redis-data-integration/data-pipelines/_index.md#3-create-job-files-optional) for more information.
 
 ## Use the built-in editors
 

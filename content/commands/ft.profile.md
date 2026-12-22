@@ -136,7 +136,7 @@ Iterator types include:
 * `EMPTY`
 * `WILDCARD`
 * `OPTIONAL`
-* `OPTIMIZER` with `Optimizer mode` - Query optimization wrapper for `FT.SEARCH` queries sorted by a numeric field. Enabled by default in [DIALECT 4](/content/develop/ai/search-and-query/advanced-concepts/dialects.md##dialect-4-deprecated) or explicitly with `WITHOUTCOUNT`.
+* `OPTIMIZER` with `Optimizer mode` - Query optimization wrapper for `FT.SEARCH` queries sorted by a numeric field. Enabled by default in [DIALECT 4](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-4-deprecated) or explicitly with `WITHOUTCOUNT`.
 * `ID-LIST` - Iterator over specific document IDs (appears when using `INKEYS`)
 
 **Notes on `Number of reading operations` and `Estimated number of matches`**

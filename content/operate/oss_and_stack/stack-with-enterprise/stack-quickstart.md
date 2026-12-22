@@ -86,6 +86,6 @@ With this information, you can connect to your database with the [`redis-cli`](/
 To try out Redis Open Source features, follow the examples provided by the corresponding guides:
 
 - [Redis Search quick start](/content/develop/get-started/search-tutorial/_index.md)
-- [JSON quick start](/content/develop/data-types/json/_index.md#use-redisjson)
+- [JSON quick start](/content/develop/data-types/json/_index.md#use-redis-with-json)
 - [Time series quick start](/content/develop/data-types/timeseries/_index.md)
 - [Probabilistic data structures quick start](/content/develop/data-types/probabilistic/_index.md)

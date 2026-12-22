@@ -20,7 +20,7 @@ Redis Software provides several ways to manage the passwords of local accounts, 
 
 - [Password rotation](/content/operate/rs/security/access-control/manage-passwords/rotate-passwords.md)
 
-You can also manage a user's ability to [sign in](/content/operate/rs/security/access-control/manage-users/login-lockout.md#user-login-lockout) and control [session timeout](/content/operate/rs/security/access-control/manage-users/login-lockout.md#session-timeout).
+You can also manage a user's ability to [sign in](/content/operate/rs/security/access-control/manage-users/login-lockout.md#user-login-lockout) and control [session timeout](/content/operate/rs/security/access-control/manage-users/login-lockout.md#configure-session-timeout).
 
 To enforce more advanced password policies, we recommend using [LDAP integration](/content/operate/rs/security/access-control/ldap/_index.md) with an external identity provider, such as Active Directory.
 

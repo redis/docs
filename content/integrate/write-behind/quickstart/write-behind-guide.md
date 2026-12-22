@@ -106,7 +106,7 @@ For more information, see
   - Unique for this Write-behind engine
   - Referenced correctly by the jobs in the respective YAML files
 
-In order to prepare the pipeline, fill in the correct information for the target data store. Secrets can be provided using a reference to a secret ([see below](#how-to-provide-targets-secrets)) or by specifying a path.
+In order to prepare the pipeline, fill in the correct information for the target data store. Secrets can be provided using a reference to a secret ([see below](#provide-targets-secrets)) or by specifying a path.
 
 The `applier` section has information about the batch size and frequency used to write data to the target.
 

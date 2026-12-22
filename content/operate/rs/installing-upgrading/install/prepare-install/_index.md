@@ -27,7 +27,7 @@ Before you install Redis Software:
 
 - If you require the `redislabs` UID (user ID) and GID (group ID) numbers to be the same on all the nodes, create the `redislabs` user and group with the required numbers on each node.
 
-- If you want to use Auto Tiering for your databases, see [Auto Tiering installation](/content/operate/rs/installing-upgrading/install/install-on-linux.md#auto-tiering-installation).
+- If you want to use Auto Tiering for your databases, see [Auto Tiering installation](/content/operate/rs/installing-upgrading/install/install-on-linux.md#redis-flex-and-auto-tiering-installation).
 
 ## Next steps
 

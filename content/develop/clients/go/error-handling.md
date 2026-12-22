@@ -166,10 +166,10 @@ if err != nil {
 ```
 
 Note that go-redis also supports [OpenTelemetry](https://opentelemetry.io/)
-instrumentation to monitor performance and trace the execution of Redis commands. See [Observability](/content/develop/clients/go/_index.md#observability) for more information.
+instrumentation to monitor performance and trace the execution of Redis commands. See [Observability](/content/develop/clients/go/observability.md) for more information.
 
 ## See also
 
 - [Error handling](/content/develop/clients/error-handling.md)
 - [Production usage](/content/develop/clients/go/produsage.md)
-- [Observability](/content/develop/clients/go/_index.md#observability)
+- [Observability](/content/develop/clients/go/observability.md)

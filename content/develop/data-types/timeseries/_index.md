@@ -64,7 +64,7 @@ for full installation instructions.
 You can create a new empty time series with the [`TS.CREATE`](/content/commands/ts.create.md)
 command, specifying a key name. Alternatively, if you use [`TS.ADD`](/content/commands/ts.add.md)
 to add data to a time series key that does not exist, it is automatically created (see
-[Adding data points](#adding-data-points) below for more information about `TS.ADD`).
+[Adding data points](#add-data-points) below for more information about `TS.ADD`).
 
 {{< clients-example set="time_series_tutorial" step="create" description="Foundational: Use TS.CREATE to initialize a new time series key" difficulty="beginner" >}}
 > TS.CREATE thermometer:1
@@ -348,7 +348,7 @@ return data points from a range of timestamps in each time series.
 The parameters are mostly the same except that the multiple time series
 commands don't take a key name as the first parameter. Instead, you
 specify a filter expression to include only time series with
-specific labels. (See [Creating a time series](#creating-a-time-series)
+specific labels. (See [Creating a time series](#create-a-time-series)
 above to learn how to add labels to a time series.) The filter expressions
 use a simple syntax that lets you include or exclude time series based on
 the presence or value of a label. See the description in the
@@ -687,7 +687,7 @@ NaN values are useful in scenarios where you need to distinguish between:
 - **Aggregation with NaN**: All existing aggregators except `countNaN` and `countAll` ignore NaN values. Use `countNaN` and `countAll` to count NaN and total values
 - **Increment/Decrement**: [`TS.INCRBY`](/content/commands/ts.incrby.md) and [`TS.DECRBY`](/content/commands/ts.decrby.md) return errors when the current value or operand is NaN
 - **Duplicate policies**: Special handling for `MIN`, `MAX`, and `SUM` policies when mixing NaN and non-NaN values
-- **Filtering**: [`FILTER_BY_VALUE`](/content/commands/ts.range.md#filter_by_value-min-max-since-redistimeseries-v16) parameters cannot be NaN values
+- **Filtering**: [`FILTER_BY_VALUE`](/content/commands/ts.range.md#optional-arguments) parameters cannot be NaN values
 - **Ignore duplicates**: NaN values are never considered duplicates when using `IGNORE` parameters
 
 ```bash
@@ -831,7 +831,7 @@ update the compacted data for any previous buckets. This reflects the
 typical usage pattern of adding data samples sequentially in real time
 (an aggregate value typically isn't correct until its bucket period is over).
 But note that earlier buckets are not "closed" when you add data to a later
-bucket. If you add or [delete](#deleting-data-points) data in a bucket before
+bucket. If you add or [delete](#delete-data-points) data in a bucket before
 the latest one, the compaction rule will still update the compacted data for
 that bucket.
 

@@ -62,7 +62,7 @@ The new user has no permissions until you create a role binding. The operator as
 | `spec.username` | No | Defaults to a generated value. ASCII only, excluding `&`, `<`, `>`, `"`. The effective value appears in `status.username`. |
 | `spec.passwordSecrets` | Yes, unless `authMethod` is `Certificate` | At least one Secret. Each Secret must have a `password` key. Leave empty for [certificate-based users](/content/operate/kubernetes/security/authentication/certificate-auth.md#add-certificate-based-users). |
 | `spec.passwordMode` | No | `Single` (default) or `Rotatable`. See [Choose a password mode](#choose-a-password-mode). |
-| `spec.alerts` | No | Email alert settings. Effective only when [cluster alerts](/content/operate/rs/clusters/configure/cluster-settings.md#alert-settings) are configured. |
+| `spec.alerts` | No | Email alert settings. Effective only when [cluster alerts](/content/operate/rs/clusters/configure/cluster-settings.md#alert-settings-tab) are configured. |
 
 For the full schema, see [`RedisEnterpriseUser`](/content/operate/kubernetes/reference/api/redis_enterprise_user_api.md).
 

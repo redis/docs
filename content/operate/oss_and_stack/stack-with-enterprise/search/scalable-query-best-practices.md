@@ -64,7 +64,7 @@ Follow these best practices to optimize [queries](/content/develop/ai/search-and
 
 - Use `LIMIT` to reduce the result set size.
 
-- Use [`DIALECT 3`](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-3) or higher for any queries against JSON.
+- Use [`DIALECT 3`](/content/develop/ai/search-and-query/advanced-concepts/dialects.md#dialect-3-deprecated) or higher for any queries against JSON.
 
 ## Index and query examples
 

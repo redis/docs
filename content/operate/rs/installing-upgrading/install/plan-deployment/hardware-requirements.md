@@ -41,5 +41,5 @@ Additional factors for sizing Active-Active databases:
 
 Additional factors for sizing  databases with Auto Tiering enabled:
 
-- [**Database persistence**](/content/operate/rs/databases/configure/database-persistence.md#redis-on-flash-data-persistence) – Auto Tiering uses dual database persistence where both the primary and replica shards persist to disk. This may add some processor and network overhead, especially in cloud configurations with network-attached storage.
+- [**Database persistence**](/content/operate/rs/databases/configure/database-persistence.md#auto-tiering-data-persistence) – Auto Tiering uses dual database persistence where both the primary and replica shards persist to disk. This may add some processor and network overhead, especially in cloud configurations with network-attached storage.
 

@@ -183,7 +183,7 @@ Default: `100`
 ### search-fork-gc-retry-interval
 
 Interval (in seconds) in which Redis will retry to run fork GC in case of a failure.
-This setting can only be combined with the [`search-gc-policy`](#search-gc-policy) `FORK` setting.
+This setting can only be combined with the [`search-gc-policy`](#gc_policy) `FORK` setting.
 
 Type: integer
 
@@ -194,7 +194,7 @@ Default: `5`
 ### search-fork-gc-run-interval
 
 Interval (in seconds) between two consecutive fork GC runs.
-This setting can only be combined with the [`search-gc-policy`](#search-gc-policy) `FORK` setting.
+This setting can only be combined with the [`search-gc-policy`](#gc_policy) `FORK` setting.
 
 Type: integer
 

@@ -21,7 +21,7 @@ When Vault integration is enabled, all secrets referenced in Redis Enterprise cu
 |---|---|---|---|
 | **Cluster secrets** |  |  |  |
 |  | [Cluster credentials](/content/operate/kubernetes/deployment/quick-start.md) | [`clusterCredentialSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#spec) | Authentication credentials for cluster access |
-|  | [License](/content/operate/kubernetes/deployment/quick-start.md#install-the-license) | [`licenseSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#spec) | Redis Enterprise license key |
+|  | [License](/content/operate/kubernetes/security/authentication/configuration-secrets.md#license-configuration) | [`licenseSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#spec) | Redis Enterprise license key |
 |  | [API certificate](/content/operate/kubernetes/security/certificates/manage-rec-certificates.md) | [`apiCertificateSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#speccertificates) | TLS certificate for API server |
 |  | [Cluster manager certificate](/content/operate/kubernetes/security/certificates/manage-rec-certificates.md) | [`cmCertificateSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#speccertificates) | TLS certificate for cluster manager |
 |  | [Metrics exporter certificate](/content/operate/kubernetes/re-clusters/connect-prometheus-operator.md) | [`metricsExporterCertificateSecretName`](/content/operate/kubernetes/reference/api/redis_enterprise_cluster_api.md#speccertificates) | TLS certificate for metrics exporter |

@@ -99,4 +99,4 @@ Redis Cloud will force upgrade after notifications during your next maintenance 
 Automatically reverting to a previous Redis version is not supported on Redis Cloud. See [Manually revert upgrade](/content/operate/rc/databases/version-management/upgrade-version.md#manually-revert-upgrade) for more details.
 
 **How do I identify LTS vs STS?**
-Check the [supported versions table](#supported-versions).
+Check the [supported versions table](#supported-database-versions).

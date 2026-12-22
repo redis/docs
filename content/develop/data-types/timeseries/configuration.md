@@ -273,7 +273,7 @@ redis> CONFIG SET ts-retention-policy 25920000000
 
 Note: Before v1.6 this configuration parameter was named `CHUNK_TYPE`.
 
-Default chunk encoding for automatically created compactions when [ts-compaction-policy](#ts-compaction-policy) is configured.
+Default chunk encoding for automatically created compactions when [ts-compaction-policy](#compaction_policy--ts-compaction-policy) is configured.
 
 Type: string
 

@@ -49,7 +49,7 @@ Here's a summary of the Cluster Manager UI actions permitted by each default man
 
 ## Create roles for cluster access {#create-cluster-role}
 
-You can use the [Cluster Manager UI](#create-roles-ui) or the [REST API](#define-roles-rest-api) to create a role that grants cluster access but does not grant access to any databases.
+You can use the Cluster Manager UI or the REST API to create a role that grants cluster access but does not grant access to any databases.
 
 {{< multitabs id="create-cluster-role" 
 tab1="Cluster Manager UI"

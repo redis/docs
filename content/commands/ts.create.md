@@ -125,7 +125,7 @@ is key name for the time series.
 
 is maximum age for samples compared to the highest reported timestamp, in milliseconds. Samples are expired based solely on the difference between their timestamp and the timestamps passed to subsequent [`TS.ADD`](/content/commands/ts.add.md), [`TS.MADD`](/content/commands/ts.madd.md), [`TS.INCRBY`](/content/commands/ts.incrby.md), and [`TS.DECRBY`](/content/commands/ts.decrby.md) calls with this key.
 
-When set to 0, samples never expire. When not specified, the option is set to the global [RETENTION_POLICY](/content/develop/data-types/timeseries/configuration.md#retention_policy) configuration of the database, which by default is 0.
+When set to 0, samples never expire. When not specified, the option is set to the global [RETENTION_POLICY](/content/develop/data-types/timeseries/configuration.md#retention_policy--ts-retention-policy) configuration of the database, which by default is 0.
 </details>
 
 <details open><summary><code>ENCODING enc</code></summary> 
@@ -143,7 +143,7 @@ When not specified, the option is set to `COMPRESSED`.
 
 is initial allocation size, in bytes, for the data part of each new chunk. Actual chunks may consume more memory. Changing chunkSize (using [`TS.ALTER`](/content/commands/ts.alter.md)) does not affect existing chunks.
 
-Must be a multiple of 8 in the range [48 .. 1048576]. When not specified, it is set to the global [CHUNK_SIZE_BYTES](/content/develop/data-types/timeseries/configuration.md#chunk_size_bytes) configuration of the database, which by default is 4096 (a single memory page).
+Must be a multiple of 8 in the range [48 .. 1048576]. When not specified, it is set to the global [CHUNK_SIZE_BYTES](/content/develop/data-types/timeseries/configuration.md#chunk_size_bytes--ts-chunk-size-bytes) configuration of the database, which by default is 4096 (a single memory page).
 
 Note: Before v1.6.10 no minimum was enforced. Between v1.6.10 and v1.6.17 and in v1.8.0 the minimum value was 128. Since v1.8.1 the minimum value is 48.
 
@@ -166,7 +166,7 @@ is policy for handling insertion ([`TS.ADD`](/content/commands/ts.add.md) and [`
   - `MAX`: only override if the value is higher than the existing value
   - `SUM`: If a previous sample exists, add the new sample to it so that the updated value is equal to (previous + new). If no previous sample exists, set the updated value equal to the new value.
 
-  When not specified: set to the global [DUPLICATE_POLICY](/content/develop/data-types/timeseries/configuration.md#duplicate_policy) configuration of the database (which, by default, is `BLOCK`).
+  When not specified: set to the global [DUPLICATE_POLICY](/content/develop/data-types/timeseries/configuration.md#duplicate_policy--ts-duplicate-policy) configuration of the database (which, by default, is `BLOCK`).
 
 `BLOCK` is often used to avoid accidental changes. `FIRST` can be used as an optimization when duplicate reports are possible. `LAST` can be used when updates are being reported. `SUM` is used for counters (e.g., the number of cars entering a parking lot per minute when there are multiple reporting counting devices). `MIN` and `MAX` can be used, for example, to store the minimal/maximal stock price per minute (instead of storing all the samples and defining a compaction rule).
 
@@ -184,7 +184,7 @@ is the policy for handling duplicate samples. A new sample is considered a dupli
  
 where `max_timestamp` is the timestamp of the sample with the largest timestamp in the time series, and `value_at_max_timestamp` is the value at `max_timestamp`.
 
-When not specified: set to the global [IGNORE_MAX_TIME_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff-and-ignore_max_val_diff) and [IGNORE_MAX_VAL_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff-and-ignore_max_val_diff), which are, by default, both set to 0.
+When not specified: set to the global [IGNORE_MAX_TIME_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff--ts-ignore-max-time-diff-and-ignore_max_val_diff--ts-ignore-max-val-diff) and [IGNORE_MAX_VAL_DIFF](/content/develop/data-types/timeseries/configuration.md#ignore_max_time_diff--ts-ignore-max-time-diff-and-ignore_max_val_diff--ts-ignore-max-val-diff), which are, by default, both set to 0.
 </details>
 
 <details open><summary><code>LABELS {label value}...</code></summary> 

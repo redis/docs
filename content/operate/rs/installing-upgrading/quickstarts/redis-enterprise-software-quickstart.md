@@ -15,7 +15,7 @@ When finished, you'll have a simple cluster with a single node:
 
 1. [Ensure port availability](#ensure-port-availability)
 
-1. [Install Redis Software](#install-redis-enterprise-software)
+1. [Install Redis Software](#install-redis-software)
 
 1. [Set up a Redis Software cluster](#set-up-a-cluster)
 
@@ -25,7 +25,7 @@ When finished, you'll have a simple cluster with a single node:
 
 > [!NOTE]
 > **This quickstart is designed for local testing only.**
-> For production environments, see the [install and setup](/content/operate/rs/installing-upgrading/_index.md#install-redis-enterprise-software) guide for deployment options and instructions.
+> For production environments, see the [install and setup](/content/operate/rs/installing-upgrading/_index.md#install-redis-software) guide for deployment options and instructions.
 
 ## Ensure port availability
 

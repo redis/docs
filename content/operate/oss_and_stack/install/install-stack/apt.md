@@ -114,7 +114,7 @@ done
 Remove each file it prints, except `/etc/apt/trusted.gpg`: for that one, run
 `sudo apt-key del 5F4349D6BF53AA0C`.
 
-Then proceed with the [installation](#redis-open-source---install-using-debian-advanced-package-tool-apt)
+Then proceed with the [installation](#install-redis-open-source-on-ubuntu-or-debian-linux-using-apt)
 above. It installs the new key and replaces the old source file. In Dockerfiles and scripts,
 replace `https://packages.redis.io/gpg` with `https://packages.redis.io/keys/deb`.
 
