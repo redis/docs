@@ -238,10 +238,10 @@ The memory tools resolve the acting user from the ADK `tool_context` before fall
 
 ## MCP tools
 
-MCP memory tools are only available on the deprecated
-[Agent Memory Server](/content/integrate/google-adk/agent-memory-server.md)
-backend. The `redis-agent-memory` backend does not expose an MCP endpoint, on
-Redis Cloud or self-managed; use the REST tools above.
+Every Redis Agent Memory store also serves a Model Context Protocol (MCP)
+endpoint, on Redis Cloud and self-managed. adk-redis doesn't wrap it: its memory
+tools are the [REST tools](#rest-tools). To connect an MCP client to the store,
+see [Connect with MCP](/content/develop/ai/context-engine/agent-memory/mcp.md).
 
 ## More info
 
