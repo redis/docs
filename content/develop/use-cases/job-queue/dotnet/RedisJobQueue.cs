@@ -60,6 +60,7 @@ if ARGV[7] == '1' then
     'claim_token', '',
     'claimed_at_ms', 0)
   redis.call('LPUSH', KEYS[3], ARGV[1])
+  redis.call('HDEL', meta_key, 'unstamped_since_ms')
   return 1
 else
   redis.call('HSET', meta_key,
@@ -79,7 +80,8 @@ end
     // A job is past the timeout if either:
     //   - claimed_at_ms is set and (now - claimed_at_ms) > visibility_ms, OR
     //   - claimed_at_ms is missing (worker crashed between BRPOPLPUSH and the
-    //     metadata write) and (now - enqueued_at_ms) > 2 * visibility_ms.
+    //     metadata write) and more than 2 * visibility_ms has passed since a
+    //     sweep first saw the job in that state.
     // Runs in one round trip so a concurrent worker can't claim a
     // half-reclaimed job.
     private const string ReclaimScript = """
@@ -94,12 +96,17 @@ for _, job_id in ipairs(processing) do
   local stale = false
   if claimed_at > 0 and (now_ms - claimed_at) > visibility_ms then
     stale = true
-  elseif claimed_at == 0 and enqueued_at > 0 and (now_ms - enqueued_at) > (visibility_ms * 2) then
-    stale = true
+  elseif claimed_at == 0 and enqueued_at > 0 then
+    -- Moved but not stamped yet. Time it from the first sweep that
+    -- sees it, not from enqueue, which says nothing about the claim.
+    redis.call('HSETNX', meta_key, 'unstamped_since_ms', now_ms)
+    local since = tonumber(redis.call('HGET', meta_key, 'unstamped_since_ms'))
+    stale = (now_ms - since) > (visibility_ms * 2)
   end
   if stale then
     redis.call('LREM', KEYS[2], 1, job_id)
     redis.call('LPUSH', KEYS[1], job_id)
+    redis.call('HDEL', meta_key, 'unstamped_since_ms')
     redis.call('HSET', meta_key,
       'status', 'pending',
       'reclaimed_at_ms', now_ms,

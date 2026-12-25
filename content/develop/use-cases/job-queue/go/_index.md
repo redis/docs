@@ -278,7 +278,7 @@ func (q *RedisJobQueue) ReclaimStuck(ctx context.Context) ([]string, error) {
 }
 ```
 
-The Lua script also handles a narrower race: a worker that crashed between `BLMOVE` and writing `claimed_at_ms`. Those jobs are reclaimed after `2 × visibility_ms` using `enqueued_at_ms` as a fallback timer, so they aren't stranded forever.
+The Lua script also handles a narrower race: a worker that crashed between `BLMOVE` and writing `claimed_at_ms`. The first sweep that finds a job in that state records the time in `unstamped_since_ms`, and a later sweep reclaims the job once `2 × visibility_ms` has passed since then, so it isn't stranded forever. The timer doesn't start at enqueue, so a job that waited a long time in the pending list isn't reclaimed as soon as a worker picks it up.
 
 ## Stats and history
 

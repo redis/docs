@@ -80,6 +80,7 @@ public class RedisJobQueue {
             "    'claim_token', '',\n" +
             "    'claimed_at_ms', 0)\n" +
             "  redis.call('LPUSH', KEYS[3], ARGV[1])\n" +
+            "  redis.call('HDEL', meta_key, 'unstamped_since_ms')\n" +
             "  return 1\n" +
             "else\n" +
             "  redis.call('HSET', meta_key,\n" +
@@ -98,7 +99,8 @@ public class RedisJobQueue {
     // A job is past the timeout if either:
     //   - claimed_at_ms is set and (now - claimed_at_ms) > visibility_ms, OR
     //   - claimed_at_ms is missing (worker crashed between BRPOPLPUSH and the
-    //     metadata write) and (now - enqueued_at_ms) > 2 * visibility_ms.
+    //     metadata write) and more than 2 * visibility_ms has passed since a
+    //     sweep first saw the job in that state.
     // Runs in one round trip so a concurrent worker can't claim a
     // half-reclaimed job.
     private static final String RECLAIM_SCRIPT =
@@ -113,12 +115,17 @@ public class RedisJobQueue {
             "  local stale = false\n" +
             "  if claimed_at > 0 and (now_ms - claimed_at) > visibility_ms then\n" +
             "    stale = true\n" +
-            "  elseif claimed_at == 0 and enqueued_at > 0 and (now_ms - enqueued_at) > (visibility_ms * 2) then\n" +
-            "    stale = true\n" +
+            "  elseif claimed_at == 0 and enqueued_at > 0 then\n" +
+            "    -- Moved but not stamped yet. Time it from the first sweep that\n" +
+            "    -- sees it, not from enqueue, which says nothing about the claim.\n" +
+            "    redis.call('HSETNX', meta_key, 'unstamped_since_ms', now_ms)\n" +
+            "    local since = tonumber(redis.call('HGET', meta_key, 'unstamped_since_ms'))\n" +
+            "    stale = (now_ms - since) > (visibility_ms * 2)\n" +
             "  end\n" +
             "  if stale then\n" +
             "    redis.call('LREM', KEYS[2], 1, job_id)\n" +
             "    redis.call('LPUSH', KEYS[1], job_id)\n" +
+            "    redis.call('HDEL', meta_key, 'unstamped_since_ms')\n" +
             "    redis.call('HSET', meta_key,\n" +
             "      'status', 'pending',\n" +
             "      'reclaimed_at_ms', now_ms,\n" +
