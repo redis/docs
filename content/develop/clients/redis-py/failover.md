@@ -32,6 +32,13 @@ see the main [Client-side geographic failover](/content/develop/clients/failover
 
 ## Failover configuration
 
+Client-side geographic failover needs the `circuit-breaker` extra, so
+install redis-py as follows:
+
+```bash
+pip install "redis[circuit-breaker]"
+```
+
 The example below shows a simple case with a list of two servers,
 `redis-east` and `redis-west`, where `redis-east` is the preferred
 target. If `redis-east` fails, redis-py should fail over to
@@ -84,12 +91,12 @@ constructor in the `databases_config` parameter.
 ### Client configuration
 
 `MultiDbConfig` provides the `client_class` option to specify the class of the internal client to use for each endpoint. The default is the basic `redis.Redis` client, but
-you could, for example, replace this with `redis.asyncio.client.Redis` for an asynchronous basic client, or with `redis.cluster.RedisCluster`/`redis.asyncio.cluster.RedisCluster` for a cluster client. Use the `client_kwargs` option of `DatabaseConfig` to supply any extra parameters required by the client class (see [Endpoint configuration](#endpoint-configuration) above for more information).
+you could, for example, replace this with `redis.cluster.RedisCluster` for a cluster client (the asynchronous classes, `redis.asyncio.client.Redis` and `redis.asyncio.cluster.RedisCluster`, are for the asyncio `MultiDBClient` in `redis.asyncio.multidb`). Use the `client_kwargs` option of `DatabaseConfig` to supply any extra parameters required by the client class (see [Endpoint configuration](#endpoint-configuration) above for more information).
 
 ```py
 cfg = MultiDbConfig(
     ...
-    client_class=redis.asyncio.client.Redis,
+    client_class=redis.cluster.RedisCluster,
     ...
 )
 ```
@@ -130,7 +137,7 @@ The `MultiDbConfig` constructor provides the following option to configure the f
 
 | Option | Description |
 | --- | --- |
-| `auto_fallback_interval` | Time interval between automatic failback attempts. Set this to `-1` to disable automatic failback. Default value is `30` seconds (which means failback is enabled by default). |
+| `auto_fallback_interval` | Time interval between automatic failback attempts. Set this to `-1` to disable automatic failback. Default value is `120` seconds (which means failback is enabled by default). |
 
 ### General failover configuration
 
@@ -210,14 +217,14 @@ a database that is already unhealthy.
 | --- | --- |
 | `health_check_interval` | Time interval between successive health checks (each of which may consist of multiple probes). Default is `5` seconds. |
 | `health_check_probes` | Number of separate probes performed during each health check. Default is `3`. |
-| `health_check_probes_delay` | Delay between probes during a health check. Default is `0.5` seconds. |
+| `health_check_delay` | Delay between probes during a health check. Default is `0.5` seconds. |
 | `health_check_timeout` | Timeout for the full health check operation (including all probes). |
-| `health_check_policy` | `HealthCheckPolicies` enum value to specify the policy for determining database health from the separate probes of a health check. The options are `HealthCheckPolicies.HEALTHY_ALL` (all probes must succeed), `HealthCheckPolicies.HEALTHY_ANY` (at least one probe must succeed), and `HealthCheckPolicies.HEALTHY_MAJORITY` (more than half the probes must succeed). The default policy is `HealthCheckPolicies.HEALTHY_MAJORITY`. |
-| `health_check` | Custom list of `HealthCheck` objects to specify how to perform each probe during a health check. This defaults to just the simple [`PingHealthCheck`](#pinghealthcheck-default). |
+| `health_check_policy` | `HealthCheckPolicies` enum value to specify the policy for determining database health from the separate probes of a health check. The options are `HealthCheckPolicies.HEALTHY_ALL` (all probes must succeed), `HealthCheckPolicies.HEALTHY_ANY` (at least one probe must succeed), and `HealthCheckPolicies.HEALTHY_MAJORITY` (more than half the probes must succeed). The default policy is `HealthCheckPolicies.HEALTHY_ALL`. |
+| `health_checks` | Custom list of `HealthCheck` objects to specify how to perform each probe during a health check. This defaults to just the simple [`PingHealthCheck`](#pinghealthcheck-default). |
 | `initial_health_check_policy` | `InitialHealthCheck` enum value to specify the policy to use during the initial health check. The options are `InitialHealthCheck.ALL_AVAILABLE` (all probes must succeed), `InitialHealthCheck.ANY_AVAILABLE` (at least one probe must succeed), and `InitialHealthCheck.MAJORITY_AVAILABLE` (more than half the probes must succeed). The default policy is `InitialHealthCheck.ALL_AVAILABLE`. |
 
 There are several strategies available for health checks that you can configure using the
-`MultiClusterClientConfig` builder. The sections below explain these strategies
+`MultiDbConfig` class. The sections below explain these strategies
 in more detail.
 
 ### `PingHealthCheck` (default)
@@ -256,13 +263,15 @@ db_configs = [
 ]
 ```
 
-You must also add a `LagAwareHealthCheck` instance to the `health_check` list in
+You must also add a `LagAwareHealthCheck` instance to the `health_checks` list in
 the `MultiDbConfig` constructor:
 
 ```py
+from redis.asyncio.multidb.healthcheck import LagAwareHealthCheck
+
 cfg = MultiDbConfig(
     databases_config=db_configs,
-    health_check=[LagAwareHealthCheck(
+    health_checks=[LagAwareHealthCheck(
         rest_api_port=9443,
         lag_aware_tolerance=100,  # ms
         verify_tls=True,
@@ -282,8 +291,8 @@ The `LagAwareHealthCheck` constructor accepts the following options:
 | Option | Description |
 | --- | --- |
 | `rest_api_port` | Port number for Redis Software REST API (default is 9443). |
-| `lag_aware_tolerance` | Tolerable synchronization lag between databases in milliseconds (default is 100ms). |
-| `timeout` | REST API request timeout in seconds (default is 30 seconds). |
+| `lag_aware_tolerance` | Tolerable synchronization lag between databases in milliseconds (default is 5000ms). |
+| `http_timeout` | REST API request timeout in seconds (default is 30 seconds). |
 | `auth_basic` | Tuple of (username, password) for basic authentication. |
 | `verify_tls` | Whether to verify TLS certificates (defaults to `True`). |
 | `ca_file` | Path to CA certificate file for TLS verification. |
@@ -299,7 +308,7 @@ You can supply your own custom health check strategy by
 deriving a new class from the `AbstractHealthCheck` class.
 For example, you might use this to integrate with external monitoring tools or
 to implement checks that are specific to your application. Add an
-instance of your custom class to the `health_check` list in
+instance of your custom class to the `health_checks` list in
 the `MultiDbConfig` constructor, as with [`LagAwareHealthCheck`](#lag-aware-health-check).
 Note that health checks are executed in an asyncio event loop, so you 
 must implement the `check_health()` method as an async method.
@@ -309,21 +318,20 @@ shows a simple custom strategy that sends a Redis [`ECHO`](/content/commands/ech
 command and checks for the expected response.
 
 ```py
-    from redis.asyncio.multidb.healthcheck import AbstractHealthCheck, AsyncRedisClientT
+from redis.asyncio.multidb.healthcheck import AbstractHealthCheck, AsyncRedisClientT
 
-    class EchoHealthCheck(AbstractHealthCheck):
-        """
-        Health check based on ECHO command.
-        """
+class EchoHealthCheck(AbstractHealthCheck):
+    """
+    Health check based on ECHO command.
+    """
 
-        async def check_health(self, database, hc_client: AsyncRedisClientT) -> bool:
-            await connection.send_command("ECHO", "healthcheck")
-            response = await connection.read_response()
-            return response in (b"healthcheck", "healthcheck")
+    async def check_health(self, database, hc_client: AsyncRedisClientT) -> bool:
+        response = await hc_client.execute_command("ECHO", "healthcheck")
+        return response in (b"healthcheck", "healthcheck")
 
 cfg = MultiDbConfig(
     ...
-    health_check=[EchoHealthCheck(retry=Retry(retries=3))],
+    health_checks=[EchoHealthCheck()],
     ...
 )
 
@@ -355,25 +363,25 @@ cfg = MultiDbConfig(
 client = MultiDBClient(cfg)
 
 # Add a database programmatically. The `skip_initial_health_check`
-# parameter defaults to `True`, which avoids adding the database if it
-# is unhealthy, but you can override this by setting it to `False`
-# explicitly.
+# parameter defaults to `True`, which adds the database even if it
+# is unhealthy. Set it to `False` to reject an unhealthy database.
 other = DatabaseConfig(
     client_kwargs={"host": "redis-south.example.com", "port": "14000"},
     weight=0.5
 )
 client.add_database(other, skip_initial_health_check=True)
 
-# Get a list of databases, sorted by weight.
+# Get a list of (database, weight) tuples, sorted by weight.
 databases = client.get_databases()
 
 # Update the weights of each database whose weight is less than 1.
-for db in databases:
-    if db.weight < 1.0:
+for db, weight in databases:
+    if weight < 1.0:
         client.update_database_weight(db, 0.9)
 
 # Remove a database from the failover set.
-client.remove_database(databases[0])
+first_db, _ = list(databases)[0]
+client.remove_database(first_db)
 ```
 
 ### Manual failback
@@ -381,8 +389,9 @@ client.remove_database(databases[0])
 By default, the failback mechanism runs health checks on all servers in the weighted list and selects the highest-weighted server that is healthy. However, you can also use the `set_active_database()` method of `MultiDBClient` to select which database to use manually:
 
 ```py
-# Manually set `other` as the active database.
-client.set_active_database(other)
+# Manually set the lowest-weighted database as the active one.
+db, _ = list(client.get_databases())[-1]
+client.set_active_database(db)
 ```
 
 Note that `set_active_database()` is thread-safe.
