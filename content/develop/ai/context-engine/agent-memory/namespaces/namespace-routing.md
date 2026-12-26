@@ -41,7 +41,7 @@ Read the current policy before changing it:
 
 {{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-get" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 
-This example accepts text containing `travel` into the destination namespace, ignoring case. **PUT replaces the entire policy.** The policy applies to every application that uses the store, so the example keeps the existing rules and replaces only a rule with the same ID. Replacing the policy requires a user credential with an admin role (`suite_admin` or `product_admin`). Agent API keys get `403 Forbidden`, even with full permissions:
+This example accepts text containing `travel` into the destination namespace, ignoring case. **PUT replaces the entire policy.** The policy applies to every application that uses the store, so the example keeps the existing rules and replaces only a rule with the same ID. It sends the `revision` from the read as `expectedRevision`, so the write fails with `412 Precondition Failed` and changes nothing if someone else changed the policy in between; read it again and retry. Replacing the policy requires a user credential with an admin role (`suite_admin` or `product_admin`). Agent API keys get `403 Forbidden`, even with full permissions:
 
 {{< clients-example set="iris_agent_memory_namespace_routing" step="namespace-routing-put" description="" lang_filter="Python (Iris),TypeScript (Iris),cURL (Iris)" footer="hide" />}}
 

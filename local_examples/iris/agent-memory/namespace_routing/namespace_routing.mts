@@ -20,7 +20,7 @@ console.log("Destination:", travelNamespaceId);
 // STEP_END
 
 // STEP_START namespace-routing-get
-const { policy } = await memory.getNamespaceRouting();
+const { policy, revision } = (await memory.getNamespaceRouting()).result;
 console.log(policy);
 // STEP_END
 
@@ -37,12 +37,14 @@ const travelRule = {
 } as const;
 // PUT replaces the whole policy, so keep the rules that are already there.
 const kept = (policy.rules ?? []).filter((rule) => rule.id !== travelRule.id);
-const saved = await memory.putNamespaceRouting({
+// The revision from the read makes the write fail with 412 if the policy changed since.
+const saved = (await memory.putNamespaceRouting({
   policy: {
     enabled: true,
     rules: [...kept, { ...travelRule, strategies: [...travelRule.strategies] }],
   },
-});
+  expectedRevision: revision,
+})).result;
 console.log(saved.policy);
 // STEP_END
 

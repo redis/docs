@@ -25,7 +25,8 @@ jq .policy current-policy.json
 
 # STEP_START namespace-routing-put
 # PUT replaces the whole policy, so keep the rules that are already there.
-jq --arg ns "$TRAVEL_NAMESPACE_ID" '{policy: {
+# The revision from the read makes the write fail with 412 if the policy changed since.
+jq --arg ns "$TRAVEL_NAMESPACE_ID" '{expectedRevision: .revision, policy: {
   enabled: true,
   rules: ([(.policy.rules // [])[] | select(.id != "example-travel")] + [{
     id: "example-travel",
