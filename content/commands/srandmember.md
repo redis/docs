@@ -113,6 +113,11 @@ When the `count` is a negative value, the behavior changes as follows:
 * Exactly `count` elements, or an empty array if the set is empty (non-existing key), are always returned.
 * The order of elements in the reply is truly random.
 
+> [!NOTE]
+> With a negative `count`, even a small set can produce a large reply.
+> Limit the sample size to reduce the time and memory Redis needs to build the reply.
+> In Redis Open Source, see [output buffer limits](/content/develop/reference/clients.md#output-buffer-limits) for individual connections and [client eviction](/content/develop/reference/clients.md#client-eviction) for total client memory.
+
 ### Distribution of returned elements
 
 Note: this section is relevant only for Redis 5 or below, as Redis 6 implements a fairer algorithm. 
