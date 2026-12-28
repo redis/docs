@@ -122,6 +122,13 @@ When the `count` is a negative value, the behavior changes as follows:
 * Exactly `count` fields, or an empty array if the hash is empty (non-existing key), are always returned.
 * The order of fields in the reply is truly random.
 
+> [!NOTE]
+> With a negative `count`, even a small hash can produce a large reply. `WITHVALUES` adds a value for each returned field.
+> Limit the sample size to reduce the time and memory Redis needs to build the reply.
+> In Redis Open Source, a configured [hard output buffer limit](/content/develop/reference/clients.md#output-buffer-limits) can stop reply generation and disconnect the client.
+> By default, normal clients have no output buffer limit.
+> [Client eviction](/content/develop/reference/clients.md#client-eviction) checks total client memory between commands.
+
 ## Redis Software and Redis Cloud compatibility
 
 {{< command-compatibility >}}
