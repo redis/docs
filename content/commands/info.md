@@ -458,6 +458,9 @@ If the instance is a replica, these additional fields are provided:
 *   `master_last_io_seconds_ago`: Number of seconds since the last interaction
      with master
 *   `master_sync_in_progress`: Indicate the master is syncing to the replica
+*   `master_link_tls_group`: The TLS key exchange group negotiated on the link
+     to the master, for example `X25519MLKEM768`. Empty when the link does not
+     use TLS or is not up. Added in Redis 8.14.
 *   `slave_read_repl_offset`: The read replication offset of the replica instance.
 *   `slave_repl_offset`: The replication offset of the replica instance
 *   `slave_priority`: The priority of the instance as a candidate for failover

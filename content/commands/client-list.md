@@ -83,6 +83,8 @@ history:
   - Added `watch` field.
 - - 8.0.0
   - Added `io-thread` field.
+- - 8.14.0
+  - Added `tls-group` field.
 linkTitle: CLIENT LIST
 railroad_diagram: /images/railroad/client-list.svg
 since: 2.4.0
@@ -155,6 +157,7 @@ List only the clients with the given IDs.
 * `read-events`: number of read events for this client. Added in Redis 8.8
 * `parse-batch-cmd-sum`: cumulative number of commands parsed across all parsing batches for this client. Added in Redis 8.8
 * `parse-batch-cnt`: total number of parsing batches for this client. Divide `parse-batch-cmd-sum` by this value to get the client’s average commands per batch. Added in Redis 8.8
+* `tls-group`: the TLS key exchange group negotiated for this connection, for example `X25519MLKEM768` or `x25519`; `none` when the cipher has no key exchange group, `unknown` when OpenSSL cannot name it, `unavailable` when the linked OpenSSL predates the readout API, and empty for a plain TCP connection. See [TLS]({{< relref "/operate/oss_and_stack/management/security/encryption#seeing-which-group-a-connection-used" >}}). Added in Redis 8.14.
 
 The client flags can be a combination of:
 

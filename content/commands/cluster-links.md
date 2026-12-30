@@ -27,6 +27,9 @@ group: cluster
 hidden: false
 hints:
 - nondeterministic_output
+history:
+- - 8.14.0
+  - Added `tls-group` field.
 linkTitle: CLUSTER LINKS
 railroad_diagram: /images/railroad/cluster-links.svg
 since: 7.0.0
@@ -56,6 +59,8 @@ The following is an example output:
    10) (integer) 4512
    11) "send-buffer-used"
    12) (integer) 0
+   13) "tls-group"
+   14) "X25519MLKEM768"
 2)  1) "direction"
     2) "from"
     3) "node"
@@ -68,6 +73,8 @@ The following is an example output:
    10) (integer) 0
    11) "send-buffer-used"
    12) (integer) 0
+   13) "tls-group"
+   14) "X25519MLKEM768"
 ```
 
 Each map is composed of the following attributes of the corresponding cluster link and their values:
@@ -78,6 +85,7 @@ Each map is composed of the following attributes of the corresponding cluster li
 4. `events`: Events currently registered for the link. `r` means readable event, `w` means writable event.
 5. `send-buffer-allocated`: Allocated size of the link's send buffer, which is used to buffer outgoing messages toward the peer.
 6. `send-buffer-used`: Size of the portion of the link's send buffer that is currently holding data(messages).
+7. `tls-group`: The TLS key exchange group negotiated for the link, for example `X25519MLKEM768` or `x25519`. Empty when the cluster bus does not use TLS or the handshake has not completed yet; `none`, `unknown` and `unavailable` have the same meaning as in [`CLIENT LIST`]({{< relref "/commands/client-list" >}}). Added in Redis 8.14.
 
 ## Redis Software and Redis Cloud compatibility
 
