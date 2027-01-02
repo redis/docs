@@ -506,8 +506,8 @@ Here is the meaning of all fields in the **cpu** section:
 The **commandstats** section provides statistics based on the command type:
 
 - `calls` - the number of calls that reached command execution
-- `usec` - the total CPU time consumed by these commands
-- `usec_per_call` - the average CPU consumed per command execution
+- `usec` - the total execution time of these commands in microseconds
+- `usec_per_call` - the average execution time per call in microseconds
 - `rejected_calls` - the number of rejected calls
 - `failed_calls` - the number of failed calls
  
